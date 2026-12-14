@@ -21,13 +21,6 @@ SharvyaKhanaPina/
 └── wwwroot/                    # Static assets, CSS design system & i18n.js
 ```
 
-## Stored Procedure Convention (`Database/StoredProcedures/`)
-
-All standardized stored procedures follow the company ERP naming and transactional pattern:
-- **`<Entity>_INS_UPD`** — Upsert with `BEGIN TRANSACTION ChkPoint`, `TRY/CATCH`, `@ReturnCode INT OUTPUT` (`1` = Added, `2` = Updated, `0` = Error), and `@ReturnMsg NVARCHAR(255) OUTPUT`
-- **`<Entity>List`** — Search (`@SearchKey`), single-record lookup (`@pkID`), and `OFFSET/FETCH` pagination (`@PageNo`, `@PageSize`, `@TotalCount OUTPUT`), scoped by `CompanyId`, `OutletId`, and `FinYear`
-- **`<Entity>_DEL`** — Transactional delete/cancel with `ChkPoint` rollback safety and `@ReturnCode` / `@ReturnMsg` outputs
-
 ## Multi-Tenant Scoping (Company • Location/Outlet • Financial Year)
 
 Transactional records (`Orders`, `PurchaseOrders`, `StockTransactions`, `QR_TableToken`, etc.) and document numbering (`ORD-MMM-NNN`, `PB-MMM-NNN`) are partitioned by:
