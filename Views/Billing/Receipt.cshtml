@@ -1,0 +1,263 @@
+@model SharvayaPetPooja.Models.ViewModels.ReceiptViewModel
+@{ Layout = null; }
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Receipt @(string.IsNullOrWhiteSpace(Model.Order.OrderNumber) ? $"#{Model.Order.OrderId}" : Model.Order.OrderNumber) — @Model.OutletName</title>
+    <style>
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background: #f3f4f6;
+            margin: 0;
+            padding: 15px 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-sizing: border-box;
+        }
+        .receipt-container {
+            width: 80mm;
+            max-width: 100%;
+            background: #fff;
+            padding: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            border-radius: 4px;
+            color: #111;
+            font-size: 13px;
+            line-height: 1.4;
+            box-sizing: border-box;
+        }
+        .header {
+            text-align: center;
+            border-bottom: 1px dashed #666;
+            padding-bottom: 10px;
+            margin-bottom: 10px;
+        }
+        .header h2 {
+            margin: 0 0 5px 0;
+            font-size: 18px;
+            text-transform: uppercase;
+        }
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 3px;
+            font-size: 12px;
+        }
+        .divider {
+            border-top: 1px dashed #666;
+            margin: 8px 0;
+        }
+        .item-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+        .item-table th {
+            text-align: left;
+            border-bottom: 1px dashed #666;
+            padding: 4px 0;
+        }
+        .item-table td {
+            padding: 4px 0;
+            vertical-align: top;
+        }
+        .item-table .qty {
+            text-align: center;
+            width: 30px;
+        }
+        .item-table .price {
+            text-align: right;
+            width: 60px;
+        }
+        .totals {
+            margin-top: 8px;
+        }
+        .totals .row {
+            display: flex;
+            justify-content: space-between;
+            padding: 2px 0;
+        }
+        .totals .grand-total {
+            font-size: 15px;
+            font-weight: bold;
+            border-top: 1px dashed #444;
+            border-bottom: 1px dashed #444;
+            padding: 6px 0;
+            margin: 5px 0;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 15px;
+            font-size: 11px;
+            color: #555;
+        }
+        .action-bar {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 15px;
+        }
+        .btn-act {
+            border: none;
+            padding: 8px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            border-radius: 20px;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.2s;
+        }
+        .print-btn { background: #75070C; color: #FFEDAB; }
+        .print-btn:hover { background: #580509; }
+        .wa-btn { background: #4F6815; color: white; }
+        .wa-btn:hover { background: #3E5310; }
+        .sms-btn { background: #3B82F6; color: white; }
+        .sms-btn:hover { background: #2563EB; }
+        .email-btn { background: #FFEDAB; color: #75070C; border: 1px solid #75070C; }
+        .email-btn:hover { background: #f5df91; }
+        .back-link {
+            color: #4b5563;
+            text-decoration: none;
+            font-size: 13px;
+            margin-top: 10px;
+        }
+        @@media print {
+            body { background: transparent; padding: 0; }
+            .receipt-container { box-shadow: none; border-radius: 0; width: 100%; padding: 0; }
+            .action-bar, .back-link, #statusMsg { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="action-bar">
+        <button class="btn-act print-btn" onclick="window.print()">🖨️ Print Receipt</button>
+        <button class="btn-act wa-btn" onclick="sendEBill('wa')">💬 WhatsApp</button>
+        <button class="btn-act sms-btn" onclick="sendEBill('sms')">📱 SMS</button>
+        <button class="btn-act email-btn" onclick="sendEBill('email')">✉️ Email</button>
+    </div>
+    <div id="statusMsg" style="display:none;font-size:12px;margin-bottom:10px;font-weight:bold;color:#16a34a;"></div>
+
+    <div class="receipt-container">
+        <div class="header">
+            <h2>@Model.OutletName</h2>
+            @if (!string.IsNullOrEmpty(Model.Address)) { <div>@Model.Address</div> }
+            @if (!string.IsNullOrEmpty(Model.Phone)) { <div>Tel: @Model.Phone</div> }
+            @if (!string.IsNullOrEmpty(Model.GSTNumber)) { <div><strong>GSTIN: @Model.GSTNumber</strong></div> }
+            <div><strong>TAX INVOICE</strong></div>
+        </div>
+
+        <div class="info-row">
+            <span>Bill #: <strong>@(string.IsNullOrWhiteSpace(Model.Order.OrderNumber) ? $"#{Model.Order.OrderId}" : Model.Order.OrderNumber)</strong></span>
+            <span>Co #@Model.Order.CompanyId &bull; FY @Model.Order.FinYear</span>
+            <span>Date: @Model.Order.CreatedAt.ToString("dd/MM/yy hh:mm tt")</span>
+        </div>
+        <div class="info-row">
+            <span>Type: <strong>@Model.Order.OrderType</strong></span>
+            <span>Table: <strong>@(Model.Order.TableNumber ?? "N/A")</strong></span>
+        </div>
+        @if (!string.IsNullOrEmpty(Model.Order.CustomerName))
+        {
+            <div class="info-row">
+                <span>Customer: @Model.Order.CustomerName</span>
+            </div>
+        }
+        <div class="info-row">
+            <span>Cashier: @Model.CashierName</span>
+            <span>Pay Mode: <strong>@Model.Order.PaymentMode</strong></span>
+        </div>
+
+        <div class="divider"></div>
+
+        <table class="item-table">
+            <thead>
+                <tr>
+                    <th>Item</th>
+                    <th class="qty">Qty</th>
+                    <th class="price">Amt (₹)</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Order.Items)
+                {
+                    <tr>
+                        <td>@item.ItemName</td>
+                        <td class="qty">@item.Quantity</td>
+                        <td class="price">@item.LineTotal.ToString("N2")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <div class="divider"></div>
+
+        <div class="totals">
+            <div class="row">
+                <span>Sub Total:</span>
+                <span>₹@Model.Order.SubTotal.ToString("N2")</span>
+            </div>
+            <div class="row">
+                <span>CGST (2.5%):</span>
+                <span>₹@((Model.Order.TaxAmount / 2).ToString("N2"))</span>
+            </div>
+            <div class="row">
+                <span>SGST (2.5%):</span>
+                <span>₹@((Model.Order.TaxAmount / 2).ToString("N2"))</span>
+            </div>
+            <div class="row grand-total">
+                <span>NET PAYABLE:</span>
+                <span>₹@Model.Order.TotalAmount.ToString("N2")</span>
+            </div>
+        </div>
+
+        <div class="footer">
+            <div>Thank you for dining with us!</div>
+            <div>Have a wonderful day ahead 🙏</div>
+            <div style="margin-top: 6px; font-size: 10px;">Sharvaya Khana Pina &bull; Enjoy Every Bite</div>
+        </div>
+    </div>
+
+    <a href="/Billing" target="_top" id="returnPosLink" class="back-link">← Return to POS Billing</a>
+
+    <script>
+    if (window.self !== window.top) {
+        const backLink = document.getElementById('returnPosLink');
+        if (backLink) backLink.style.display = 'none';
+    }
+
+    function sendEBill(channel) {
+        const orderId = @Model.Order.OrderId;
+        const msgEl = document.getElementById('statusMsg');
+        msgEl.style.display = 'block';
+        msgEl.style.color = '#75070C';
+        msgEl.innerText = 'Dispatching ' + channel.toUpperCase() + '...';
+
+        fetch('/Billing/DispatchEBill?orderId=' + orderId + '&sendSms=' + (channel === 'sms') + '&sendWhatsApp=' + (channel === 'wa') + '&sendEmail=' + (channel === 'email'), {
+            method: 'POST'
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                msgEl.style.color = '#16a34a';
+                msgEl.innerText = '✅ ' + (data.message || 'Dispatched successfully!');
+                if (channel === 'wa' && data.whatsAppUrl) {
+                    window.open(data.whatsAppUrl, '_blank');
+                }
+            } else {
+                msgEl.style.color = '#dc2626';
+                msgEl.innerText = '⚠️ ' + (data.message || 'Dispatch failed.');
+            }
+        })
+        .catch(err => {
+            msgEl.style.color = '#dc2626';
+            msgEl.innerText = '⚠️ Error: ' + err.message;
+        });
+    }
+    </script>
+</body>
+</html>

@@ -1,0 +1,382 @@
+@model SharvayaPetPooja.Models.ViewModels.DashboardViewModel
+@{ ViewData["Title"] = "Dashboard"; }
+
+@section Styles {
+<style>
+/* ── Dashboard-specific overrides ───────────────────────────────── */
+.kpi-ribbon {
+    display:grid;
+    grid-template-columns:repeat(6,1fr);
+    gap:.75rem;
+    margin-bottom:1.25rem;
+}
+@@media(max-width:1199px){.kpi-ribbon{grid-template-columns:repeat(3,1fr);}}
+@@media(max-width:575px){.kpi-ribbon{grid-template-columns:repeat(2,1fr);}}
+
+.kpi-card {
+    background:var(--bg-surface);
+    border:1px solid var(--border-subtle);
+    border-radius:16px;
+    padding:1rem 1.1rem;
+    display:flex; align-items:center; gap:.85rem;
+    transition:box-shadow .2s,transform .2s;
+    text-decoration:none; color:inherit;
+}
+.kpi-card:hover{box-shadow:0 8px 24px rgba(0,0,0,.1);transform:translateY(-2px);}
+.kpi-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.45rem;flex-shrink:0;}
+.kpi-icon.orange{background:rgba(var(--theme-primary-rgb),.12);color:var(--theme-primary);}
+.kpi-icon.green{background:#DCFCE7;color:#15803D;}
+.kpi-icon.blue{background:#E0F2FE;color:#0369A1;}
+.kpi-icon.amber{background:#FEF3C7;color:#B45309;}
+.kpi-icon.purple{background:#F3E8FF;color:#7E22CE;}
+.kpi-icon.rose{background:#FCE7F3;color:#BE185D;}
+.kpi-label{font-size:.82rem;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--text-muted);margin-bottom:.2rem;}
+.kpi-value{font-size:1.72rem;font-weight:800;color:var(--text-primary);line-height:1.15;}
+.kpi-sub{font-size:.82rem;color:var(--text-muted);margin-top:.15rem;}
+
+/* Quick Actions */
+.qaction-btn{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+    gap:.45rem;padding:.95rem .65rem;border-radius:14px;font-weight:700;
+    font-size:.86rem;border:1.5px solid;min-height:92px;transition:transform .2s ease,box-shadow .2s ease;
+    text-decoration:none;white-space:nowrap;
+}
+.qaction-btn i{font-size:1.55rem;line-height:1;}
+.qaction-btn:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.1);}
+
+/* Table in Recent Orders */
+.order-row td{padding:.68rem .85rem;vertical-align:middle;font-size:.96rem;}
+.order-row:hover td{background:var(--bg-surface-secondary);}
+
+/* Top-items progress */
+.top-item-row{display:flex;align-items:center;gap:.75rem;padding:.4rem 0;}
+.top-item-bar{flex:1;height:7px;border-radius:4px;background:var(--bg-surface-secondary);overflow:hidden;}
+.top-item-fill{height:100%;border-radius:4px;background:var(--theme-primary);}
+
+/* Activity feed */
+.feed-item{display:flex;align-items:flex-start;gap:.6rem;padding:.5rem 0;border-bottom:1px solid var(--border-subtle);}
+.feed-item:last-child{border-bottom:none;}
+.feed-dot{width:9px;height:9px;border-radius:50%;margin-top:.35rem;flex-shrink:0;}
+.feed-dot.pending{background:#f59e0b;}
+.feed-dot.preparing{background:#3b82f6;}
+.feed-dot.ready{background:#22c55e;}
+.feed-dot.served{background:#94a3b8;}
+.feed-dot.closed{background:#22c55e;}
+.feed-dot.open{background:#f59e0b;}
+
+/* Revenue chart */
+#revenueChart{max-height:220px;}
+</style>
+}
+
+<!-- ═══ KPI RIBBON ══════════════════════════════════════════════════ -->
+<div class="kpi-ribbon">
+    <a href="/Billing" class="kpi-card">
+        <div class="kpi-icon orange"><i class="bi bi-currency-rupee"></i></div>
+        <div>
+            <div class="kpi-label">Revenue Today</div>
+            <div class="kpi-value">₹@Model.TodayRevenue.ToString("N0")</div>
+            <div class="kpi-sub"><i class="bi bi-arrow-up-short text-success"></i> Live total</div>
+        </div>
+    </a>
+    <a href="/Billing/Orders" class="kpi-card">
+        <div class="kpi-icon green"><i class="bi bi-bag-check-fill"></i></div>
+        <div>
+            <div class="kpi-label">Orders Today</div>
+            <div class="kpi-value">@Model.TodayOrders</div>
+            <div class="kpi-sub">Dine-in + Takeaway + Delivery</div>
+        </div>
+    </a>
+    <a href="/Table" class="kpi-card">
+        <div class="kpi-icon blue"><i class="bi bi-grid-3x3-gap-fill"></i></div>
+        <div>
+            <div class="kpi-label">Active Tables</div>
+            <div class="kpi-value">@Model.ActiveTables<span style="font-size:.85rem;font-weight:400;color:var(--text-muted)">/@Model.TotalTables</span></div>
+            <div class="kpi-sub">Tables occupied now</div>
+        </div>
+    </a>
+    <a href="/Kitchen" class="kpi-card">
+        <div class="kpi-icon amber"><i class="bi bi-clock-history"></i></div>
+        <div>
+            <div class="kpi-label">KOTs Pending</div>
+            <div class="kpi-value">@Model.PendingKOTs</div>
+            <div class="kpi-sub @(Model.PendingKOTs > 5 ? "text-danger fw-bold" : "")">@(Model.PendingKOTs > 5 ? "⚠ Kitchen busy!" : "Kitchen load")</div>
+        </div>
+    </a>
+    <a href="/Customer" class="kpi-card">
+        <div class="kpi-icon purple"><i class="bi bi-people-fill"></i></div>
+        <div>
+            <div class="kpi-label">Customers</div>
+            <div class="kpi-value">@Model.TotalCustomers</div>
+            <div class="kpi-sub">Total registered</div>
+        </div>
+    </a>
+    <a href="/Reservation" class="kpi-card">
+        <div class="kpi-icon rose"><i class="bi bi-calendar2-check-fill"></i></div>
+        <div>
+            <div class="kpi-label">Reservations</div>
+            <div class="kpi-value">@Model.TodayReservations</div>
+            <div class="kpi-sub">Booked for today</div>
+        </div>
+    </a>
+</div>
+
+<!-- ═══ MAIN GRID ═══════════════════════════════════════════════════ -->
+<div class="row g-3 mb-3">
+    <!-- Revenue Trend / Top Items -->
+    <div class="col-xl-5">
+        <div class="card h-100 shadow-sm border rounded-4 bg-body">
+            <div class="card-header bg-transparent border-bottom d-flex align-items-center justify-content-between py-3">
+                <span class="fw-bold d-flex align-items-center gap-2">
+                    <i class="bi bi-trophy-fill text-warning"></i> Top Selling Items
+                    <span class="badge bg-warning text-dark rounded-pill ms-1" style="font-size:.65rem;">TODAY</span>
+                </span>
+                <a href="/Reports" class="btn btn-sm btn-outline-secondary rounded-pill px-3" style="font-size:.75rem;">
+                    Full Report <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+            <div class="card-body py-3 px-3 flex-grow-0">
+                @if (Model.TopItems.Any())
+                {
+                    var maxQty = Model.TopItems.Max(x => x.TotalQuantity);
+                    @foreach (var item in Model.TopItems.Take(8))
+                    {
+                        var pct = maxQty > 0 ? (int)((item.TotalQuantity * 100.0) / maxQty) : 0;
+                        <div class="top-item-row">
+                            <div style="width:120px;font-size:.82rem;font-weight:600;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="@item.ItemName">@item.ItemName</div>
+                            <div class="top-item-bar">
+                                <div class="top-item-fill" style="width:@(pct)%"></div>
+                            </div>
+                            <div style="width:52px;text-align:right;font-size:.8rem;font-weight:700;color:var(--text-primary);">@item.TotalQuantity qty</div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="empty-state py-4">
+                        <i class="bi bi-bar-chart"></i>
+                        <div>No orders yet today</div>
+                        <a asp-controller="Billing" asp-action="Index" class="btn btn-saffron btn-sm mt-3 rounded-pill">
+                            <i class="bi bi-plus-circle me-1"></i>Create First Order
+                        </a>
+                    </div>
+                }
+            </div>
+            @if (Model.TopItems.Any())
+            {
+                <div class="card-footer bg-transparent border-top pt-3 pb-3 px-3 flex-grow-1 d-flex align-items-center">
+                    <div class="w-100" style="position:relative;height:210px;">
+                        <canvas id="topItemsChart"></canvas>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Recent Orders Feed -->
+    <div class="col-xl-7">
+        <div class="card h-100 shadow-sm border rounded-4 bg-body">
+            <div class="card-header bg-transparent border-bottom d-flex align-items-center justify-content-between py-3">
+                <span class="fw-bold d-flex align-items-center gap-2">
+                    <i class="bi bi-receipt text-primary"></i> Recent Orders
+                    <span class="badge bg-success rounded-pill" style="font-size:.65rem;">LIVE</span>
+                </span>
+                <a href="/Billing" class="btn btn-saffron btn-sm rounded-pill px-3">
+                    <i class="bi bi-plus-circle me-1"></i>New Bill
+                </a>
+            </div>
+            <div class="card-body p-0">
+                @if (Model.RecentOrders.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="bg-body-tertiary">
+                                <tr>
+                                    <th style="font-size:.85rem;padding:.65rem .85rem;">#Order</th>
+                                    <th style="font-size:.85rem;padding:.65rem .85rem;">Table</th>
+                                    <th style="font-size:.85rem;padding:.65rem .85rem;">Type</th>
+                                    <th style="font-size:.85rem;padding:.65rem .85rem;">Amount</th>
+                                    <th style="font-size:.85rem;padding:.65rem .85rem;">Status</th>
+                                    <th style="font-size:.85rem;padding:.65rem .85rem;">Time</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var o in Model.RecentOrders)
+                                {
+                                    <tr class="order-row">
+                                        <td class="fw-semibold text-body-emphasis">#@o.OrderId</td>
+                                        <td>
+                                            @if (!string.IsNullOrEmpty(o.TableNumber))
+                                            {
+                                                <span class="badge bg-body-tertiary text-body border rounded-pill px-2">@o.TableNumber</span>
+                                            }
+                                            else { <span class="text-muted">—</span> }
+                                        </td>
+                                        <td>
+                                            <span class="badge rounded-pill @(o.OrderType == "DineIn" ? "bg-primary" : o.OrderType == "Takeaway" ? "bg-warning text-dark" : "bg-info text-dark")">@o.OrderType</span>
+                                        </td>
+                                        <td class="fw-bold text-saffron">₹@o.TotalAmount.ToString("N0")</td>
+                                        <td>
+                                            @{
+                                                var sc = o.Status switch {
+                                                    "Closed" => "bg-success",
+                                                    "Open" => "bg-warning text-dark",
+                                                    _ => "bg-secondary"
+                                                };
+                                            }
+                                            <span class="badge rounded-pill @sc">@o.Status</span>
+                                        </td>
+                                        <td class="text-muted" style="font-size:.9rem;">@o.CreatedAt.ToString("hh:mm tt")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="card-footer bg-transparent border-top d-flex justify-content-between align-items-center py-2 px-3 text-muted" style="font-size:.9rem;">
+                        <span>Showing last @Model.RecentOrders.Count orders</span>
+                        <a href="/Billing/Orders" class="text-decoration-none text-saffron fw-semibold" style="font-size:.9rem;">View All <i class="bi bi-arrow-right"></i></a>
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state py-5">
+                        <i class="bi bi-receipt"></i>
+                        <div>No orders today. <a asp-controller="Billing" asp-action="Index" class="text-decoration-none text-saffron">Start billing!</a></div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ LOW STOCK + QUICK ACTIONS ══════════════════════════════════ -->
+<div class="row g-3 align-items-stretch">
+    @if (Model.LowStockItems.Any())
+    {
+        <div class="col-xl-5">
+            <div class="card h-100 shadow-sm border border-warning border-opacity-50 rounded-4 bg-body d-flex flex-column">
+                <div class="card-header bg-warning bg-opacity-10 border-bottom d-flex align-items-center justify-content-between py-3 px-3">
+                    <span class="fw-bold d-flex align-items-center gap-2 text-body-emphasis">
+                        <i class="bi bi-exclamation-triangle-fill text-warning"></i> Low Stock Alert
+                    </span>
+                    <span class="badge bg-warning text-dark rounded-pill px-2 py-1">@Model.LowStockItems.Count items</span>
+                </div>
+                <div class="card-body py-2 px-3 flex-grow-1">
+                    @foreach (var m in Model.LowStockItems.Take(6))
+                    {
+                        var stockPct = m.ReorderLevel > 0 ? Math.Clamp((int)Math.Round((m.CurrentStock / m.ReorderLevel) * 100m), 4, 100) : 10;
+                        var barColor = stockPct <= 30 ? "bg-danger" : "bg-warning";
+                        <div class="py-2 border-bottom" style="border-color:var(--border-subtle)!important;">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <div>
+                                    <div class="fw-semibold small text-body-emphasis">@m.Name</div>
+                                    <div class="text-muted" style="font-size:.73rem;">Reorder at @m.ReorderLevel.ToString("0.##") @m.Unit</div>
+                                </div>
+                                <span class="badge @(stockPct <= 30 ? "bg-danger" : "bg-warning text-dark") rounded-pill px-3 py-1">
+                                    @m.CurrentStock.ToString("0.##") @m.Unit left
+                                </span>
+                            </div>
+                            <div class="progress" style="height:5px;border-radius:4px;">
+                                <div class="progress-bar @barColor" role="progressbar" style="width:@(stockPct)%"></div>
+                            </div>
+                        </div>
+                    }
+                </div>
+                <div class="card-footer bg-transparent border-top py-2 px-3">
+                    <a href="/Inventory" class="btn btn-sm btn-warning text-dark fw-semibold rounded-pill px-3 w-100 shadow-sm">
+                        <i class="bi bi-box-seam me-1"></i>Manage Inventory
+                    </a>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Quick Actions -->
+    <div class="@(Model.LowStockItems.Any() ? "col-xl-7" : "col-12")">
+        <div class="card h-100 shadow-sm border rounded-4 bg-body d-flex flex-column">
+            <div class="card-header bg-transparent border-bottom d-flex align-items-center justify-content-between py-3 px-3">
+                <span class="fw-bold d-flex align-items-center gap-2 text-body-emphasis">
+                    <i class="bi bi-lightning-charge-fill text-warning"></i> Quick Operations
+                </span>
+                <span class="text-muted small">One-click shortcuts</span>
+            </div>
+            <div class="card-body p-3 d-flex align-items-center">
+                <div class="row g-2 w-100">
+                    <div class="col-6 col-sm-4">
+                        <a href="/Billing" class="qaction-btn w-100 h-100" style="background:#F0FDF4;border-color:#BBF7D0;color:#15803D;">
+                            <i class="bi bi-receipt-cutoff"></i><span>New Bill</span>
+                        </a>
+                    </div>
+                    <div class="col-6 col-sm-4">
+                        <a href="/Kitchen" class="qaction-btn w-100 h-100" style="background:#FFF7ED;border-color:#FED7AA;color:#C2410C;">
+                            <i class="bi bi-fire"></i><span>Kitchen KDS</span>
+                        </a>
+                    </div>
+                    <div class="col-6 col-sm-4">
+                        <a href="/Table" class="qaction-btn w-100 h-100" style="background:#EFF6FF;border-color:#BFDBFE;color:#1D4ED8;">
+                            <i class="bi bi-grid-3x3-gap-fill"></i><span>Floor Plan</span>
+                        </a>
+                    </div>
+                    <div class="col-6 col-sm-4">
+                        <a href="/Reservation/Create" class="qaction-btn w-100 h-100" style="background:#F0FDFA;border-color:#99F6E4;color:#0F766E;">
+                            <i class="bi bi-calendar2-plus"></i><span>Book Table</span>
+                        </a>
+                    </div>
+                    <div class="col-6 col-sm-4">
+                        <a href="/OnlineOrders" class="qaction-btn w-100 h-100" style="background:#FEFCE8;border-color:#FEF08A;color:#A16207;">
+                            <i class="bi bi-bicycle"></i><span>Online Orders</span>
+                        </a>
+                    </div>
+                    <div class="col-6 col-sm-4">
+                        <a href="/Reports" class="qaction-btn w-100 h-100" style="background:#F8FAFC;border-color:#CBD5E1;color:#334155;">
+                            <i class="bi bi-bar-chart-line-fill"></i><span>Analytics</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script src="~/lib/chartjs/chart.umd.min.js"></script>
+@if (Model.TopItems.Any())
+{
+    <script>
+    (function(){
+        const isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+        const grid = isDark ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.07)';
+        const labels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.TopItems.Select(x => x.ItemName).ToList()));
+        const data   = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.TopItems.Select(x => x.TotalQuantity).ToList()));
+        const softColors = ['#0F766E', '#0284C7', '#16A34A', '#D97706', '#6366F1', '#0D9488'];
+        new Chart(document.getElementById('topItemsChart'), {
+            type: 'bar',
+            data: {
+                labels,
+                datasets:[{
+                    label:'Qty Sold', data,
+                    backgroundColor: labels.map((_,i) => softColors[i % softColors.length] + 'CC'),
+                    borderColor: labels.map((_,i) => softColors[i % softColors.length]),
+                    borderWidth: 1,
+                    borderRadius:8, borderSkipped:false,
+                    maxBarThickness: 44
+                }]
+            },
+            options:{
+                responsive:true,
+                maintainAspectRatio:false,
+                plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.parsed.y} plates`}}},
+                scales:{
+                    x:{grid:{display:false},ticks:{color:isDark?'#cbd5e1':'#475569',font:{size:11,weight:'600'}}},
+                    y:{beginAtZero:true,grid:{color:grid},ticks:{color:isDark?'#cbd5e1':'#64748b',stepSize:4}}
+                }
+            }
+        });
+    })();
+    </script>
+}
+<script>
+// Auto-refresh KPIs every 60s
+setTimeout(()=>location.reload(), 60000);
+</script>
+}

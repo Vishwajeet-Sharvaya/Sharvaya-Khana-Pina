@@ -1,0 +1,255 @@
+@model List<SharvayaPetPooja.Models.Reservation>
+@{ ViewData["Title"] = "Table Reservations"; }
+
+@section Styles {
+<style>
+.resv-status-bar { display:flex; gap:.5rem; flex-wrap:wrap; margin-bottom:1rem; }
+.resv-stat-pill {
+    display:flex; align-items:center; gap:.5rem;
+    padding:.5rem 1.1rem; border-radius:12px; cursor:pointer;
+    border:1.5px solid var(--border-subtle); background:var(--bg-surface);
+    font-size:.8rem; font-weight:600; transition:.18s; text-decoration:none; color:inherit;
+}
+.resv-stat-pill:hover { transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,.1); }
+.resv-stat-pill.active-pill { border-color:var(--theme-primary); background:rgba(117,7,12,.1); color:var(--theme-primary); }
+.rsv-row td { padding:.6rem .75rem; vertical-align:middle; font-size:.82rem; }
+.rsv-row:hover td { background:var(--bg-surface-secondary); }
+</style>
+}
+
+<!-- Header -->
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h5 class="fw-bold mb-0 text-body-emphasis"><i class="bi bi-calendar2-check-fill text-saffron me-2"></i>Table Reservations</h5>
+        <small class="text-muted">Manage guest bookings, seating times, and special requests</small>
+    </div>
+    <a asp-action="Create" class="btn btn-saffron btn-sm shadow-sm rounded-pill px-3">
+        <i class="bi bi-plus-circle me-1"></i>New Booking
+    </a>
+</div>
+
+<!-- Alerts -->
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show rounded-4 shadow-sm mb-3" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i><strong>@TempData["Error"]</strong>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show rounded-4 shadow-sm mb-3" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i><strong>@TempData["Success"]</strong>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- Status Summary Pills -->
+<div class="resv-status-bar">
+    @{
+        var allCount = Model.Count;
+        var confirmedCount = Model.Count(x => x.Status == "Confirmed");
+        var arrivedCount = Model.Count(x => x.Status == "Arrived");
+        var completedCount = Model.Count(x => x.Status == "Completed");
+        var cancelledCount = Model.Count(x => x.Status == "Cancelled");
+    }
+    <div class="resv-stat-pill active-pill">
+        <i class="bi bi-calendar2-check"></i> All <span class="badge bg-saffron text-white rounded-pill ms-1">@allCount</span>
+    </div>
+    <div class="resv-stat-pill" onclick="filterStatus('Confirmed')">
+        <i class="bi bi-check-circle text-success"></i> Confirmed <span class="badge bg-success rounded-pill ms-1">@confirmedCount</span>
+    </div>
+    <div class="resv-stat-pill" onclick="filterStatus('Arrived')">
+        <i class="bi bi-person-check text-info"></i> Seated <span class="badge bg-info rounded-pill ms-1">@arrivedCount</span>
+    </div>
+    <div class="resv-stat-pill" onclick="filterStatus('Completed')">
+        <i class="bi bi-check2-all text-secondary"></i> Completed <span class="badge bg-secondary rounded-pill ms-1">@completedCount</span>
+    </div>
+    <div class="resv-stat-pill" onclick="filterStatus('Cancelled')">
+        <i class="bi bi-x-circle text-danger"></i> Cancelled <span class="badge bg-danger rounded-pill ms-1">@cancelledCount</span>
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="card shadow-sm border rounded-4 mb-3 bg-body">
+    <div class="card-body p-3">
+        <form method="get" class="row g-2 align-items-center" id="filterForm">
+            <div class="col-md-5">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-body-tertiary border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                    <input type="text" name="search" value="@ViewBag.Search" class="form-control border-start-0 bg-body" placeholder="Search guest name, phone, table..." />
+                </div>
+            </div>
+            <div class="col-md-3">
+                <select name="status" class="form-select form-select-sm bg-body" id="statusFilter">
+                    <option value="">All Statuses</option>
+                    @foreach (var s in new[] { "Confirmed", "Arrived", "Completed", "Cancelled" })
+                    {
+                        <option value="@s" selected="@(ViewBag.SelectedStatus == s)">@s</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <input type="date" name="date" value="@ViewBag.SelectedDate" class="form-control form-control-sm bg-body" />
+            </div>
+            <div class="col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-sm btn-outline-secondary w-100 rounded-pill">
+                    <i class="bi bi-funnel me-1"></i>Filter
+                </button>
+                <a asp-action="Index" class="btn btn-sm btn-outline-danger rounded-pill px-2" title="Clear"><i class="bi bi-x-lg"></i></a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Reservations Table -->
+<div class="card shadow-sm border rounded-4 bg-body overflow-hidden">
+    <div class="card-body p-0">
+        @if (Model.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="resvTable">
+                    <thead class="bg-body-tertiary">
+                        <tr>
+                            <th style="font-size:.72rem;padding:.6rem .75rem;">Guest</th>
+                            <th style="font-size:.72rem;padding:.6rem .75rem;">Contact</th>
+                            <th style="font-size:.72rem;padding:.6rem .75rem;">Date &amp; Time</th>
+                            <th style="font-size:.72rem;padding:.6rem .75rem;">Party</th>
+                            <th style="font-size:.72rem;padding:.6rem .75rem;">Table</th>
+                            <th style="font-size:.72rem;padding:.6rem .75rem;">Status</th>
+                            <th style="font-size:.72rem;padding:.6rem .75rem;">Notes</th>
+                            <th style="font-size:.72rem;padding:.6rem .75rem;text-align:right;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in Model)
+                        {
+                            var statusClass = r.Status switch {
+                                "Confirmed" => "bg-success bg-opacity-10 text-success border-success",
+                                "Arrived"   => "bg-info bg-opacity-10 text-info border-info",
+                                "Completed" => "bg-secondary bg-opacity-10 text-secondary border-secondary",
+                                "Cancelled" => "bg-danger bg-opacity-10 text-danger border-danger",
+                                _           => "bg-secondary"
+                            };
+                            <tr class="rsv-row" data-status="@r.Status">
+                                <td>
+                                    <div class="fw-semibold text-body-emphasis">@r.CustomerName</div>
+                                    <div class="text-muted" style="font-size:.72rem;">#@r.ResvId</div>
+                                </td>
+                                <td class="text-body">@(r.Phone ?? "—")</td>
+                                <td>
+                                    <div class="fw-semibold small text-body-emphasis">@r.ResvDate.ToString("dd MMM yyyy")</div>
+                                    <div class="text-muted" style="font-size:.72rem;">@DateTime.Today.Add(r.ResvTime).ToString("hh:mm tt")</div>
+                                </td>
+                                <td>
+                                    <span class="badge rounded-pill bg-body-tertiary text-body border px-2 py-1">
+                                        <i class="bi bi-people me-1"></i>@r.GuestCount
+                                    </span>
+                                </td>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(r.TableNumber))
+                                    {
+                                        <span class="badge bg-primary bg-opacity-15 text-primary border border-primary border-opacity-25 rounded-pill px-2">@r.TableNumber</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary bg-opacity-10 text-muted border rounded-pill px-2">Unassigned</span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge rounded-pill border @statusClass px-2 py-1">● @r.Status</span>
+                                </td>
+                                <td class="text-muted" style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="@r.Notes">
+                                    @(string.IsNullOrEmpty(r.Notes) ? "—" : r.Notes)
+                                </td>
+                                <td class="text-end">
+                                    <div class="dropdown d-inline">
+                                        <button class="btn btn-sm btn-outline-secondary rounded-pill dropdown-toggle py-0 px-2" data-bs-toggle="dropdown" style="font-size:.75rem;">
+                                            Update <i class="bi bi-chevron-down ms-1" style="font-size:.6rem;"></i>
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end shadow border rounded-3 py-1">
+                                            @foreach (var s in new[] { "Confirmed", "Arrived", "Completed", "Cancelled" })
+                                            {
+                                                if (s != r.Status)
+                                                {
+                                                    var icon = s switch {
+                                                        "Confirmed" => "bi-check-circle text-success",
+                                                        "Arrived"   => "bi-person-check text-info",
+                                                        "Completed" => "bi-check2-all text-secondary",
+                                                        "Cancelled" => "bi-x-circle text-danger",
+                                                        _           => "bi-circle"
+                                                    };
+                                                    <li>
+                                                        <form asp-action="UpdateStatus" method="post" class="d-inline">
+                                                            @Html.AntiForgeryToken()
+                                                            <input type="hidden" name="id" value="@r.ResvId" />
+                                                            <input type="hidden" name="status" value="@s" />
+                                                            <button type="submit" class="dropdown-item small d-flex align-items-center gap-2 py-1">
+                                                                <i class="bi @icon"></i> Mark as @s
+                                                            </button>
+                                                        </form>
+                                                    </li>
+                                                }
+                                            }
+                                            <li><hr class="dropdown-divider my-1"></li>
+                                            <li>
+                                                <form asp-action="SendNotification" method="post" class="d-inline">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="resvId" value="@r.ResvId" />
+                                                    <button type="submit" class="dropdown-item small text-success d-flex align-items-center gap-2 py-1">
+                                                        <i class="bi bi-whatsapp"></i> Send WhatsApp / SMS
+                                                    </button>
+                                                </form>
+                                            </li>
+                                            <li>
+                                                <a href="/Billing?tableId=@r.TableId" class="dropdown-item small d-flex align-items-center gap-2 py-1">
+                                                    <i class="bi bi-receipt-cutoff text-warning"></i> Open Bill
+                                                </a>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer bg-transparent border-top d-flex justify-content-between align-items-center text-muted py-2 px-3" style="font-size:.78rem;">
+                <span>Total: <strong>@Model.Count</strong> bookings</span>
+                <span>
+                    Confirmed: <strong class="text-success">@confirmedCount</strong> &nbsp;|&nbsp;
+                    Seated: <strong class="text-info">@arrivedCount</strong> &nbsp;|&nbsp;
+                    Completed: <strong class="text-secondary">@completedCount</strong> &nbsp;|&nbsp;
+                    Cancelled: <strong class="text-danger">@cancelledCount</strong>
+                </span>
+            </div>
+        }
+        else
+        {
+            <div class="empty-state py-5 text-center text-muted">
+                <i class="bi bi-calendar2-x" style="font-size:3rem"></i>
+                <h6 class="fw-bold mt-2 text-body-emphasis">No Reservations Found</h6>
+                <p class="text-muted small">No table reservations match your search or date criteria.</p>
+                <a asp-action="Create" class="btn btn-saffron btn-sm rounded-pill px-3">
+                    <i class="bi bi-plus-circle me-1"></i>Add Table Booking
+                </a>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+<script>
+function filterStatus(status) {
+    document.getElementById('statusFilter').value = status;
+    document.getElementById('filterForm').submit();
+}
+// Highlight status pills
+document.querySelectorAll('.resv-stat-pill').forEach(p => {
+    p.addEventListener('click', function() {
+        document.querySelectorAll('.resv-stat-pill').forEach(x => x.classList.remove('active-pill'));
+        this.classList.add('active-pill');
+    });
+});
+</script>
+}

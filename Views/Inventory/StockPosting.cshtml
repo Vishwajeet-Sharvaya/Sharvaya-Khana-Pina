@@ -1,0 +1,705 @@
+@model SharvayaPetPooja.Models.DTOs.StockPostingPageViewModel
+@{
+    ViewData["Title"] = "Stock Posting Register";
+    var productsJson = System.Text.Json.JsonSerializer.Serialize(
+        Model.ActiveProducts.Select(p => new
+        {
+            p.MaterialId,
+            p.ProductCode,
+            p.Name,
+            p.Category,
+            p.Unit,
+            p.CurrentStock,
+            p.ReorderLevel,
+            p.CostPerUnit,
+            p.IsLowStock
+        })
+    );
+
+    decimal sumOpeningVal = Model.StockRegister.Sum(r => r.OpeningStock * r.CostPerUnit);
+    decimal sumInVal = Model.StockRegister.Sum(r => r.TotalIncoming * r.CostPerUnit);
+    decimal sumOutVal = Model.StockRegister.Sum(r => r.TotalOutgoing * r.CostPerUnit);
+    decimal sumClosingVal = Model.StockRegister.Sum(r => r.ClosingValue);
+    decimal totalIncomingQty = Model.StockRegister.Sum(r => r.TotalIncoming);
+    decimal totalOutgoingQty = Model.StockRegister.Sum(r => r.TotalOutgoing);
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h5 class="fw-bold mb-0"><i class="bi bi-clipboard-check text-saffron me-2"></i>Stock Posting Register</h5>
+        <small class="text-muted">Live <strong>Opening + Incoming (Purchases) &minus; Outgoing (POS Sales / Usage) = Closing</strong> balance sheet</small>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a asp-action="ProductMaster" class="btn btn-outline-secondary rounded-pill px-3 fw-semibold shadow-sm">
+            <i class="bi bi-box-seam text-saffron me-1"></i>Product Master
+        </a>
+        <a asp-controller="Purchase" asp-action="Create" class="btn btn-outline-secondary rounded-pill px-3 fw-semibold shadow-sm">
+            <i class="bi bi-cart-plus text-success me-1"></i>New Purchase (Incoming)
+        </a>
+        <a href="#voucherBuilderCard" class="btn btn-saffron rounded-pill px-3 fw-bold shadow-sm">
+            <i class="bi bi-journal-plus me-1"></i>Post Manual Voucher
+        </a>
+    </div>
+</div>
+
+<!-- Formula Banner & Period Summary -->
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon blue"><i class="bi bi-box2"></i></div>
+            <div>
+                <div class="stat-label">Opening Value</div>
+                <div class="stat-value">₹@sumOpeningVal.ToString("N0")</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon green"><i class="bi bi-arrow-down-left-circle-fill"></i></div>
+            <div>
+                <div class="stat-label">+ Incoming (Purchase / In)</div>
+                <div class="stat-value text-success">+@totalIncomingQty.ToString("0.##") <small class="fs-6 text-muted fw-semibold">(₹@sumInVal.ToString("N0"))</small></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon red"><i class="bi bi-arrow-up-right-circle-fill"></i></div>
+            <div>
+                <div class="stat-label">&minus; Outgoing (Sales / Usage)</div>
+                <div class="stat-value text-danger">&minus;@totalOutgoingQty.ToString("0.##") <small class="fs-6 text-muted fw-semibold">(₹@sumOutVal.ToString("N0"))</small></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon saffron"><i class="bi bi-calculator-fill"></i></div>
+            <div>
+                <div class="stat-label">= Closing Valuation</div>
+                <div class="stat-value text-saffron">₹@sumClosingVal.ToString("N0")</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Date Range & Stock Register Table -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span><i class="bi bi-table text-saffron me-2"></i>Opening / Incoming / Outgoing / Closing Stock Sheet</span>
+            <span class="badge rounded-pill px-3 py-1 fw-bold" style="background: rgba(var(--theme-primary-rgb),0.12); color: var(--theme-primary); border: 1px solid rgba(var(--theme-primary-rgb),0.28); font-size:0.78rem;">
+                Closing = (Opening + Incoming) &minus; Outgoing
+            </span>
+        </div>
+        <div class="d-flex gap-1">
+            <a asp-action="StockPosting" asp-route-fromDate="@DateTime.Today.ToString("yyyy-MM-dd")" asp-route-toDate="@DateTime.Today.ToString("yyyy-MM-dd")"
+               class="btn btn-sm @(Model.FromDate == DateTime.Today && Model.ToDate == DateTime.Today ? "btn-saffron" : "btn-outline-secondary") rounded-pill px-3">Today</a>
+            <a asp-action="StockPosting" asp-route-fromDate="@DateTime.Today.AddDays(-6).ToString("yyyy-MM-dd")" asp-route-toDate="@DateTime.Today.ToString("yyyy-MM-dd")"
+               class="btn btn-sm @(Model.FromDate < DateTime.Today ? "btn-saffron" : "btn-outline-secondary") rounded-pill px-3">Last 7 Days</a>
+        </div>
+    </div>
+    <div class="card-body p-3 border-bottom bg-body-tertiary">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small fw-bold mb-1">From Date</label>
+                <input type="date" name="fromDate" value="@Model.FromDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-bold mb-1">To Date</label>
+                <input type="date" name="toDate" value="@Model.ToDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-bold mb-1">Search Product / SKU / Category</label>
+                <input type="text" name="search" value="@Model.Search" class="form-control form-control-sm" placeholder="Filter products..." />
+            </div>
+            <div class="col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-sm btn-saffron w-100 fw-semibold">
+                    <i class="bi bi-funnel me-1"></i>Apply
+                </button>
+                <a asp-action="StockPosting" class="btn btn-sm btn-outline-secondary" title="Reset to Today">
+                    <i class="bi bi-arrow-clockwise"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <div class="card-body p-0">
+        @if (Model.StockRegister.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Product &amp; SKU</th>
+                            <th class="text-end">Opening</th>
+                            <th class="text-end text-success">+ Incoming (Purchase)</th>
+                            <th class="text-end text-danger">&minus; Outgoing (Sales / Use)</th>
+                            <th class="text-end">= Closing Stock</th>
+                            <th class="text-end">Closing Value (₹)</th>
+                            <th class="text-end">Quick Post</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in Model.StockRegister)
+                        {
+                            <tr class="@(row.IsLowStock ? "bg-warning bg-opacity-10" : "")">
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="badge bg-body-secondary text-body border fw-bold">@row.ProductCode</span>
+                                        <div>
+                                            <div class="fw-bold text-body-emphasis">@row.ProductName</div>
+                                            <div class="text-muted small">@row.Category &bull; @row.Unit</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="text-end fw-semibold">
+                                    @row.OpeningStock.ToString("N2") <small class="text-muted">@row.Unit</small>
+                                </td>
+                                <td class="text-end">
+                                    @if (row.TotalIncoming > 0)
+                                    {
+                                        <div class="fw-bold text-success">+@row.TotalIncoming.ToString("N2") @row.Unit</div>
+                                        @if (row.PurchaseIncoming > 0 || row.ManualIncoming > 0)
+                                        {
+                                            <div class="text-muted" style="font-size:0.74rem;">
+                                                @(row.PurchaseIncoming > 0 ? $"Purchase: +{row.PurchaseIncoming:0.##}" : "")
+                                                @(row.PurchaseIncoming > 0 && row.ManualIncoming > 0 ? " • " : "")
+                                                @(row.ManualIncoming > 0 ? $"Manual: +{row.ManualIncoming:0.##}" : "")
+                                            </div>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">0.00</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    @if (row.TotalOutgoing > 0)
+                                    {
+                                        <div class="fw-bold text-danger">&minus;@row.TotalOutgoing.ToString("N2") @row.Unit</div>
+                                        @if (row.SaleOutgoing > 0 || row.ManualOutgoing > 0)
+                                        {
+                                            <div class="text-muted" style="font-size:0.74rem;">
+                                                @(row.SaleOutgoing > 0 ? $"POS Sale: -{row.SaleOutgoing:0.##}" : "")
+                                                @(row.SaleOutgoing > 0 && row.ManualOutgoing > 0 ? " • " : "")
+                                                @(row.ManualOutgoing > 0 ? $"Usage/Loss: -{row.ManualOutgoing:0.##}" : "")
+                                            </div>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">0.00</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <span class="fw-bold fs-6 @(row.IsLowStock ? "text-danger" : "text-saffron")">
+                                        @row.ClosingStock.ToString("N2") @row.Unit
+                                    </span>
+                                    @if (row.IsLowStock)
+                                    {
+                                        <span class="badge bg-danger rounded-pill ms-1" style="font-size:0.65rem;">LOW</span>
+                                    }
+                                    <div class="text-muted" style="font-size:0.72rem;">
+                                        (@row.OpeningStock.ToString("0.##") + @row.TotalIncoming.ToString("0.##")) &minus; @row.TotalOutgoing.ToString("0.##")
+                                    </div>
+                                </td>
+                                <td class="text-end fw-semibold">₹@row.ClosingValue.ToString("N2")</td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-2 py-0 me-1" onclick="quickPostForProduct(@row.MaterialId, 'STOCK_IN')" title="Post Incoming Stock">
+                                        + In
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2 py-0" onclick="quickPostForProduct(@row.MaterialId, 'CONSUMPTION')" title="Post Outgoing / Consumption">
+                                        &minus; Out
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="empty-state py-4">
+                <i class="bi bi-boxes"></i>
+                <div class="fw-bold">No Active Products Match Your Filter</div>
+                <a asp-action="ProductMaster" class="btn btn-sm btn-saffron rounded-pill">Manage Product Master</a>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Stock Posting Voucher Builder -->
+<div class="card border-0 shadow-sm mb-4" id="voucherBuilderCard">
+    <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <span><i class="bi bi-journal-plus text-saffron me-2"></i>Post Manual Stock Voucher (Incoming / Outgoing / Physical Audit)</span>
+        <div class="d-flex gap-2 flex-wrap">
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="loadLowStockRows()" title="Add all items below reorder level">
+                <i class="bi bi-exclamation-triangle text-warning me-1"></i>Load Low Stock
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" onclick="loadAllProducts()" title="Load every active product for Physical Count">
+                <i class="bi bi-list-check me-1"></i>Load All Products
+            </button>
+            <button type="button" class="btn btn-sm btn-saffron rounded-pill px-3" onclick="addPostingRow()">
+                <i class="bi bi-plus-circle me-1"></i>Add Row
+            </button>
+        </div>
+    </div>
+    <div class="card-body p-3 p-md-4">
+        <div class="row g-3 mb-3">
+            <div class="col-md-3">
+                <label class="form-label fw-bold small">Voucher Number</label>
+                <input type="text" id="spVoucherNo" class="form-control fw-bold" value="@Model.NextVoucherNumber" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-bold small">Posting Type</label>
+                <select id="spType" class="form-select fw-semibold" onchange="onPostingTypeChanged()">
+                    <option value="STOCK_IN">📥 Incoming Stock (+ Add Quantity)</option>
+                    <option value="CONSUMPTION">🍳 Outgoing: Kitchen Consumption (- Deduct)</option>
+                    <option value="WASTAGE">🗑️ Outgoing: Wastage / Spoilage (- Deduct)</option>
+                    <option value="PHYSICAL_AUDIT">📋 Physical Audit (= Set Closing Stock)</option>
+                    <option value="ADJUSTMENT">⚖️ Manual Adjustment (+ / - Qty)</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-bold small">Posting Date</label>
+                <input type="date" id="spDate" class="form-control" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-bold small">Remarks / Reference</label>
+                <input type="text" id="spRemarks" class="form-control" placeholder="e.g. Evening closing count" />
+            </div>
+        </div>
+
+        <div class="alert alert-light border py-2 px-3 mb-3 small" id="spModeHint">
+            <i class="bi bi-info-circle text-saffron me-1"></i>
+            <strong>Incoming Stock Mode:</strong> Adds directly into <em>+ Incoming</em> for today so Closing = (Opening + Incoming) &minus; Outgoing updates immediately.
+        </div>
+
+        <!-- Posting Lines Table -->
+        <div class="table-responsive border rounded-3 mb-3">
+            <table class="table table-hover align-middle mb-0" id="spTable">
+                <thead>
+                    <tr>
+                        <th style="min-width: 260px;">Product (from Product Master)</th>
+                        <th class="text-end" style="width: 130px;">Current Stock</th>
+                        <th style="width: 155px;" id="qtyColHeader">Incoming Qty (+)</th>
+                        <th class="text-end" style="width: 150px;">Closing Preview</th>
+                        <th style="width: 125px;">Cost / Unit (₹)</th>
+                        <th class="text-end" style="width: 120px;">Line Value (₹)</th>
+                        <th style="min-width: 140px;">Line Note</th>
+                        <th class="text-end" style="width: 55px;"></th>
+                    </tr>
+                </thead>
+                <tbody id="spRowsBody">
+                    <!-- Dynamic rows -->
+                </tbody>
+            </table>
+        </div>
+
+        <div id="spFeedback" class="alert d-none mb-3"></div>
+
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 pt-2 border-top">
+            <div class="d-flex gap-4 flex-wrap">
+                <div>
+                    <span class="text-muted small">Lines Selected:</span>
+                    <strong class="ms-1 fs-6" id="spTotalLines">0</strong>
+                </div>
+                <div>
+                    <span class="text-muted small">Movement Value:</span>
+                    <strong class="ms-1 fs-5 text-saffron" id="spTotalValue">₹0.00</strong>
+                </div>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-3" onclick="resetPostingRows()">
+                    Clear Rows
+                </button>
+                <button type="button" class="btn btn-saffron rounded-pill px-4 fw-bold shadow-sm" id="spSubmitBtn" onclick="submitStockVoucher()">
+                    <i class="bi bi-check2-circle me-1"></i>Post Stock Voucher
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Vouchers & Live Ledger Tabs -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <ul class="nav nav-pills card-header-pills" id="ledgerTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active fw-semibold" data-bs-toggle="tab" data-bs-target="#tabMovements" type="button">
+                    <i class="bi bi-arrow-left-right me-1"></i>Incoming &amp; Outgoing Transactions (@Model.RecentMovements.Count)
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tabVouchers" type="button">
+                    <i class="bi bi-receipt me-1"></i>Manual Vouchers (@Model.RecentVouchers.Count)
+                </button>
+            </li>
+        </ul>
+    </div>
+    <div class="card-body p-0">
+        <div class="tab-content">
+            <div class="tab-pane fade show active" id="tabMovements">
+                @if (Model.RecentMovements.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Time</th>
+                                    <th>Product</th>
+                                    <th>Direction / Source</th>
+                                    <th class="text-end">Before</th>
+                                    <th class="text-end">In / Out Qty</th>
+                                    <th class="text-end">After</th>
+                                    <th>Reference / Notes</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var m in Model.RecentMovements)
+                                {
+                                    bool isIncrease = (m.NewStock ?? 0) >= (m.PreviousStock ?? 0);
+                                    <tr>
+                                        <td class="text-muted small">@m.CreatedAt.ToString("dd MMM, hh:mm tt")</td>
+                                        <td class="fw-bold text-body-emphasis">@m.MaterialName</td>
+                                        <td>
+                                            @if (m.TransactionType == "PURCHASE_IN")
+                                            {
+                                                <span class="badge bg-success bg-opacity-15 text-success border border-success border-opacity-25">Incoming (Purchase)</span>
+                                            }
+                                            else if (m.TransactionType == "SALE_OUT")
+                                            {
+                                                <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">Outgoing (POS Sale)</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-body-tertiary text-body border">@m.TransactionType</span>
+                                            }
+                                        </td>
+                                        <td class="text-end text-muted">@(m.PreviousStock?.ToString("N2") ?? "—") @m.Unit</td>
+                                        <td class="text-end fw-bold @(isIncrease ? "text-success" : "text-danger")">
+                                            @(isIncrease ? "+" : "-")@m.Quantity.ToString("N2") @m.Unit
+                                        </td>
+                                        <td class="text-end fw-bold">@(m.NewStock?.ToString("N2") ?? "—") @m.Unit</td>
+                                        <td class="text-muted small">@m.Notes</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state py-4">
+                        <i class="bi bi-arrow-left-right"></i>
+                        <div class="fw-bold">No Stock Movements Recorded Yet</div>
+                    </div>
+                }
+            </div>
+            <div class="tab-pane fade" id="tabVouchers">
+                @if (Model.RecentVouchers.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Voucher #</th>
+                                    <th>Posting Type</th>
+                                    <th>Posting Date</th>
+                                    <th class="text-end">Items</th>
+                                    <th class="text-end">Total Value</th>
+                                    <th>Remarks</th>
+                                    <th>Posted By</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var v in Model.RecentVouchers)
+                                {
+                                    <tr>
+                                        <td><span class="badge bg-body-secondary text-body border fw-bold">@v.VoucherNumber</span></td>
+                                        <td><span class="badge py-1 px-2" style="background: rgba(var(--theme-primary-rgb),0.12); color: var(--theme-primary);">@v.PostingType</span></td>
+                                        <td class="text-muted">@v.PostingDate.ToString("dd MMM yyyy")</td>
+                                        <td class="text-end fw-semibold">@v.TotalItems</td>
+                                        <td class="text-end fw-bold text-saffron">₹@v.TotalValue.ToString("N2")</td>
+                                        <td class="text-muted">@(string.IsNullOrWhiteSpace(v.Remarks) ? "—" : v.Remarks)</td>
+                                        <td>@v.PostedBy</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state py-4">
+                        <i class="bi bi-clipboard-check"></i>
+                        <div class="fw-bold">No Manual Stock Vouchers Posted Yet</div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@Html.AntiForgeryToken()
+
+@section Scripts {
+<script>
+const spProducts = @Html.Raw(productsJson);
+let rowCounter = 0;
+
+function quickPostForProduct(materialId, type) {
+    document.getElementById('spType').value = type;
+    onPostingTypeChanged();
+    document.getElementById('spRowsBody').innerHTML = '';
+    addPostingRow(materialId, '');
+    document.getElementById('voucherBuilderCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => document.querySelector('#spRowsBody .sp-qty-input')?.focus(), 250);
+}
+
+function onPostingTypeChanged() {
+    const type = document.getElementById('spType').value;
+    const hint = document.getElementById('spModeHint');
+    const hdr = document.getElementById('qtyColHeader');
+
+    if (type === 'STOCK_IN') {
+        hdr.textContent = 'Incoming Qty (+)';
+        hint.innerHTML = '<i class="bi bi-info-circle text-saffron me-1"></i><strong>Incoming Stock Mode:</strong> Adds directly into <em>+ Incoming</em> for today so Closing = (Opening + Incoming) &minus; Outgoing updates immediately.';
+    } else if (type === 'CONSUMPTION') {
+        hdr.textContent = 'Outgoing Qty (-)';
+        hint.innerHTML = '<i class="bi bi-info-circle text-saffron me-1"></i><strong>Outgoing Consumption Mode:</strong> Deducts kitchen usage into <em>&minus; Outgoing</em> and lowers Closing Stock.';
+    } else if (type === 'WASTAGE') {
+        hdr.textContent = 'Wastage Qty (-)';
+        hint.innerHTML = '<i class="bi bi-info-circle text-danger me-1"></i><strong>Outgoing Wastage Mode:</strong> Records spoilage/damage into <em>&minus; Outgoing</em> and updates Closing Stock.';
+    } else if (type === 'PHYSICAL_AUDIT') {
+        hdr.textContent = 'Physical Closing (=)';
+        hint.innerHTML = '<i class="bi bi-info-circle text-primary me-1"></i><strong>Physical Audit Mode:</strong> Enter the <u>exact closing stock</u> counted on the shelf; variance posts automatically.';
+    } else {
+        hdr.textContent = 'Adjustment (+/-)';
+        hint.innerHTML = '<i class="bi bi-info-circle text-saffron me-1"></i><strong>Manual Adjustment Mode:</strong> Positive adds to Incoming, negative (e.g. -2.5) adds to Outgoing.';
+    }
+    recalcAllRows();
+}
+
+function buildProductOptions(selectedId) {
+    let html = '<option value="">-- Select Product --</option>';
+    spProducts.forEach(p => {
+        const sel = p.MaterialId == selectedId ? 'selected' : '';
+        html += `<option value="${p.MaterialId}" ${sel}>[${p.ProductCode || 'PRD'}] ${p.Name} (${Number(p.CurrentStock).toFixed(2)} ${p.Unit})</option>`;
+    });
+    return html;
+}
+
+function addPostingRow(prefillId = 0, prefillQty = '') {
+    if (spProducts.length === 0) {
+        const msg = 'No active products found in Product Master. Please add products first.';
+        showInlineValidation('spFeedback', msg, null, 'warning');
+        showPosToast(msg, 'warning', null, 'Product Master Empty');
+        return;
+    }
+
+    const rowId = ++rowCounter;
+    const prod = spProducts.find(p => p.MaterialId == prefillId) || null;
+    const tr = document.createElement('tr');
+    tr.id = `sp-row-${rowId}`;
+    tr.innerHTML = `
+        <td>
+            <select class="form-select form-select-sm sp-prod-select" onchange="onRowProductChanged(${rowId})">
+                ${buildProductOptions(prefillId)}
+            </select>
+        </td>
+        <td class="text-end sp-sys-stock text-muted fw-semibold">${prod ? Number(prod.CurrentStock).toFixed(2) + ' ' + prod.Unit : '—'}</td>
+        <td>
+            <input type="number" step="0.01" class="form-control form-control-sm sp-qty-input" value="${prefillQty}" placeholder="0.00" oninput="recalcRow(${rowId})" />
+        </td>
+        <td class="text-end sp-new-stock fw-bold">—</td>
+        <td>
+            <input type="number" step="0.01" min="0" class="form-control form-control-sm sp-cost-input" value="${prod ? Number(prod.CostPerUnit).toFixed(2) : '0.00'}" oninput="recalcRow(${rowId})" />
+        </td>
+        <td class="text-end sp-line-val fw-semibold">₹0.00</td>
+        <td>
+            <input type="text" class="form-control form-control-sm sp-note-input" placeholder="Optional note" />
+        </td>
+        <td class="text-end">
+            <button type="button" class="btn btn-sm btn-link text-danger p-1" onclick="removePostingRow(${rowId})" title="Remove Row">
+                <i class="bi bi-trash3"></i>
+            </button>
+        </td>`;
+
+    document.getElementById('spRowsBody').appendChild(tr);
+    recalcRow(rowId);
+}
+
+function onRowProductChanged(rowId) {
+    const tr = document.getElementById(`sp-row-${rowId}`);
+    const matId = parseInt(tr.querySelector('.sp-prod-select').value || '0');
+    const prod = spProducts.find(p => p.MaterialId === matId);
+    if (prod) {
+        tr.querySelector('.sp-sys-stock').textContent = `${Number(prod.CurrentStock).toFixed(2)} ${prod.Unit}`;
+        tr.querySelector('.sp-cost-input').value = Number(prod.CostPerUnit).toFixed(2);
+    } else {
+        tr.querySelector('.sp-sys-stock').textContent = '—';
+    }
+    recalcRow(rowId);
+}
+
+function removePostingRow(rowId) {
+    document.getElementById(`sp-row-${rowId}`)?.remove();
+    updateVoucherTotals();
+}
+
+function resetPostingRows() {
+    document.getElementById('spRowsBody').innerHTML = '';
+    addPostingRow();
+}
+
+function loadLowStockRows() {
+    const lowItems = spProducts.filter(p => p.IsLowStock);
+    if (lowItems.length === 0) {
+        const msg = 'All active products are currently above their reorder threshold.';
+        showInlineValidation('spFeedback', msg, null, 'info');
+        showPosToast(msg, 'info', null, 'Stock Healthy');
+        return;
+    }
+    document.getElementById('spRowsBody').innerHTML = '';
+    lowItems.forEach(p => {
+        const suggestedQty = Math.max(1, Number((p.ReorderLevel - p.CurrentStock + p.ReorderLevel).toFixed(2)));
+        addPostingRow(p.MaterialId, suggestedQty);
+    });
+}
+
+function loadAllProducts() {
+    document.getElementById('spRowsBody').innerHTML = '';
+    const type = document.getElementById('spType').value;
+    spProducts.forEach(p => {
+        addPostingRow(p.MaterialId, type === 'PHYSICAL_AUDIT' ? Number(p.CurrentStock).toFixed(2) : '');
+    });
+}
+
+function recalcRow(rowId) {
+    const tr = document.getElementById(`sp-row-${rowId}`);
+    if (!tr) return;
+
+    const type = document.getElementById('spType').value;
+    const matId = parseInt(tr.querySelector('.sp-prod-select').value || '0');
+    const prod = spProducts.find(p => p.MaterialId === matId);
+    const qtyRaw = tr.querySelector('.sp-qty-input').value;
+    const qty = qtyRaw === '' ? NaN : parseFloat(qtyRaw);
+    const cost = parseFloat(tr.querySelector('.sp-cost-input').value || '0');
+
+    const newStockEl = tr.querySelector('.sp-new-stock');
+    const valEl = tr.querySelector('.sp-line-val');
+
+    if (!prod || isNaN(qty)) {
+        newStockEl.innerHTML = '—';
+        valEl.textContent = '₹0.00';
+        updateVoucherTotals();
+        return;
+    }
+
+    const curr = Number(prod.CurrentStock);
+    let next = curr;
+    let delta = 0;
+
+    if (type === 'STOCK_IN') { delta = qty; next = curr + qty; }
+    else if (type === 'CONSUMPTION' || type === 'WASTAGE') { delta = -qty; next = curr - qty; }
+    else if (type === 'PHYSICAL_AUDIT') { next = qty; delta = qty - curr; }
+    else { delta = qty; next = curr + qty; }
+
+    const deltaSign = delta >= 0 ? `+${delta.toFixed(2)}` : delta.toFixed(2);
+    const cls = next < 0 ? 'text-danger' : (delta >= 0 ? 'text-success' : 'text-warning-emphasis');
+    newStockEl.innerHTML = `<span class="${cls}">${next.toFixed(2)} ${prod.Unit}</span> <small class="text-muted">(${deltaSign})</small>`;
+
+    const lineVal = Math.abs(delta) * Math.max(0, cost);
+    valEl.textContent = `₹${lineVal.toFixed(2)}`;
+    valEl.dataset.val = lineVal.toFixed(2);
+    updateVoucherTotals();
+}
+
+function recalcAllRows() {
+    document.querySelectorAll('#spRowsBody tr').forEach(tr => {
+        const id = parseInt(tr.id.replace('sp-row-', ''));
+        recalcRow(id);
+    });
+}
+
+function updateVoucherTotals() {
+    let lines = 0;
+    let totalVal = 0;
+    document.querySelectorAll('#spRowsBody tr').forEach(tr => {
+        const matId = parseInt(tr.querySelector('.sp-prod-select').value || '0');
+        const qtyRaw = tr.querySelector('.sp-qty-input').value;
+        if (matId > 0 && qtyRaw !== '' && !isNaN(parseFloat(qtyRaw))) {
+            lines++;
+            totalVal += parseFloat(tr.querySelector('.sp-line-val').dataset.val || '0');
+        }
+    });
+    document.getElementById('spTotalLines').textContent = lines;
+    document.getElementById('spTotalValue').textContent = `₹${totalVal.toFixed(2)}`;
+}
+
+async function submitStockVoucher() {
+    const fb = document.getElementById('spFeedback');
+    fb.classList.add('d-none');
+
+    const type = document.getElementById('spType').value;
+    const items = [];
+    document.querySelectorAll('#spRowsBody tr').forEach(tr => {
+        const matId = parseInt(tr.querySelector('.sp-prod-select').value || '0');
+        const qtyRaw = tr.querySelector('.sp-qty-input').value;
+        if (matId > 0 && qtyRaw !== '' && !isNaN(parseFloat(qtyRaw))) {
+            items.push({
+                materialId: matId,
+                quantity: parseFloat(qtyRaw),
+                costPerUnit: parseFloat(tr.querySelector('.sp-cost-input').value || '0'),
+                lineNotes: tr.querySelector('.sp-note-input').value.trim() || null
+            });
+        }
+    });
+
+    if (items.length === 0) {
+        showInlineValidation('spFeedback', 'Select at least one product and enter a valid quantity.');
+        return;
+    }
+
+    const btn = document.getElementById('spSubmitBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Posting Voucher...';
+
+    const payload = {
+        voucherNumber: document.getElementById('spVoucherNo').value.trim(),
+        postingType: type,
+        postingDate: document.getElementById('spDate').value,
+        remarks: document.getElementById('spRemarks').value.trim() || null,
+        items: items
+    };
+
+    try {
+        const token = document.querySelector('[name="__RequestVerificationToken"]')?.value ?? '';
+        const res = await fetch('/Inventory/SubmitStockPosting', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+            showInlineValidation('spFeedback', data.message, null, 'success');
+            setTimeout(() => window.location.reload(), 800);
+            return;
+        } else {
+            showInlineValidation('spFeedback', data.message || 'Stock posting failed.');
+        }
+    } catch (e) {
+        showInlineValidation('spFeedback', 'Network error: ' + e.message);
+    }
+
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Post Stock Voucher';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    addPostingRow();
+});
+</script>
+}

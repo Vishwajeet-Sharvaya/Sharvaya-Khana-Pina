@@ -1,0 +1,589 @@
+@model SharvayaPetPooja.Models.DTOs.PurchaseOrderCreatePageViewModel
+@{
+    ViewData["Title"] = "New Purchase Bill & Stock-In";
+}
+
+<div class="container-fluid px-0" style="max-width: 1200px;">
+    <!-- Breadcrumb & Title -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 small">
+                    <li class="breadcrumb-item"><a asp-action="Index" class="text-decoration-none text-muted">Purchases</a></li>
+                    <li class="breadcrumb-item active text-saffron fw-semibold">New Purchase Bill</li>
+                </ol>
+            </nav>
+            <h4 class="fw-bold mb-0 text-body-emphasis d-flex align-items-center gap-2">
+                <i class="bi bi-cart-plus-fill text-saffron"></i> New Purchase Bill &amp; Stock-In
+            </h4>
+            <div class="text-muted small">Record vendor invoice details and immediately post incoming raw materials to inventory.</div>
+        </div>
+        <div>
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm rounded-pill px-3 shadow-sm">
+                <i class="bi bi-arrow-left me-1"></i> Back to Bills
+            </a>
+        </div>
+    </div>
+
+    <!-- MAIN FORM -->
+    <form id="purchaseForm" onsubmit="event.preventDefault(); submitPurchaseBill();">
+        @Html.AntiForgeryToken()
+
+        <!-- Card 1: Vendor & Bill Header -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4 bg-body">
+            <div class="card-header bg-body border-bottom py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <h6 class="fw-bold text-body-emphasis mb-0 d-flex align-items-center gap-2">
+                    <i class="bi bi-person-badge-fill text-saffron"></i> Vendor &amp; Invoice Information
+                </h6>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-body-tertiary text-body-emphasis border rounded-pill px-3 py-1 fw-semibold">
+                        <i class="bi bi-building me-1 text-saffron"></i> Company #@Model.CompanyId
+                    </span>
+                    <span class="badge rounded-pill px-3 py-1 fw-semibold" id="finYearBadge" style="background: rgba(var(--theme-primary-rgb), 0.12); color: var(--theme-primary); border: 1px solid rgba(var(--theme-primary-rgb), 0.25);">
+                        <i class="bi bi-calendar3 me-1"></i> FY @Model.FinYear
+                    </span>
+                </div>
+            </div>
+            <input type="hidden" id="companyId" value="@Model.CompanyId" />
+            <input type="hidden" id="finYear" value="@Model.FinYear" />
+            <div class="card-body p-4">
+                <div class="row g-3">
+                    <!-- Supplier Selection -->
+                    <div class="col-12 col-md-5">
+                        <label class="form-label small fw-semibold text-body-emphasis">Supplier / Vendor <span class="text-danger">*</span></label>
+                        <div class="input-group input-group-sm">
+                            <select id="supplierSelect" class="form-select bg-body" required>
+                                <option value="">-- Select Supplier --</option>
+                                @foreach (var s in Model.Suppliers)
+                                {
+                                    <option value="@s.SupplierId" data-phone="@s.Phone" data-gst="@s.GSTNumber">@s.Name @(!string.IsNullOrEmpty(s.GSTNumber) ? $"({s.GSTNumber})" : "")</option>
+                                }
+                            </select>
+                            <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#newSupplierModal" title="Add New Supplier">
+                                <i class="bi bi-plus-lg"></i> New
+                            </button>
+                        </div>
+                        <div id="supplierInfo" class="text-muted small mt-1" style="font-size:0.75rem;"></div>
+                    </div>
+
+                    <!-- Invoice / Bill Number -->
+                    <div class="col-12 col-md-4">
+                        <label class="form-label small fw-semibold text-body-emphasis">Purchase Invoice # <span class="text-danger">*</span> <span class="text-muted fw-normal">(Monthly Auto)</span></label>
+                        <input type="text" id="invoiceNumber" class="form-control form-control-sm bg-body fw-semibold" value="@Model.NextInvoiceNumber" placeholder="e.g. PB-DEC-001" required />
+                    </div>
+
+                    <!-- Invoice Date -->
+                    <div class="col-12 col-md-3">
+                        <label class="form-label small fw-semibold text-body-emphasis">Bill Date <span class="text-danger">*</span></label>
+                        <input type="date" id="invoiceDate" class="form-control form-control-sm bg-body" value="@DateTime.Today.ToString("yyyy-MM-dd")" onchange="refreshMonthlyInvoiceNumber()" required />
+                    </div>
+
+                    <!-- Payment Status -->
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small fw-semibold text-body-emphasis">Payment Status</label>
+                        <select id="paymentStatus" class="form-select form-select-sm bg-body">
+                            <option value="Paid">✅ Paid</option>
+                            <option value="Pending">⏳ Pending / Credit</option>
+                            <option value="Partial">🔄 Partial Payment</option>
+                        </select>
+                    </div>
+
+                    <!-- Payment Mode -->
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small fw-semibold text-body-emphasis">Payment Mode</label>
+                        <select id="paymentMode" class="form-select form-select-sm bg-body">
+                            <option value="Bank Transfer">🏦 Bank Transfer (NEFT/RTGS)</option>
+                            <option value="UPI">📱 UPI / QR Transfer</option>
+                            <option value="Cash">💵 Cash</option>
+                            <option value="Cheque">📜 Cheque</option>
+                        </select>
+                    </div>
+
+                    <!-- Notes -->
+                    <div class="col-12 col-md-6">
+                        <label class="form-label small fw-semibold text-body-emphasis">Notes / Reference Remarks</label>
+                        <input type="text" id="notes" class="form-control form-control-sm bg-body" placeholder="e.g. Weekly dairy restock, delivery via vehicle MH04-1234" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card 2: Raw Material Items & Stock Quantities -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4 bg-body">
+            <div class="card-header bg-body border-bottom py-3 d-flex align-items-center justify-content-between">
+                <div>
+                    <h6 class="fw-bold text-body-emphasis mb-0 d-flex align-items-center gap-2">
+                        <i class="bi bi-box-seam-fill text-saffron"></i> Purchase Items &amp; Stock Quantities
+                    </h6>
+                    <div class="text-muted small">Select ingredients, specify quantity received, and cost per unit.</div>
+                </div>
+                <button type="button" class="btn btn-outline-saffron btn-sm rounded-pill px-3 fw-semibold" onclick="addItemRow()">
+                    <i class="bi bi-plus-lg me-1"></i> Add Item
+                </button>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0" id="itemsTable">
+                        <thead class="bg-body-tertiary small text-muted text-uppercase" style="font-size:0.75rem;">
+                            <tr>
+                                <th class="ps-3 py-3" style="width: 32%;">Raw Material / Ingredient</th>
+                                <th style="width: 15%;">Quantity</th>
+                                <th style="width: 12%;">Unit</th>
+                                <th style="width: 15%;">Cost/Unit (₹)</th>
+                                <th style="width: 12%;">GST (%)</th>
+                                <th style="width: 14%;">Line Total (₹)</th>
+                                <th class="text-end pe-3" style="width: 5%;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="itemsTableBody">
+                            <!-- Rows inserted dynamically by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer bg-body border-top p-3 d-flex justify-content-between align-items-center">
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="addItemRow()">
+                    <i class="bi bi-plus-circle me-1"></i> Add Another Material
+                </button>
+                <div class="text-muted small">
+                    <span id="itemsCountBadge" class="badge bg-body-secondary text-body">0 items</span> in this purchase bill
+                </div>
+            </div>
+        </div>
+
+        <!-- Card 3: Stock Posting & Financial Summary -->
+        <div class="row g-4 mb-4">
+            <!-- Left: Immediate Stock Posting Switch -->
+            <div class="col-12 col-lg-7">
+                <div class="card border-0 shadow-sm rounded-4 bg-body p-4 h-100">
+                    <h6 class="fw-bold text-body-emphasis mb-3 d-flex align-items-center gap-2">
+                        <i class="bi bi-lightning-charge-fill text-saffron"></i> Stock Posting Automation
+                    </h6>
+
+                    <div class="form-check form-switch p-3 bg-body-tertiary rounded-3 mb-3 border">
+                        <input class="form-check-input ms-0 me-3" type="checkbox" id="postStockImmediately" checked style="width: 2.2rem; height: 1.2rem; cursor: pointer;">
+                        <label class="form-check-label fw-bold text-body-emphasis" for="postStockImmediately" style="cursor: pointer;">
+                            Post Stock to Inventory Immediately on Save
+                        </label>
+                        <div class="text-muted small ps-5 mt-1" style="font-size:0.8rem;">
+                            When enabled, current inventory balances will be updated with the quantities above and an entry will be posted into the Stock Ledger audit log.
+                        </div>
+                    </div>
+
+                    <div class="alert alert-info py-2 px-3 small border-0 rounded-3 mb-0">
+                        <i class="bi bi-info-circle-fill me-1"></i>
+                        Tip: If physical delivery has not yet arrived at the restaurant, uncheck the switch to save as a <strong>Draft Bill</strong> and post stock later.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Calculation Summary & Submit Button -->
+            <div class="col-12 col-lg-5">
+                <div class="card border-0 shadow-sm rounded-4 bg-body p-4">
+                    <h6 class="fw-bold text-body-emphasis mb-3">Bill Summary</h6>
+
+                    <div class="d-flex justify-content-between text-muted small mb-2">
+                        <span>Items Subtotal</span>
+                        <strong class="text-body-emphasis" id="subtotalDisplay">₹0.00</strong>
+                    </div>
+                    <div class="d-flex justify-content-between text-muted small mb-2">
+                        <span>Total GST / Taxes</span>
+                        <strong class="text-body-emphasis" id="taxDisplay">₹0.00</strong>
+                    </div>
+                    <hr class="my-2" />
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <span class="fw-bold text-body-emphasis fs-6">Grand Total</span>
+                        <span class="fs-4 fw-bold text-saffron" id="grandTotalDisplay">₹0.00</span>
+                    </div>
+
+                    <div id="poValidationError" class="pos-inline-error d-none mb-3"></div>
+
+                    <div class="d-grid gap-2">
+                        <button type="submit" id="saveBtn" class="btn btn-saffron fw-bold py-2 shadow-sm rounded-pill">
+                            <i class="bi bi-check2-circle me-1"></i> Save &amp; Post Stock
+                        </button>
+                        <a asp-action="Index" class="btn btn-outline-secondary btn-sm rounded-pill">
+                            Cancel
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- ================= QUICK ADD SUPPLIER MODAL ================= -->
+<div class="modal fade" id="newSupplierModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-body-tertiary border-bottom py-3">
+                <h6 class="modal-title fw-bold text-body-emphasis"><i class="bi bi-truck me-1 text-saffron"></i> Add New Supplier / Vendor</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Supplier Name <span class="text-danger">*</span></label>
+                    <input type="text" id="newSuppName" class="form-control form-control-sm bg-body" placeholder="e.g. Metro Cash &amp; Carry" required />
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Phone Number</label>
+                        <input type="text" id="newSuppPhone" class="form-control form-control-sm bg-body" placeholder="10-digit mobile" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">GSTIN / Tax ID</label>
+                        <input type="text" id="newSuppGST" class="form-control form-control-sm bg-body" placeholder="15-digit GSTIN" />
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Email</label>
+                    <input type="email" id="newSuppEmail" class="form-control form-control-sm bg-body" placeholder="supplier@email.com" />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Address / Location</label>
+                    <input type="text" id="newSuppAddress" class="form-control form-control-sm bg-body" placeholder="City / Market Address" />
+                </div>
+                <div id="suppModalError" class="pos-inline-error d-none mt-3"></div>
+            </div>
+            <div class="modal-footer bg-body-tertiary border-top py-2 px-3">
+                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-saffron btn-sm rounded-pill px-3" onclick="submitQuickSupplier()">Save Supplier</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    // Raw materials repository data passed from model
+    const rawMaterialsList = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RawMaterials.Select(m => new {
+        id = m.MaterialId,
+        name = m.Name,
+        unit = m.Unit,
+        currentStock = m.CurrentStock,
+        cost = m.CostPerUnit
+    })));
+
+    let rowCounter = 0;
+
+    document.addEventListener('DOMContentLoaded', () => {
+        // Add 2 default initial rows for quick convenience
+        addItemRow();
+        addItemRow();
+
+        // Update button text when toggle switches
+        document.getElementById('postStockImmediately').addEventListener('change', (e) => {
+            const btn = document.getElementById('saveBtn');
+            if (e.target.checked) {
+                btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Save &amp; Post Stock';
+            } else {
+                btn.innerHTML = '<i class="bi bi-save me-1"></i> Save as Draft';
+            }
+        });
+
+        // Supplier selection info
+        document.getElementById('supplierSelect').addEventListener('change', (e) => {
+            const opt = e.target.selectedOptions[0];
+            const infoEl = document.getElementById('supplierInfo');
+            if (opt && opt.value) {
+                const phone = opt.dataset.phone || 'N/A';
+                const gst = opt.dataset.gst || 'Unregistered';
+                infoEl.innerHTML = `Phone: <strong>${phone}</strong> | GST: <strong>${gst}</strong>`;
+            } else {
+                infoEl.innerHTML = '';
+            }
+        });
+    });
+
+    function addItemRow() {
+        rowCounter++;
+        const tbody = document.getElementById('itemsTableBody');
+
+        let optionsHtml = '<option value="">-- Choose Raw Material --</option>';
+        rawMaterialsList.forEach(m => {
+            optionsHtml += `<option value="${m.id}" data-unit="${m.unit}" data-cost="${m.cost}" data-stock="${m.currentStock}">${m.name} (Current: ${m.currentStock} ${m.unit})</option>`;
+        });
+
+        const tr = document.createElement('tr');
+        tr.id = `item-row-${rowCounter}`;
+        tr.innerHTML = `
+            <td class="ps-3">
+                <select class="form-select form-select-sm bg-body material-select" id="material-${rowCounter}" onchange="onMaterialChanged(${rowCounter})" required>
+                    ${optionsHtml}
+                </select>
+            </td>
+            <td>
+                <input type="number" step="0.001" min="0.001" class="form-control form-control-sm bg-body item-qty text-end" id="qty-${rowCounter}" value="1.000" oninput="calculateTotals()" required />
+            </td>
+            <td>
+                <input type="text" class="form-control form-control-sm bg-body-tertiary item-unit" id="unit-${rowCounter}" value="kg" readonly />
+            </td>
+            <td>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-body-tertiary border-end-0 text-muted">₹</span>
+                    <input type="number" step="0.01" min="0.01" class="form-control form-control-sm bg-body item-cost text-end border-start-0" id="cost-${rowCounter}" value="0.00" oninput="calculateTotals()" required />
+                </div>
+            </td>
+            <td>
+                <select class="form-select form-select-sm bg-body item-tax" id="tax-${rowCounter}" onchange="calculateTotals()">
+                    <option value="0">0%</option>
+                    <option value="5" selected>5%</option>
+                    <option value="12">12%</option>
+                    <option value="18">18%</option>
+                </select>
+            </td>
+            <td class="fw-bold text-body-emphasis text-end pe-2" id="line-total-${rowCounter}">
+                ₹0.00
+            </td>
+            <td class="text-end pe-3">
+                <button type="button" class="btn btn-link text-danger p-0" onclick="removeItemRow(${rowCounter})" title="Remove item">
+                    <i class="bi bi-trash3"></i>
+                </button>
+            </td>
+        `;
+
+        tbody.appendChild(tr);
+        calculateTotals();
+    }
+
+    function removeItemRow(id) {
+        const row = document.getElementById(`item-row-${id}`);
+        if (row) {
+            row.remove();
+            calculateTotals();
+        }
+    }
+
+    function onMaterialChanged(id) {
+        const select = document.getElementById(`material-${id}`);
+        const opt = select.selectedOptions[0];
+        if (opt && opt.value) {
+            const unit = opt.dataset.unit || 'kg';
+            const cost = parseFloat(opt.dataset.cost) || 0;
+            document.getElementById(`unit-${id}`).value = unit;
+            document.getElementById(`cost-${id}`).value = cost.toFixed(2);
+        }
+        calculateTotals();
+    }
+
+    function calculateTotals() {
+        let subtotal = 0;
+        let totalTax = 0;
+        let validRowsCount = 0;
+
+        const rows = document.querySelectorAll('#itemsTableBody tr');
+        rows.forEach(r => {
+            const select = r.querySelector('.material-select');
+            const qtyInput = r.querySelector('.item-qty');
+            const costInput = r.querySelector('.item-cost');
+            const taxSelect = r.querySelector('.item-tax');
+
+            if (select && qtyInput && costInput && taxSelect) {
+                const qty = parseFloat(qtyInput.value) || 0;
+                const cost = parseFloat(costInput.value) || 0;
+                const taxPct = parseFloat(taxSelect.value) || 0;
+
+                const lineSub = qty * cost;
+                const lineTax = lineSub * (taxPct / 100);
+                const lineTotal = lineSub + lineTax;
+
+                const lineTotalEl = r.querySelector('[id^="line-total-"]');
+                if (lineTotalEl) {
+                    lineTotalEl.textContent = `₹${lineTotal.toFixed(2)}`;
+                }
+
+                if (select.value && qty > 0) {
+                    validRowsCount++;
+                    subtotal += lineSub;
+                    totalTax += lineTax;
+                }
+            }
+        });
+
+        const grandTotal = subtotal + totalTax;
+        document.getElementById('subtotalDisplay').textContent = `₹${subtotal.toFixed(2)}`;
+        document.getElementById('taxDisplay').textContent = `₹${totalTax.toFixed(2)}`;
+        document.getElementById('grandTotalDisplay').textContent = `₹${grandTotal.toFixed(2)}`;
+        document.getElementById('itemsCountBadge').textContent = `${validRowsCount} ${validRowsCount === 1 ? 'item' : 'items'}`;
+    }
+
+    async function refreshMonthlyInvoiceNumber() {
+        const dt = document.getElementById('invoiceDate')?.value;
+        if (!dt) return;
+        try {
+            const resp = await fetch(`/Purchase/GetNextInvoiceNumber?invoiceDate=${encodeURIComponent(dt)}`);
+            const res = await resp.json();
+            if (res.success) {
+                const invInput = document.getElementById('invoiceNumber');
+                if (invInput && (!invInput.value.trim() || /^PB-[A-Za-z]{3}-\d+$/i.test(invInput.value.trim()))) {
+                    invInput.value = res.invoiceNumber;
+                }
+                if (res.finYear) {
+                    document.getElementById('finYear').value = res.finYear;
+                    const fyBadge = document.getElementById('finYearBadge');
+                    if (fyBadge) fyBadge.innerHTML = `<i class="bi bi-calendar3 me-1"></i> FY ${res.finYear}`;
+                }
+                if (res.companyId) {
+                    document.getElementById('companyId').value = res.companyId;
+                }
+            }
+        } catch (e) { /* keep current value */ }
+    }
+
+    async function submitPurchaseBill() {
+        clearInlineValidation('poValidationError', 'supplierSelect', 'invoiceNumber');
+        const supplierId = document.getElementById('supplierSelect').value;
+        const invoiceNumber = document.getElementById('invoiceNumber').value.trim();
+        const invoiceDate = document.getElementById('invoiceDate').value;
+        const paymentStatus = document.getElementById('paymentStatus').value;
+        const paymentMode = document.getElementById('paymentMode').value;
+        const notes = document.getElementById('notes').value.trim();
+        const postStockImmediately = document.getElementById('postStockImmediately').checked;
+
+        if (!supplierId) {
+            const msg = 'Please select a Supplier.';
+            showInlineValidation('poValidationError', msg, 'supplierSelect');
+            showPosToast(msg, 'warning', 'supplierSelect');
+            return;
+        }
+
+        if (!invoiceNumber) {
+            const msg = 'Please enter Supplier Invoice / Bill Number.';
+            showInlineValidation('poValidationError', msg, 'invoiceNumber');
+            showPosToast(msg, 'warning', 'invoiceNumber');
+            return;
+        }
+
+        const items = [];
+        const rows = document.querySelectorAll('#itemsTableBody tr');
+        rows.forEach(r => {
+            const select = r.querySelector('.material-select');
+            const qtyInput = r.querySelector('.item-qty');
+            const unitInput = r.querySelector('.item-unit');
+            const costInput = r.querySelector('.item-cost');
+            const taxSelect = r.querySelector('.item-tax');
+
+            if (select && select.value) {
+                const materialId = parseInt(select.value);
+                const qty = parseFloat(qtyInput.value) || 0;
+                const unit = unitInput.value.trim() || 'kg';
+                const cost = parseFloat(costInput.value) || 0;
+                const tax = parseFloat(taxSelect.value) || 0;
+
+                if (materialId > 0 && qty > 0) {
+                    items.push({
+                        materialId: materialId,
+                        materialName: select.selectedOptions[0]?.text || '',
+                        quantity: qty,
+                        unit: unit,
+                        costPerUnit: cost,
+                        taxPercent: tax
+                    });
+                }
+            }
+        });
+
+        if (items.length === 0) {
+            const msg = 'Please select at least one Raw Material item with a valid quantity.';
+            showInlineValidation('poValidationError', msg);
+            showPosToast(msg, 'warning');
+            return;
+        }
+
+        const payload = {
+            companyId: parseInt(document.getElementById('companyId')?.value || '1'),
+            finYear: document.getElementById('finYear')?.value || '',
+            supplierId: parseInt(supplierId),
+            invoiceNumber: invoiceNumber,
+            invoiceDate: invoiceDate,
+            paymentStatus: paymentStatus,
+            paymentMode: paymentMode,
+            notes: notes || null,
+            postStockImmediately: postStockImmediately,
+            items: items
+        };
+
+        const btn = document.getElementById('saveBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Saving Purchase Bill...';
+
+        try {
+            const resp = await fetch('/Purchase/CreateOrder', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': document.querySelector('[name="__RequestVerificationToken"]')?.value ?? ''
+                },
+                body: JSON.stringify(payload)
+            });
+            const result = await resp.json();
+            if (result.success) {
+                window.location.href = `/Purchase/Details/${result.poId}`;
+            } else {
+                const errMsg = 'Purchase Bill Error: ' + (result.message || 'Unable to save bill.');
+                showInlineValidation('poValidationError', errMsg);
+                showPosToast(errMsg, 'danger', null, 'Purchase Error');
+                btn.disabled = false;
+                btn.innerHTML = postStockImmediately 
+                    ? '<i class="bi bi-check2-circle me-1"></i> Save &amp; Post Stock' 
+                    : '<i class="bi bi-save me-1"></i> Save as Draft';
+            }
+        } catch (e) {
+            const netMsg = 'Network error: ' + e.message;
+            showInlineValidation('poValidationError', netMsg);
+            showPosToast(netMsg, 'danger', null, 'Connection Error');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Save &amp; Post Stock';
+        }
+    }
+
+    async function submitQuickSupplier() {
+        clearInlineValidation('suppModalError', 'newSuppName');
+        const name = document.getElementById('newSuppName').value.trim();
+        const phone = document.getElementById('newSuppPhone').value.trim();
+        const gst = document.getElementById('newSuppGST').value.trim();
+        const email = document.getElementById('newSuppEmail').value.trim();
+        const address = document.getElementById('newSuppAddress').value.trim();
+
+        if (!name) {
+            showInlineValidation('suppModalError', 'Please enter supplier name.', 'newSuppName');
+            return;
+        }
+
+        try {
+            const resp = await fetch('/Purchase/QuickAddSupplier', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': document.querySelector('[name="__RequestVerificationToken"]')?.value ?? ''
+                },
+                body: JSON.stringify({ name, phone, gstNumber: gst, email, address })
+            });
+            const result = await resp.json();
+            if (result.success) {
+                // Add to select and select it
+                const select = document.getElementById('supplierSelect');
+                const opt = document.createElement('option');
+                opt.value = result.supplierId;
+                opt.textContent = `${name} ${gst ? '(' + gst + ')' : ''}`;
+                opt.dataset.phone = phone;
+                opt.dataset.gst = gst;
+                select.appendChild(opt);
+                select.value = result.supplierId;
+
+                // Close modal
+                const modal = bootstrap.Modal.getInstance(document.getElementById('newSupplierModal'));
+                if (modal) modal.hide();
+
+                // Trigger change
+                select.dispatchEvent(new Event('change'));
+                showPosToast(`Supplier '${name}' added and selected.`, 'success', null, 'Supplier Saved');
+            } else {
+                showInlineValidation('suppModalError', result.message || 'Could not add supplier.');
+            }
+        } catch (e) {
+            showInlineValidation('suppModalError', 'Network error: ' + e.message);
+        }
+    }
+</script>
+}

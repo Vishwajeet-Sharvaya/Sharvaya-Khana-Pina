@@ -1,0 +1,197 @@
+@model SharvayaPetPooja.Models.ViewModels.LoginViewModel
+@{ Layout = null; }
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sign In — Sharvaya Khana Pina</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <script>
+        (function() {
+            localStorage.setItem('spTheme', 'light');
+            const foodTheme = localStorage.getItem('spFoodTheme') || 'basil';
+            document.documentElement.setAttribute('data-bs-theme', 'light');
+            document.documentElement.setAttribute('data-food-theme', foodTheme);
+        })();
+    </script>
+    <style>
+        .login-page-bg {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: var(--bg-canvas);
+            padding: 1.5rem;
+        }
+        .login-card-pro {
+            width: 100%;
+            max-width: 440px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 18px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            overflow: hidden;
+            transition: all 0.2s ease;
+        }
+        .login-header-pro {
+            background: var(--bg-surface-secondary);
+            border-bottom: 1px solid var(--border-subtle);
+            padding: 2rem 1.75rem 1.5rem;
+            text-align: center;
+        }
+        .login-logo-badge {
+            width: 52px;
+            height: 52px;
+            background: var(--theme-primary);
+            border-radius: 14px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.6rem;
+            color: #FFFFFF;
+            margin-bottom: 0.85rem;
+            box-shadow: 0 4px 12px rgba(var(--theme-primary-rgb), 0.28);
+        }
+        .demo-chip-btn {
+            font-size: 0.75rem;
+            padding: 0.35rem 0.65rem;
+            border-radius: 20px;
+            border: 1px solid var(--border-subtle);
+            background: var(--bg-surface);
+            color: var(--text-primary);
+            transition: all 0.15s ease;
+            cursor: pointer;
+        }
+        .demo-chip-btn:hover {
+            border-color: var(--theme-primary);
+            color: var(--theme-primary);
+            background: var(--bg-surface-secondary);
+            transform: translateY(-1px);
+        }
+    </style>
+</head>
+<body>
+<div class="login-page-bg">
+    <div class="login-card-pro">
+        <!-- Header -->
+        <div class="login-header-pro">
+            <div class="login-logo-badge">
+                <i class="bi bi-fire"></i>
+            </div>
+            <h4 class="fw-bold mb-1 text-body-emphasis">Sharvaya Khana Pina</h4>
+            <p class="text-muted small mb-0">Enjoy Every Bite &bull; Restaurant POS &amp; Kitchen Suite</p>
+        </div>
+
+        <!-- Body -->
+        <div class="p-4">
+            @if (TempData["Success"] != null)
+            {
+                <div class="alert alert-success d-flex align-items-center gap-2 py-2 px-3 rounded-3 mb-3 small shadow-sm">
+                    <i class="bi bi-check-circle-fill text-success fs-5"></i>
+                    <div>@TempData["Success"]</div>
+                </div>
+            }
+
+            @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+            {
+                <div class="alert alert-danger d-flex align-items-center gap-2 py-2 px-3 rounded-3 mb-3 small shadow-sm">
+                    <i class="bi bi-exclamation-triangle-fill text-danger fs-5"></i>
+                    <div>@Model.ErrorMessage</div>
+                </div>
+            }
+
+            <form asp-action="Login" method="post" id="loginForm">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="ReturnUrl" />
+
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold text-body-emphasis">Email or Username</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-body-tertiary border-end-0 text-muted"><i class="bi bi-person"></i></span>
+                        <input asp-for="Email" class="form-control border-start-0 bg-body" placeholder="admin or admin@sharvaya.com" id="emailInput" autocomplete="username" required />
+                    </div>
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="form-label small fw-semibold text-body-emphasis mb-0">Password</label>
+                    </div>
+                    <div class="input-group">
+                        <span class="input-group-text bg-body-tertiary border-end-0 text-muted"><i class="bi bi-lock"></i></span>
+                        <input asp-for="Password" type="password" class="form-control border-start-0 bg-body" placeholder="••••••••" id="pwdInput" autocomplete="current-password" required />
+                        <button class="btn btn-outline-secondary border-start-0" type="button" onclick="togglePwd()" title="Show/Hide Password">
+                            <i class="bi bi-eye" id="eyeIco"></i>
+                        </button>
+                    </div>
+                    <span asp-validation-for="Password" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3 d-flex align-items-center justify-content-between">
+                    <div class="form-check">
+                        <input asp-for="RememberMe" type="checkbox" class="form-check-input" id="remember" />
+                        <label class="form-check-label small text-muted" for="remember">Keep me signed in</label>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-saffron w-100 py-2 fw-bold shadow-sm rounded-pill mb-3">
+                    <i class="bi bi-box-arrow-in-right me-2"></i>Sign In to POS
+                </button>
+            </form>
+
+            <!-- 1-Click Demo Accounts -->
+            <div class="p-3 rounded-3 bg-body-secondary border mt-2">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="fw-bold small text-body-emphasis"><i class="bi bi-lightning-charge-fill text-warning me-1"></i>Quick 1-Click Logins:</span>
+                    <span class="badge bg-body text-muted border" style="font-size:0.65rem;">Demo</span>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="demo-chip-btn" onclick="fillCreds('admin@sharvaya.com', 'Admin@123')">
+                        👑 <strong>Admin</strong> (Manager)
+                    </button>
+                    <button type="button" class="demo-chip-btn" onclick="fillCreds('cashier@sharvaya.com', 'Cashier@123')">
+                        🧾 <strong>Cashier</strong> (Billing)
+                    </button>
+                    <button type="button" class="demo-chip-btn" onclick="fillCreds('chef@sharvaya.com', 'Chef@123')">
+                        👨‍🍳 <strong>Chef</strong> (KDS)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+function togglePwd() {
+    const input = document.getElementById('pwdInput');
+    const ico = document.getElementById('eyeIco');
+    if (input.type === 'password') {
+        input.type = 'text';
+        ico.classList.replace('bi-eye', 'bi-eye-slash');
+    } else {
+        input.type = 'password';
+        ico.classList.replace('bi-eye-slash', 'bi-eye');
+    }
+}
+
+function fillCreds(email, password) {
+    document.getElementById('emailInput').value = email;
+    document.getElementById('pwdInput').value = password;
+    document.getElementById('pwdInput').type = 'text';
+    document.getElementById('eyeIco').classList.replace('bi-eye', 'bi-eye-slash');
+}
+
+function toggleTheme() {
+    const html = document.documentElement;
+    const current = html.getAttribute('data-bs-theme') || 'light';
+    const next = current === 'dark' ? 'light' : 'dark';
+    html.setAttribute('data-bs-theme', next);
+    localStorage.setItem('spTheme', next);
+}
+</script>
+</body>
+</html>

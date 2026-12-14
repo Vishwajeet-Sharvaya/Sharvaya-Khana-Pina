@@ -1,0 +1,25 @@
+# Visual Studio / IDE
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Build artifacts
+bin/
+obj/
+out/
+publish/
+
+# Logs & temp files
+*.log
+*.tmp
+*.bak
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Local secrets (keep template appsettings.json, ignore overrides if added)
+appsettings.Local.json

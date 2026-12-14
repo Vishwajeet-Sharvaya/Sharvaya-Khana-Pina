@@ -1,0 +1,168 @@
+@model SharvayaPetPooja.Models.Reservation
+@{ 
+    ViewData["Title"] = "New Reservation"; 
+    var tables = ViewBag.Tables as List<SharvayaPetPooja.Models.RestaurantTable> ?? new(); 
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7 col-xl-6">
+        <div class="card shadow-sm border rounded-4 bg-body">
+            <div class="card-header bg-transparent border-bottom d-flex align-items-center justify-content-between py-3 px-4">
+                <span class="fw-bold d-flex align-items-center gap-2 text-body-emphasis">
+                    <i class="bi bi-calendar-plus-fill text-saffron"></i> New Table Reservation
+                </span>
+                <a asp-action="Index" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                    <i class="bi bi-arrow-left me-1"></i>Back
+                </a>
+            </div>
+            <div class="card-body p-4">
+                <form asp-action="Create" method="post" id="reservationForm" novalidate>
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small mb-3 rounded-3"></div>
+
+                    <!-- Guest Info -->
+                    <div class="mb-3 pb-3 border-bottom" style="border-color:var(--border-subtle)!important;">
+                        <div class="text-muted small fw-semibold mb-2 text-uppercase" style="letter-spacing:.5px;">
+                            <i class="bi bi-person me-1"></i> Guest Information
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold text-body-emphasis">
+                                    Guest Name <span class="text-danger">*</span>
+                                </label>
+                                <input asp-for="CustomerName" class="form-control bg-body" 
+                                       placeholder="e.g. Amit Patel"
+                                       required minlength="2" />
+                                <span asp-validation-for="CustomerName" class="text-danger small"></span>
+                                <div class="invalid-feedback">Guest name is required (min 2 characters).</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-body-emphasis">Mobile Number</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-body-tertiary text-muted small">+91</span>
+                                    <input asp-for="Phone" class="form-control bg-body" 
+                                           placeholder="98765 43210"
+                                           pattern="[6-9][0-9]{9}" maxlength="10" />
+                                </div>
+                                <span asp-validation-for="Phone" class="text-danger small"></span>
+                                <div class="form-text text-muted" style="font-size:.7rem;">10-digit mobile starting with 6-9</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-body-emphasis">
+                                    Party Size <span class="text-danger">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-body-tertiary text-muted"><i class="bi bi-people"></i></span>
+                                    <input asp-for="GuestCount" type="number" min="1" max="200" 
+                                           class="form-control bg-body" placeholder="4" required />
+                                </div>
+                                <span asp-validation-for="GuestCount" class="text-danger small"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Date & Time -->
+                    <div class="mb-3 pb-3 border-bottom" style="border-color:var(--border-subtle)!important;">
+                        <div class="text-muted small fw-semibold mb-2 text-uppercase" style="letter-spacing:.5px;">
+                            <i class="bi bi-clock me-1"></i> Date &amp; Time
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-body-emphasis">
+                                    Reservation Date <span class="text-danger">*</span>
+                                </label>
+                                <input asp-for="ResvDate" type="date" class="form-control bg-body" 
+                                       min="@DateTime.Today.ToString("yyyy-MM-dd")" required />
+                                <span asp-validation-for="ResvDate" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-body-emphasis">
+                                    Reservation Time <span class="text-danger">*</span>
+                                </label>
+                                <input asp-for="ResvTime" type="time" class="form-control bg-body" required />
+                                <span asp-validation-for="ResvTime" class="text-danger small"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Table & Status -->
+                    <div class="mb-3 pb-3 border-bottom" style="border-color:var(--border-subtle)!important;">
+                        <div class="text-muted small fw-semibold mb-2 text-uppercase" style="letter-spacing:.5px;">
+                            <i class="bi bi-grid-3x3-gap me-1"></i> Table Allocation
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-body-emphasis">Allocate Table</label>
+                                <select asp-for="TableId" class="form-select bg-body">
+                                    <option value="">— Select Table (Optional) —</option>
+                                    @foreach (var t in tables)
+                                    {
+                                        <option value="@t.TableId">@t.TableNumber — @t.AreaName (@t.Capacity pax)</option>
+                                    }
+                                </select>
+                                <span asp-validation-for="TableId" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold text-body-emphasis">Booking Status</label>
+                                <select asp-for="Status" class="form-select bg-body">
+                                    <option value="Confirmed">✅ Confirmed</option>
+                                    <option value="Arrived">🟢 Arrived / Seated</option>
+                                    <option value="Completed">✔ Completed</option>
+                                    <option value="Cancelled">❌ Cancelled</option>
+                                </select>
+                                <span asp-validation-for="Status" class="text-danger small"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Notes -->
+                    <div class="mb-4">
+                        <label class="form-label small fw-semibold text-body-emphasis">Special Requests / Preferences</label>
+                        <textarea asp-for="Notes" class="form-control bg-body" rows="2" 
+                                  placeholder="e.g. Window booth, birthday cake, high chair, food allergy..."></textarea>
+                        <span asp-validation-for="Notes" class="text-danger small"></span>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="d-flex justify-content-end gap-2">
+                        <a asp-action="Index" class="btn btn-outline-secondary rounded-pill px-4">Cancel</a>
+                        <button type="submit" class="btn btn-saffron shadow-sm rounded-pill px-4">
+                            <i class="bi bi-check-circle me-1"></i>Confirm Booking
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+    // Client-side phone validation
+    document.getElementById('reservationForm').addEventListener('submit', function(e) {
+        const phone = document.querySelector('[name="Phone"]').value.trim();
+        const name = document.querySelector('[name="CustomerName"]').value.trim();
+        let errors = [];
+        
+        if (!name || name.length < 2) errors.push('Guest name is required (min 2 characters).');
+        if (phone && !/^[6-9][0-9]{9}$/.test(phone)) errors.push('Mobile number must be 10 digits starting with 6–9.');
+        
+        const dateVal = document.querySelector('[name="ResvDate"]').value;
+        if (dateVal && dateVal < '@DateTime.Today.ToString("yyyy-MM-dd")') {
+            errors.push('Reservation date cannot be in the past.');
+        }
+        
+        if (errors.length > 0) {
+            e.preventDefault();
+            const summary = document.querySelector('[data-valmsg-summary]') || document.querySelector('.alert-danger');
+            if (summary) {
+                summary.innerHTML = '<ul class="mb-0">' + errors.map(x=>`<li>${x}</li>`).join('') + '</ul>';
+                summary.style.display = 'block';
+            }
+        }
+    });
+    // Auto-set min date
+    document.querySelector('[name="ResvDate"]').min = '@DateTime.Today.ToString("yyyy-MM-dd")';
+    </script>
+}

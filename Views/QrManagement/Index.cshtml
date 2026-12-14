@@ -1,0 +1,1114 @@
+@model List<SharvayaPetPooja.Models.DTOs.QrTableAdminDto>
+@{
+    ViewData["Title"] = "Table QR Codes & Guest Orders";
+    var pending = ViewBag.PendingRequests as List<SharvayaPetPooja.Models.DTOs.QrOrderRequestDto> ?? new();
+    var design = ViewBag.QrDesign as SharvayaPetPooja.Models.DTOs.QrDesignSettingsDto ?? new SharvayaPetPooja.Models.DTOs.QrDesignSettingsDto();
+    var tableDesigns = ViewBag.TableDesigns as Dictionary<int, SharvayaPetPooja.Models.DTOs.QrDesignSettingsDto> ?? new();
+    var firstActive = Model.FirstOrDefault(t => t.IsQrActive);
+    var jsonOpts = new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase };
+}
+
+<style>
+    #qrStudioTabs { border-bottom: 1px solid var(--bs-border-color); }
+    #qrStudioTabs .nav-link {
+        border: none;
+        border-bottom: 3px solid transparent;
+        color: var(--bs-secondary-color);
+        background: transparent;
+        border-radius: 0;
+    }
+    #qrStudioTabs .nav-link.active {
+        color: var(--bs-body-color);
+        border-bottom-color: #f59e0b;
+        background: transparent;
+    }
+    .qr-style-tile:hover { border-color: #198754 !important; transform: translateY(-1px); transition: all 0.15s ease; }
+    #qrStudioTabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    #qrStudioTabs::-webkit-scrollbar { display: none; }
+    #qrStudioTabs .nav-link { white-space: nowrap; }
+    .qr-canvas-box canvas, #qrPreviewCanvas { max-width: 100%; height: auto !important; }
+    @@media (min-width: 992px) {
+        .border-start-lg { border-left: 1px solid var(--bs-border-color) !important; }
+    }
+</style>
+
+<div class="container-fluid px-0">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 d-print-none">
+        <div>
+            <h4 class="fw-bold mb-1 text-body-emphasis d-flex align-items-center gap-2">
+                <i class="bi bi-qr-code-scan text-saffron"></i> Table QR Menu &amp; Guest Order Confirmation
+            </h4>
+            <div class="text-muted small">Generate encrypted table-wise QR codes (SHA-256 token validation) and confirm incoming guest orders before sending to Kitchen KOT.</div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 w-100 w-lg-auto justify-content-start justify-content-lg-end">
+            <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold" data-bs-toggle="collapse" data-bs-target="#qrDesignerPanel">
+                <i class="bi bi-palette2 me-1"></i> Customize QR Design
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-semibold" onclick="window.print()">
+                <i class="bi bi-printer me-1"></i> Print All Active QRs
+            </button>
+            <a asp-controller="Billing" asp-action="Kot" class="btn btn-saffron btn-sm rounded-pill px-3 fw-semibold shadow-sm">
+                <i class="bi bi-fire me-1"></i> Running KOTs
+            </a>
+        </div>
+    </div>
+
+    <!-- Phone Scan URL Bar (fixes localhost on mobile) -->
+    <div class="card border-0 shadow-sm rounded-4 mb-3 bg-body d-print-none">
+        <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-phone-fill text-success fs-5"></i>
+                <div>
+                    <div class="small fw-bold text-body-emphasis">Phone Scan URL (Encoded inside QRs)</div>
+                    <div class="text-muted" style="font-size: 0.72rem;">Phones cannot open <code>localhost</code>. Use your Wi-Fi IP for offline scanning or your public Cloudflare URL for mobile data.</div>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 justify-content-start justify-content-md-end" style="max-width: 100%;">
+                <input type="url" id="qrBaseUrlInput" class="form-control form-control-sm flex-grow-1" value="@(ViewBag.QrBaseUrl ?? "")" placeholder="https://your-public-url or http://192.168.1.2:5250" style="min-width: 180px; max-width: 340px;" />
+                <button type="button" class="btn btn-success btn-sm rounded-pill px-3 fw-semibold" onclick="saveQrBaseUrl(document.getElementById('qrBaseUrlInput').value)">
+                    Apply URL
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2" onclick="saveQrBaseUrl('@(ViewBag.DetectedLanUrl ?? "")')" title="Use local Wi-Fi IP">
+                    Wi-Fi IP
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dynamic QR Designer / Customizer Studio -->
+    <div class="collapse show mb-4 d-print-none" id="qrDesignerPanel">
+        <div class="card border-0 shadow-sm rounded-4 bg-body">
+            <div class="card-header bg-body border-bottom py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                    <h6 class="fw-bold mb-0 text-body-emphasis d-flex align-items-center gap-2">
+                        <i class="bi bi-brush-fill text-saffron"></i> Dynamic QR Code Studio &amp; Customizer
+                    </h6>
+                    <div class="text-muted small">Customize QR colors, dot shapes, card background, border frame, title &amp; slogan with instant preview.</div>
+                </div>
+                <div class="d-flex flex-wrap gap-1">
+                    <span class="badge bg-saffron bg-opacity-10 text-saffron border rounded-pill px-3 py-1" style="background: rgba(var(--theme-primary-rgb), 0.12); color: var(--theme-primary);">Click any Theme or Shape below</span>
+                </div>
+            </div>
+            <div class="card-body p-4">
+                <input type="hidden" id="qrLayoutStyle" value="@design.QrLayoutStyle" />
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 px-3 mb-3 rounded-3 bg-body-tertiary border">
+                    <div class="d-flex align-items-center gap-2 flex-grow-1">
+                        <label for="qrTargetTableId" class="small fw-bold text-nowrap mb-0">
+                            <i class="bi bi-sliders text-saffron me-1"></i> Customize For:
+                        </label>
+                        <select id="qrTargetTableId" class="form-select form-select-sm" style="max-width: 280px;" onchange="onTargetTableChange()">
+                            <option value="0">All Tables (Outlet Default Theme)</option>
+                            @foreach (var tbl in Model)
+                            {
+                                var hasCustom = tableDesigns.ContainsKey(tbl.TableId);
+                                <option value="@tbl.TableId">Table @tbl.TableNumber (@tbl.AreaName)@(hasCustom ? " ★ Custom" : "")</option>
+                            }
+                        </select>
+                    </div>
+                    <button type="button" id="btnResetTableDesign" class="btn btn-outline-secondary btn-sm rounded-pill px-3 d-none" onclick="resetSelectedTableDesign()">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i> Reset to Outlet Default
+                    </button>
+                </div>
+                <div class="row g-4 align-items-start">
+                    <!-- Left Column: 4-Tab Designer (STICKER | COLOR | SHAPES | LOGO & TEXT) -->
+                    <div class="col-12 col-lg-7">
+                        <ul class="nav nav-tabs border-bottom mb-3 gap-2" id="qrStudioTabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active fw-bold small text-uppercase px-3 py-2" id="tab-sticker-btn" data-bs-toggle="tab" data-bs-target="#tab-sticker" type="button" role="tab">STICKER</button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link fw-bold small text-uppercase px-3 py-2" id="tab-color-btn" data-bs-toggle="tab" data-bs-target="#tab-color" type="button" role="tab">COLOR</button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link fw-bold small text-uppercase px-3 py-2" id="tab-shapes-btn" data-bs-toggle="tab" data-bs-target="#tab-shapes" type="button" role="tab">SHAPES</button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link fw-bold small text-uppercase px-3 py-2" id="tab-logo-btn" data-bs-toggle="tab" data-bs-target="#tab-logo" type="button" role="tab">LOGO &amp; TEXT</button>
+                            </li>
+                        </ul>
+
+                        <div class="tab-content" id="qrStudioTabContent">
+                            <!-- TAB 1: STICKER -->
+                            <div class="tab-pane fade show active" id="tab-sticker" role="tabpanel">
+                                <div class="row g-2" id="qrStyleGallery">
+                                    <div class="col-4 col-sm-3 col-xl-2">
+                                        <button type="button" class="w-100 p-2 rounded-3 border bg-body text-center qr-style-tile @(design.QrLayoutStyle == "default" ? "border-success border-2 shadow-sm" : "")"
+                                                data-layout="default" onclick="setQrLayoutStyle('default', this)">
+                                            <div class="d-flex align-items-center justify-content-center mx-auto mb-1 rounded-2 border" style="width:46px;height:46px;">
+                                                <i class="bi bi-slash-circle fs-4 text-muted"></i>
+                                            </div>
+                                            <span class="d-block fw-semibold" style="font-size:0.7rem;">Plain</span>
+                                        </button>
+                                    </div>
+                                    <div class="col-4 col-sm-3 col-xl-2">
+                                        <button type="button" class="w-100 p-2 rounded-3 border bg-body text-center qr-style-tile @(design.QrLayoutStyle == "phone_frame" ? "border-success border-2 shadow-sm" : "")"
+                                                data-layout="phone_frame" onclick="setQrLayoutStyle('phone_frame', this)">
+                                            <div class="d-flex flex-column align-items-center justify-content-between mx-auto mb-1 rounded-2 bg-dark text-white p-1" style="width:42px;height:48px;">
+                                                <span style="width:14px;height:2px;background:#fff;border-radius:2px;"></span>
+                                                <i class="bi bi-qr-code bg-white text-dark px-1 rounded-1" style="font-size:1.1rem;"></i>
+                                                <span style="font-size:0.42rem;font-weight:700;letter-spacing:0.5px;">SCAN ME</span>
+                                            </div>
+                                            <span class="d-block fw-semibold" style="font-size:0.7rem;">Phone</span>
+                                        </button>
+                                    </div>
+                                    <div class="col-4 col-sm-3 col-xl-2">
+                                        <button type="button" class="w-100 p-2 rounded-3 border bg-body text-center qr-style-tile @(design.QrLayoutStyle == "brackets" ? "border-success border-2 shadow-sm" : "")"
+                                                data-layout="brackets" onclick="setQrLayoutStyle('brackets', this)">
+                                            <div class="d-flex flex-column align-items-center justify-content-center mx-auto mb-1 border border-2 border-dark rounded-2 p-1" style="width:46px;height:46px;border-style:dashed !important;">
+                                                <i class="bi bi-qr-code fs-5 text-dark"></i>
+                                                <span class="bg-dark text-white px-1 rounded-1" style="font-size:0.4rem;font-weight:700;">SCAN ME</span>
+                                            </div>
+                                            <span class="d-block fw-semibold" style="font-size:0.7rem;">Brackets</span>
+                                        </button>
+                                    </div>
+                                    <div class="col-4 col-sm-3 col-xl-2">
+                                        <button type="button" class="w-100 p-2 rounded-3 border bg-body text-center qr-style-tile @(design.QrLayoutStyle == "chef_hat" ? "border-success border-2 shadow-sm" : "")"
+                                                data-layout="chef_hat" onclick="setQrLayoutStyle('chef_hat', this)">
+                                            <div class="d-flex flex-column align-items-center justify-content-center mx-auto mb-1 rounded-2 border p-1" style="width:46px;height:46px;">
+                                                <i class="bi bi-cup-hot-fill text-saffron" style="font-size:0.85rem;"></i>
+                                                <i class="bi bi-qr-code" style="font-size:0.95rem;"></i>
+                                            </div>
+                                            <span class="d-block fw-semibold" style="font-size:0.7rem;">Cafe Menu</span>
+                                        </button>
+                                    </div>
+                                    <div class="col-4 col-sm-3 col-xl-2">
+                                        <button type="button" class="w-100 p-2 rounded-3 border bg-body text-center qr-style-tile @(design.QrLayoutStyle == "shop_awning" ? "border-success border-2 shadow-sm" : "")"
+                                                data-layout="shop_awning" onclick="setQrLayoutStyle('shop_awning', this)">
+                                            <div class="d-flex flex-column align-items-center justify-content-between mx-auto mb-1 rounded-2 border overflow-hidden" style="width:46px;height:46px;">
+                                                <span class="w-100 bg-dark text-white" style="font-size:0.4rem;font-weight:700;padding:1px 0;">MENU</span>
+                                                <i class="bi bi-qr-code" style="font-size:1rem;"></i>
+                                                <span class="w-100 bg-dark text-white" style="font-size:0.38rem;">SCAN ME</span>
+                                            </div>
+                                            <span class="d-block fw-semibold" style="font-size:0.7rem;">Food Stall</span>
+                                        </button>
+                                    </div>
+                                    <div class="col-4 col-sm-3 col-xl-2">
+                                        <button type="button" class="w-100 p-2 rounded-3 border bg-body text-center qr-style-tile @(design.QrLayoutStyle == "circular" ? "border-success border-2 shadow-sm" : "")"
+                                                data-layout="circular" onclick="setQrLayoutStyle('circular', this)">
+                                            <div class="d-flex align-items-center justify-content-center mx-auto mb-1 rounded-circle border border-2 border-dark" style="width:46px;height:46px;">
+                                                <i class="bi bi-qr-code fs-5"></i>
+                                            </div>
+                                            <span class="d-block fw-semibold" style="font-size:0.7rem;">Circular</span>
+                                        </button>
+                                    </div>
+                                    <div class="col-4 col-sm-3 col-xl-2">
+                                        <button type="button" class="w-100 p-2 rounded-3 border bg-body text-center qr-style-tile @(design.QrLayoutStyle == "scan_ribbon" ? "border-success border-2 shadow-sm" : "")"
+                                                data-layout="scan_ribbon" onclick="setQrLayoutStyle('scan_ribbon', this)">
+                                            <div class="d-flex flex-column align-items-center justify-content-center mx-auto mb-1 rounded-2 border p-1" style="width:46px;height:46px;">
+                                                <i class="bi bi-qr-code" style="font-size:1.1rem;"></i>
+                                                <span class="bg-dark text-white rounded-pill px-1" style="font-size:0.38rem;font-weight:700;">SCAN ME</span>
+                                            </div>
+                                            <span class="d-block fw-semibold" style="font-size:0.7rem;">Ribbon</span>
+                                        </button>
+                                    </div>
+                                    <div class="col-4 col-sm-3 col-xl-2">
+                                        <button type="button" class="w-100 p-2 rounded-3 border bg-body text-center qr-style-tile @(design.QrLayoutStyle == "company_banner" ? "border-success border-2 shadow-sm" : "")"
+                                                data-layout="company_banner" onclick="setQrLayoutStyle('company_banner', this)">
+                                            <div class="d-flex align-items-center justify-content-center mx-auto mb-1 rounded-2 border position-relative" style="width:46px;height:46px;">
+                                                <i class="bi bi-qr-code fs-5"></i>
+                                                <span class="position-absolute bg-dark text-white px-1 rounded-1" style="font-size:0.36rem;font-weight:700;">BRAND</span>
+                                            </div>
+                                            <span class="d-block fw-semibold" style="font-size:0.7rem;">Brand</span>
+                                        </button>
+                                    </div>
+                                    <div class="col-4 col-sm-3 col-xl-2">
+                                        <button type="button" class="w-100 p-2 rounded-3 border bg-body text-center qr-style-tile @(design.QrLayoutStyle == "minimal_tent" ? "border-success border-2 shadow-sm" : "")"
+                                                data-layout="minimal_tent" onclick="setQrLayoutStyle('minimal_tent', this)">
+                                            <div class="d-flex flex-column align-items-center justify-content-center mx-auto mb-1 rounded-2 border border-2 border-dark p-1" style="width:46px;height:46px;">
+                                                <i class="bi bi-easel2 fs-5"></i>
+                                            </div>
+                                            <span class="d-block fw-semibold" style="font-size:0.7rem;">Table Tent</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- TAB 2: COLOR -->
+                            <div class="tab-pane fade" id="tab-color" role="tabpanel">
+                                <label class="form-label small fw-bold text-uppercase text-muted mb-2">Ready-Made Color Themes</label>
+                                <div class="row g-2 mb-3" id="qrThemeGallery">
+                                    <div class="col-6 col-sm-3">
+                                        <button type="button" class="w-100 p-2 rounded-3 border text-start qr-theme-tile" style="background:#FFFFFF; color:#0F172A; border-color:#0F766E !important;"
+                                                onclick="applyQrPreset('#0F766E','#FFFFFF','#FFFFFF','#0F172A','rounded','rounded','solid',170, this)">
+                                            <div class="d-flex align-items-center gap-2"><span class="rounded-circle d-inline-block" style="width:14px;height:14px;background:#0F766E;"></span><strong class="small">Emerald</strong></div>
+                                        </button>
+                                    </div>
+                                    <div class="col-6 col-sm-3">
+                                        <button type="button" class="w-100 p-2 rounded-3 border text-start qr-theme-tile" style="background:#FFFBEB; color:#1E293B; border-color:#1E293B !important;"
+                                                onclick="applyQrPreset('#1E293B','#FFFBEB','#FFFBEB','#1E293B','dots','circle','double',170, this)">
+                                            <div class="d-flex align-items-center gap-2"><span class="rounded-circle d-inline-block" style="width:14px;height:14px;background:#1E293B;"></span><strong class="small">Royal Cream</strong></div>
+                                        </button>
+                                    </div>
+                                    <div class="col-6 col-sm-3">
+                                        <button type="button" class="w-100 p-2 rounded-3 border text-start qr-theme-tile" style="background:#FFF7ED; color:#7C2D12; border-color:#C2410C !important;"
+                                                onclick="applyQrPreset('#C2410C','#FFF7ED','#FFF7ED','#7C2D12','diamond','rounded','dashed',170, this)">
+                                            <div class="d-flex align-items-center gap-2"><span class="rounded-circle d-inline-block" style="width:14px;height:14px;background:#C2410C;"></span><strong class="small">Saffron</strong></div>
+                                        </button>
+                                    </div>
+                                    <div class="col-6 col-sm-3">
+                                        <button type="button" class="w-100 p-2 rounded-3 border text-start qr-theme-tile" style="background:#FFF1F2; color:#881337; border-color:#BE123C !important;"
+                                                onclick="applyQrPreset('#BE123C','#FFF1F2','#FFF1F2','#881337','dots','circle','solid',170, this)">
+                                            <div class="d-flex align-items-center gap-2"><span class="rounded-circle d-inline-block" style="width:14px;height:14px;background:#BE123C;"></span><strong class="small">Rosewood</strong></div>
+                                        </button>
+                                    </div>
+                                    <div class="col-6 col-sm-3">
+                                        <button type="button" class="w-100 p-2 rounded-3 border text-start qr-theme-tile" style="background:#0F172A; color:#F8FAFC; border-color:#38BDF8 !important;"
+                                                onclick="applyQrPreset('#FFFFFF','#0F172A','#0F172A','#F8FAFC','dots','circle','solid',175, this)">
+                                            <div class="d-flex align-items-center gap-2"><span class="rounded-circle d-inline-block border border-light" style="width:14px;height:14px;background:#FFFFFF;"></span><strong class="small">Midnight</strong></div>
+                                        </button>
+                                    </div>
+                                    <div class="col-6 col-sm-3">
+                                        <button type="button" class="w-100 p-2 rounded-3 border text-start qr-theme-tile" style="background:#111827; color:#FEF08A; border-color:#FACC15 !important;"
+                                                onclick="applyQrPreset('#FACC15','#111827','#111827','#FEF08A','rounded','rounded','double',175, this)">
+                                            <div class="d-flex align-items-center gap-2"><span class="rounded-circle d-inline-block" style="width:14px;height:14px;background:#FACC15;"></span><strong class="small">Dark Gold</strong></div>
+                                        </button>
+                                    </div>
+                                    <div class="col-6 col-sm-3">
+                                        <button type="button" class="w-100 p-2 rounded-3 border text-start qr-theme-tile" style="background:#090D16; color:#A5F3FC; border-color:#22D3EE !important;"
+                                                onclick="applyQrPreset('#22D3EE','#090D16','#090D16','#ECFEFF','bars','rounded','solid',175, this)">
+                                            <div class="d-flex align-items-center gap-2"><span class="rounded-circle d-inline-block" style="width:14px;height:14px;background:#22D3EE;"></span><strong class="small">Neon Cyber</strong></div>
+                                        </button>
+                                    </div>
+                                    <div class="col-6 col-sm-3">
+                                        <button type="button" class="w-100 p-2 rounded-3 border text-start qr-theme-tile" style="background:#FFFFFF; color:#000000; border-color:#000000 !important;"
+                                                onclick="applyQrPreset('#000000','#FFFFFF','#FFFFFF','#000000','square','square','solid',170, this)">
+                                            <div class="d-flex align-items-center gap-2"><span class="rounded-circle d-inline-block" style="width:14px;height:14px;background:#000000;"></span><strong class="small">Classic B&amp;W</strong></div>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="row g-3">
+                                    <div class="col-6 col-sm-3">
+                                        <label class="form-label small fw-semibold">QR Dots Color</label>
+                                        <input type="color" id="qrFgColor" class="form-control form-control-color w-100" value="@design.FgColor" oninput="updateQrDesignPreview()" />
+                                    </div>
+                                    <div class="col-6 col-sm-3">
+                                        <label class="form-label small fw-semibold">QR Background</label>
+                                        <input type="color" id="qrBgColor" class="form-control form-control-color w-100" value="@design.BgColor" oninput="updateQrDesignPreview()" />
+                                    </div>
+                                    <div class="col-6 col-sm-3">
+                                        <label class="form-label small fw-semibold">Card Background</label>
+                                        <input type="color" id="qrCardBgColor" class="form-control form-control-color w-100" value="@design.CardBgColor" oninput="updateQrDesignPreview()" />
+                                    </div>
+                                    <div class="col-6 col-sm-3">
+                                        <label class="form-label small fw-semibold">Card Text Color</label>
+                                        <input type="color" id="qrCardTextColor" class="form-control form-control-color w-100" value="@design.CardTextColor" oninput="updateQrDesignPreview()" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- TAB 3: SHAPES -->
+                            <div class="tab-pane fade" id="tab-shapes" role="tabpanel">
+                                <div class="row g-3">
+                                    <div class="col-6 col-sm-4">
+                                        <label class="form-label small fw-semibold">QR Dot Style</label>
+                                        <select id="qrDotStyle" class="form-select form-select-sm" onchange="updateQrDesignPreview()">
+                                            <option value="square" selected="@(design.DotStyle == "square")">Classic Square</option>
+                                            <option value="rounded" selected="@(design.DotStyle == "rounded")">Rounded Smooth</option>
+                                            <option value="dots" selected="@(design.DotStyle == "dots")">Circle Dots</option>
+                                            <option value="diamond" selected="@(design.DotStyle == "diamond")">Diamond</option>
+                                            <option value="bars" selected="@(design.DotStyle == "bars")">Vertical Bars</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-6 col-sm-4">
+                                        <label class="form-label small fw-semibold">Corner Eye Shape</label>
+                                        <select id="qrEyeStyle" class="form-select form-select-sm" onchange="updateQrDesignPreview()">
+                                            <option value="square" selected="@(design.EyeStyle == "square")">Square</option>
+                                            <option value="rounded" selected="@(design.EyeStyle == "rounded")">Rounded</option>
+                                            <option value="circle" selected="@(design.EyeStyle == "circle")">Circle</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-6 col-sm-4">
+                                        <label class="form-label small fw-semibold">Card Frame</label>
+                                        <select id="qrFrameStyle" class="form-select form-select-sm" onchange="updateQrDesignPreview()">
+                                            <option value="solid" selected="@(design.FrameStyle == "solid")">Solid Clean</option>
+                                            <option value="dashed" selected="@(design.FrameStyle == "dashed")">Dashed Tent</option>
+                                            <option value="double" selected="@(design.FrameStyle == "double")">Double Luxury</option>
+                                            <option value="minimal" selected="@(design.FrameStyle == "minimal")">Minimal</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-6 col-sm-6">
+                                        <label class="form-label small fw-semibold">Card Corners</label>
+                                        <select id="qrCardRadius" class="form-select form-select-sm" onchange="updateQrDesignPreview()">
+                                            <option value="6px" selected="@(design.CardRadius == "6px")">Sharp</option>
+                                            <option value="16px" selected="@(design.CardRadius == "16px")">Rounded</option>
+                                            <option value="28px" selected="@(design.CardRadius == "28px")">Extra Soft</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-6 col-sm-6">
+                                        <label class="form-label small fw-semibold">QR Size (<span id="qrSizeVal">@design.QrSize</span>px)</label>
+                                        <input type="range" id="qrSizeRange" class="form-range" min="130" max="220" step="10" value="@design.QrSize" oninput="document.getElementById('qrSizeVal').textContent=this.value; updateQrDesignPreview();" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- TAB 4: LOGO & TEXT -->
+                            <div class="tab-pane fade" id="tab-logo" role="tabpanel">
+                                <div class="row g-3">
+                                    <div class="col-12 col-sm-6">
+                                        <label class="form-label small fw-semibold">Brand Title</label>
+                                        <input type="text" id="qrHeaderTitle" class="form-control form-control-sm" value="@design.HeaderTitle" oninput="updateQrDesignPreview()" />
+                                    </div>
+                                    <div class="col-12 col-sm-6">
+                                        <label class="form-label small fw-semibold">Slogan</label>
+                                        <input type="text" id="qrSlogan" class="form-control form-control-sm" value="@design.Slogan" oninput="updateQrDesignPreview()" />
+                                    </div>
+                                    <div class="col-12 col-sm-6">
+                                        <label class="form-label small fw-semibold">Scan Call-to-Action</label>
+                                        <input type="text" id="qrCta" class="form-control form-control-sm" value="@design.CallToAction" oninput="updateQrDesignPreview()" />
+                                    </div>
+                                    <div class="col-6 col-sm-3">
+                                        <label class="form-label small fw-semibold">Center Badge</label>
+                                        <input type="text" id="qrBadgeText" class="form-control form-control-sm" maxlength="5" value="@design.CenterBadgeText" oninput="updateQrDesignPreview()" />
+                                    </div>
+                                    <div class="col-6 col-sm-3 d-flex align-items-end">
+                                        <div class="form-check form-switch mb-1">
+                                            <input class="form-check-input" type="checkbox" id="qrShowBadge" checked="@design.ShowCenterBadge" onchange="updateQrDesignPreview()" />
+                                            <label class="form-check-label small fw-semibold" for="qrShowBadge">Show Logo</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 pt-2 border-top d-flex flex-wrap gap-2">
+                            <button type="button" id="btnSaveQrDesign" class="btn btn-saffron btn-sm rounded-pill px-4 fw-bold" onclick="saveQrDesign()">
+                                <i class="bi bi-check2-circle me-1"></i> Save &amp; Apply to All Tables
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Large Live Preview & Download QR -->
+                    <div class="col-12 col-lg-5 d-flex flex-column align-items-center justify-content-center border-top pt-4 mt-2 border-lg-top-0 pt-lg-0 mt-lg-0 border-start-lg ps-lg-4">
+                        <div class="fw-bold text-body-emphasis mb-3 d-flex align-items-center gap-2">
+                            <span class="badge bg-success rounded-circle" style="width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;">3</span>
+                            Download your QR Code
+                        </div>
+                        <div id="qrLivePreviewCard" class="rounded-4 p-3 p-sm-4 text-center shadow mb-3" style="width: 100%; max-width: 270px;">
+                            <div class="fw-bold fs-6 mb-0" id="prevTitle">@design.HeaderTitle</div>
+                            <div class="small opacity-75 mb-2" id="prevSlogan" style="font-size: 0.75rem;">@design.Slogan</div>
+                            <span class="badge rounded-pill px-3 py-1 mb-2" style="background: rgba(128,128,128,0.16); color: inherit;"><i class="bi bi-shield-lock me-1"></i>Encrypted Menu QR</span>
+                            <div class="d-flex justify-content-center my-2">
+                                <canvas id="qrPreviewCanvas" width="175" height="175" class="rounded-3"></canvas>
+                            </div>
+                            <div class="small fw-semibold mt-1" id="prevCta" style="font-size: 0.74rem;">@design.CallToAction</div>
+                        </div>
+                        <button type="button" class="btn btn-success rounded-pill px-4 py-2 fw-bold shadow-sm w-100" style="max-width: 260px;" onclick="downloadPreviewQr()">
+                            <i class="bi bi-download me-2"></i> Download QR
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pending QR Guest Orders Confirmation Queue -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4 bg-body d-print-none">
+        <div class="card-header bg-body border-bottom py-3 d-flex align-items-center justify-content-between">
+            <h6 class="fw-bold mb-0 text-body-emphasis d-flex align-items-center gap-2">
+                <i class="bi bi-bell-fill text-warning"></i> Pending Guest QR Orders
+                <span class="badge bg-warning text-dark rounded-pill" id="qrPendingCountBadge">@pending.Count</span>
+            </h6>
+            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="refreshPendingQrOrders()">
+                <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+            </button>
+        </div>
+        <div class="card-body p-3" id="qrPendingList">
+            @if (!pending.Any())
+            {
+                <div class="text-center py-3 text-muted small">
+                    <i class="bi bi-check2-circle fs-4 text-success d-block mb-1"></i>
+                    No pending QR guest orders waiting for confirmation.
+                </div>
+            }
+            else
+            {
+                <div class="row g-3">
+                    @foreach (var req in pending)
+                    {
+                        <div class="col-12 col-md-6 col-xl-4" id="qr-req-card-@req.QrRequestId">
+                            <div class="border rounded-4 p-3 h-100 bg-body-tertiary">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="badge bg-saffron text-white rounded-pill px-2 py-1 fw-bold">Table @req.TableNumber</span>
+                                    <span class="badge @(req.PaymentMethod == "Online" ? "bg-success bg-opacity-10 text-success" : "bg-warning bg-opacity-15 text-warning-emphasis") rounded-pill px-2 py-1">
+                                        @req.PaymentStatus
+                                    </span>
+                                </div>
+                                <div class="small fw-semibold text-body-emphasis mb-1">
+                                    @(string.IsNullOrWhiteSpace(req.CustomerName) ? "Walk-in QR Guest" : req.CustomerName)
+                                    @if (!string.IsNullOrWhiteSpace(req.CustomerPhone)) { <span class="text-muted ms-1">• @req.CustomerPhone</span> }
+                                </div>
+                                <ul class="list-unstyled small mb-2 text-muted">
+                                    @foreach (var it in req.Items)
+                                    {
+                                        <li><strong>@it.Quantity x</strong> @it.ItemName <span class="float-end">₹@((it.UnitPrice * it.Quantity).ToString("N0"))</span></li>
+                                    }
+                                </ul>
+                                @if (!string.IsNullOrWhiteSpace(req.Notes))
+                                {
+                                    <div class="small text-info mb-2"><i class="bi bi-chat-left-text me-1"></i>@req.Notes</div>
+                                }
+                                <div class="d-flex align-items-center justify-content-between pt-2 border-top">
+                                    <strong class="text-saffron fs-6">₹@req.TotalAmount.ToString("N2")</strong>
+                                    <div class="d-flex gap-1">
+                                        <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-2" onclick="rejectQrOrder(@req.QrRequestId)">
+                                            Reject
+                                        </button>
+                                        <button type="button" class="btn btn-success btn-sm rounded-pill px-3 fw-bold" onclick="confirmQrOrder(@req.QrRequestId)">
+                                            <i class="bi bi-check2-circle me-1"></i> Confirm &amp; KOT
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Table-Wise Encrypted QR Cards -->
+    <div class="row g-3">
+        @foreach (var tbl in Model)
+        {
+            var hasCustomDesign = tableDesigns.ContainsKey(tbl.TableId);
+            <div class="col-12 col-sm-6 col-lg-4 col-xl-3 @(tbl.IsQrActive ? "" : "d-print-none")">
+                <div class="card border-0 shadow-sm rounded-4 h-100 bg-body text-center" data-card-table-id="@tbl.TableId">
+                    <div class="card-body p-3 d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-2 d-print-none">
+                                <span class="badge bg-body-tertiary text-body border rounded-pill px-2 py-1">
+                                    Table @tbl.TableNumber &bull; @tbl.AreaName
+                                </span>
+                                <div class="d-flex align-items-center gap-1">
+                                    @if (hasCustomDesign)
+                                    {
+                                        <span class="badge bg-info bg-opacity-15 text-info-emphasis rounded-pill px-2 py-1 qr-custom-badge">Custom</span>
+                                    }
+                                    @if (tbl.IsQrActive)
+                                    {
+                                        <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2 py-1">Active (v@tbl.TokenVersion)</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary bg-opacity-10 text-muted rounded-pill px-2 py-1">Not Generated</span>
+                                    }
+                                </div>
+                            </div>
+
+                            <h5 class="fw-bold text-body-emphasis mb-0 qr-card-brand">@design.HeaderTitle</h5>
+                            <div class="text-muted small mb-2 qr-card-slogan" style="font-size: 0.75rem;">@design.Slogan</div>
+
+                            @if (tbl.IsQrActive && !string.IsNullOrWhiteSpace(tbl.QrUrl))
+                            {
+                                <div class="p-2 rounded-3 d-inline-block my-1 qr-canvas-box">
+                                    <canvas class="table-qr-canvas rounded-2" data-table-id="@tbl.TableId" data-table-num="@tbl.TableNumber" width="156" height="156"></canvas>
+                                </div>
+                                <div class="small text-muted d-print-block qr-card-cta" style="font-size: 0.72rem;">@design.CallToAction</div>
+                                <div class="mt-1 d-print-none">
+                                    <a href="@tbl.QrUrl" target="_blank" class="small text-decoration-none text-saffron fw-semibold">
+                                        <i class="bi bi-box-arrow-up-right me-1"></i>Open Guest Menu
+                                    </a>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="py-4 text-muted small">
+                                    <i class="bi bi-qr-code fs-1 opacity-25 d-block mb-1"></i>
+                                    Click Generate to create encrypted QR
+                                </div>
+                            }
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-1 justify-content-center mt-3 pt-2 border-top d-print-none">
+                            <form method="post" asp-action="Generate" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="tableId" value="@tbl.TableId" />
+                                <button type="submit" class="btn btn-saffron btn-sm rounded-pill px-3 fw-semibold" title="Regenerate ONLY Table @tbl.TableNumber's encrypted QR (other tables stay unaffected)">
+                                    <i class="bi bi-arrow-repeat me-1"></i>@(tbl.IsQrActive ? "Regenerate" : "Generate QR")
+                                </button>
+                            </form>
+                            <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-2" onclick="selectTableForStyling(@tbl.TableId)" title="Customize QR style for Table @tbl.TableNumber only">
+                                <i class="bi bi-brush"></i>
+                            </button>
+                            @if (tbl.IsQrActive)
+                            {
+                                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2" onclick="downloadStyledTableQr(@tbl.TableId, '@tbl.TableNumber')" title="Download Encrypted QR PNG">
+                                    <i class="bi bi-download"></i>
+                                </button>
+                                <form method="post" asp-action="Revoke" class="d-inline" onsubmit="return confirmPosAction(this, 'Revoke QR for Table @tbl.TableNumber? Old printed QR will stop working.', 'Revoke', 'danger');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="tableId" value="@tbl.TableId" />
+                                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-2" title="Revoke QR">
+                                        <i class="bi bi-slash-circle"></i>
+                                    </button>
+                                </form>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    async function confirmQrOrder(id) {
+        const res = await fetch('/QrManagement/ConfirmOrder?qrRequestId=' + id, { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+            showPosToast(data.message, 'success', null, 'KOT Sent');
+            document.getElementById('qr-req-card-' + id)?.remove();
+            refreshPendingQrOrders();
+        } else {
+            showPosToast(data.message || 'Could not confirm order.', 'danger');
+        }
+    }
+
+    async function rejectQrOrder(id) {
+        const res = await fetch('/QrManagement/RejectOrder?qrRequestId=' + id, { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+            showPosToast(data.message, 'info', null, 'Rejected');
+            document.getElementById('qr-req-card-' + id)?.remove();
+            refreshPendingQrOrders();
+        }
+    }
+
+    async function refreshPendingQrOrders() {
+        try {
+            const res = await fetch('/QrManagement/PendingRequestsJson');
+            const data = await res.json();
+            const badge = document.getElementById('qrPendingCountBadge');
+            if (badge && data.success) badge.textContent = data.count;
+        } catch (e) { }
+    }
+    setInterval(refreshPendingQrOrders, 10000);
+
+    // ===== Dynamic QR Studio Canvas Renderer =====
+    const qrMatrixCache = {};
+    const sampleMatrix = [
+        '111111101010101111111',
+        '100000100110001000001',
+        '101110101001101011101',
+        '101110100101001011101',
+        '101110101110101011101',
+        '100000100010001000001',
+        '111111101010101111111',
+        '000000001101000000000',
+        '101101110101110110101',
+        '010010001010001001010',
+        '110111101101101110111',
+        '001000010010010001000',
+        '101110111010111011101',
+        '000000001001010010100',
+        '111111101101101010111',
+        '100000100010001100001',
+        '101110101110101011101',
+        '101110101001101010101',
+        '101110100110001101101',
+        '100000101001000010001',
+        '111111101101110101111'
+    ];
+
+    function getDesignFromInputs() {
+        return {
+            fgColor: document.getElementById('qrFgColor').value,
+            bgColor: document.getElementById('qrBgColor').value,
+            cardBgColor: document.getElementById('qrCardBgColor').value,
+            cardTextColor: document.getElementById('qrCardTextColor').value,
+            dotStyle: document.getElementById('qrDotStyle').value,
+            eyeStyle: document.getElementById('qrEyeStyle').value,
+            qrLayoutStyle: document.getElementById('qrLayoutStyle')?.value || 'default',
+            qrSize: parseInt(document.getElementById('qrSizeRange').value) || 160,
+            cardRadius: document.getElementById('qrCardRadius').value,
+            frameStyle: document.getElementById('qrFrameStyle').value,
+            headerTitle: document.getElementById('qrHeaderTitle').value,
+            slogan: document.getElementById('qrSlogan').value,
+            callToAction: document.getElementById('qrCta').value,
+            showCenterBadge: document.getElementById('qrShowBadge').checked,
+            centerBadgeText: document.getElementById('qrBadgeText').value || 'SKP'
+        };
+    }
+
+    function setQrLayoutStyle(style, btnEl) {
+        const inp = document.getElementById('qrLayoutStyle');
+        if (inp) inp.value = style;
+        document.querySelectorAll('.qr-style-tile').forEach(b => b.classList.remove('border-success', 'border-2', 'shadow-sm'));
+        if (btnEl) btnEl.classList.add('border-success', 'border-2', 'shadow-sm');
+        updateQrDesignPreview();
+    }
+
+    function downloadPreviewQr() {
+        const targetTid = parseInt(document.getElementById('qrTargetTableId')?.value || '0') || 0;
+        const firstId = @(firstActive?.TableId ?? 0);
+        const useId = targetTid > 0 ? targetTid : firstId;
+        const cv = document.querySelector(`.table-qr-canvas[data-table-id="${useId}"]`);
+        const tableNum = cv?.getAttribute('data-table-num') || '@(firstActive?.TableNumber ?? "Preview")';
+        if (useId > 0 && qrMatrixCache[useId]) {
+            downloadStyledTableQr(useId, tableNum);
+        } else {
+            const pcv = document.getElementById('qrPreviewCanvas');
+            if (!pcv) return;
+            const a = document.createElement('a');
+            a.href = cv.toDataURL('image/png');
+            a.download = 'QR_Preview.png';
+            a.click();
+        }
+    }
+
+    function applyQrPreset(fg, bg, cardBg, cardTxt, dot, eye, frame, sz, btnEl) {
+        document.getElementById('qrFgColor').value = fg;
+        document.getElementById('qrBgColor').value = bg;
+        document.getElementById('qrCardBgColor').value = cardBg;
+        document.getElementById('qrCardTextColor').value = cardTxt;
+        document.getElementById('qrDotStyle').value = dot;
+        document.getElementById('qrEyeStyle').value = eye;
+        document.getElementById('qrFrameStyle').value = frame;
+        document.getElementById('qrSizeRange').value = sz;
+        document.getElementById('qrSizeVal').textContent = sz;
+        document.querySelectorAll('.qr-theme-tile').forEach(b => b.classList.remove('ring-active', 'shadow'));
+        if (btnEl) btnEl.classList.add('ring-active', 'shadow');
+        updateQrDesignPreview();
+    }
+
+    function isFinderCell(r, c, count) {
+        return (r < 7 && c < 7) || (r < 7 && c >= count - 7) || (r >= count - 7 && c < 7);
+    }
+
+    function drawFinderEye(ctx, x, y, cell, eyeStyle, fg, bg) {
+        const outer = 7 * cell;
+        const mid = 5 * cell;
+        const inner = 3 * cell;
+        ctx.fillStyle = fg;
+        if (eyeStyle === 'circle') {
+            ctx.beginPath(); ctx.arc(x + outer / 2, y + outer / 2, outer / 2, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = bg;
+            ctx.beginPath(); ctx.arc(x + outer / 2, y + outer / 2, mid / 2, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = fg;
+            ctx.beginPath(); ctx.arc(x + outer / 2, y + outer / 2, inner / 2, 0, Math.PI * 2); ctx.fill();
+        } else if (eyeStyle === 'rounded') {
+            ctx.beginPath(); ctx.roundRect(x, y, outer, outer, cell * 1.6); ctx.fill();
+            ctx.fillStyle = bg;
+            ctx.beginPath(); ctx.roundRect(x + cell, y + cell, mid, mid, cell * 1.1); ctx.fill();
+            ctx.fillStyle = fg;
+            ctx.beginPath(); ctx.roundRect(x + 2 * cell, y + 2 * cell, inner, inner, cell * 0.7); ctx.fill();
+        } else {
+            ctx.fillRect(x, y, outer, outer);
+            ctx.fillStyle = bg;
+            ctx.fillRect(x + cell, y + cell, mid, mid);
+            ctx.fillStyle = fg;
+            ctx.fillRect(x + 2 * cell, y + 2 * cell, inner, inner);
+        }
+    }
+
+    function drawQrMatrixToCanvas(canvas, matrixRows, design) {
+        if (!canvas || !matrixRows || !matrixRows.length) return;
+        const ctx = canvas.getContext('2d');
+        const size = canvas.width;
+        const count = matrixRows.length;
+        const isCircular = design.qrLayoutStyle === 'circular';
+        const hasStickerFrame = ['phone_frame', 'brackets', 'chef_hat', 'shop_awning', 'scan_ribbon'].includes(design.qrLayoutStyle);
+        canvas.style.borderRadius = isCircular ? '50%' : '10px';
+        const pad = Math.round(size * (isCircular ? 0.18 : (hasStickerFrame ? 0.16 : 0.10)));
+        const cell = (size - pad * 2) / count;
+        const fg = design.fgColor || '#0F766E';
+        const bg = design.bgColor || '#FFFFFF';
+
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, size, size);
+
+        // Draw 3 Finder Eyes with custom EyeShape
+        drawFinderEye(ctx, pad, pad, cell, design.eyeStyle, fg, bg);
+        drawFinderEye(ctx, pad + (count - 7) * cell, pad, cell, design.eyeStyle, fg, bg);
+        drawFinderEye(ctx, pad, pad + (count - 7) * cell, cell, design.eyeStyle, fg, bg);
+
+        ctx.fillStyle = fg;
+        for (let r = 0; r < count; r++) {
+            const row = matrixRows[r];
+            for (let c = 0; c < count; c++) {
+                if (row[c] !== '1' || isFinderCell(r, c, count)) continue;
+                const x = pad + c * cell;
+                const y = pad + r * cell;
+                if (design.dotStyle === 'dots') {
+                    ctx.beginPath();
+                    ctx.arc(x + cell / 2, y + cell / 2, cell * 0.43, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (design.dotStyle === 'diamond') {
+                    ctx.beginPath();
+                    ctx.moveTo(x + cell / 2, y);
+                    ctx.lineTo(x + cell, y + cell / 2);
+                    ctx.lineTo(x + cell / 2, y + cell);
+                    ctx.lineTo(x, y + cell / 2);
+                    ctx.closePath();
+                    ctx.fill();
+                } else if (design.dotStyle === 'bars') {
+                    ctx.beginPath();
+                    ctx.roundRect(x + cell * 0.15, y, cell * 0.7, cell + 0.5, cell * 0.25);
+                    ctx.fill();
+                } else if (design.dotStyle === 'rounded') {
+                    const rad = cell * 0.32;
+                    ctx.beginPath();
+                    ctx.roundRect(x + 0.3, y + 0.3, cell - 0.6, cell - 0.6, rad);
+                    ctx.fill();
+                } else {
+                    ctx.fillRect(x, y, Math.ceil(cell), Math.ceil(cell));
+                }
+            }
+        }
+
+        if (design.qrLayoutStyle === 'company_banner') {
+            const bw = size * 0.56;
+            const bh = Math.max(20, size * 0.12);
+            const bx = (size - bw) / 2;
+            const by = (size - bh) / 2;
+            ctx.fillStyle = bg;
+            ctx.beginPath();
+            ctx.roundRect(bx - 3, by - 3, bw + 6, bh + 6, 8);
+            ctx.fill();
+
+            ctx.fillStyle = fg;
+            ctx.beginPath();
+            ctx.roundRect(bx, by, bw, bh, 6);
+            ctx.fill();
+
+            ctx.fillStyle = bg;
+            ctx.font = `bold ${Math.max(10, Math.round(bh * 0.48))}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText((design.headerTitle || 'Sharvaya Khana Pina').slice(0, 18), size / 2, size / 2 + 1);
+        } else if (design.showCenterBadge) {
+            const badgeSize = size * 0.15;
+            const bx = (size - badgeSize) / 2;
+            const by = (size - badgeSize) / 2;
+            ctx.fillStyle = bg;
+            ctx.beginPath();
+            ctx.roundRect(bx - 3, by - 3, badgeSize + 6, badgeSize + 6, 8);
+            ctx.fill();
+
+            ctx.fillStyle = fg;
+            ctx.beginPath();
+            ctx.roundRect(bx, by, badgeSize, badgeSize, 6);
+            ctx.fill();
+
+            ctx.fillStyle = bg;
+            ctx.font = `bold ${Math.round(badgeSize * 0.4)}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText((design.centerBadgeText || 'SKP').slice(0, 5), size / 2, size / 2 + 1);
+        }
+
+        // Sticker / Frame outer styling on canvas
+        if (design.qrLayoutStyle === 'circular') {
+            ctx.strokeStyle = fg;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(size / 2, size / 2, size / 2 - 3, 0, Math.PI * 2);
+            ctx.stroke();
+        } else if (design.qrLayoutStyle === 'phone_frame') {
+            ctx.strokeStyle = fg;
+            ctx.lineWidth = Math.max(8, size * 0.06);
+            ctx.beginPath();
+            ctx.roundRect(4, 4, size - 8, size - 8, 16);
+            ctx.stroke();
+            // Top speaker notch
+            ctx.fillStyle = fg;
+            ctx.beginPath();
+            ctx.roundRect(size * 0.38, 9, size * 0.24, 4, 2);
+            ctx.fill();
+            // Bottom SCAN ME bar
+            const bh = Math.max(20, size * 0.12);
+            ctx.fillStyle = fg;
+            ctx.fillRect(4, size - bh - 4, size - 8, bh);
+            ctx.fillStyle = bg;
+            ctx.font = `bold ${Math.max(10, Math.round(bh * 0.55))}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('SCAN ME', size / 2, size - bh / 2 - 3);
+        } else if (design.qrLayoutStyle === 'brackets') {
+            const len = size * 0.2;
+            ctx.strokeStyle = fg;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            // Top-Left, Top-Right, Bottom-Left, Bottom-Right corners
+            ctx.moveTo(6, 6 + len); ctx.lineTo(6, 6); ctx.lineTo(6 + len, 6);
+            ctx.moveTo(size - 6 - len, 6); ctx.lineTo(size - 6, 6); ctx.lineTo(size - 6, 6 + len);
+            ctx.moveTo(6, size - 6 - len); ctx.lineTo(6, size - 6); ctx.lineTo(6 + len, size - 6);
+            ctx.moveTo(size - 6 - len, size - 6); ctx.lineTo(size - 6, size - 6); ctx.lineTo(size - 6, size - 6 - len);
+            ctx.stroke();
+            const rw = size * 0.48;
+            ctx.fillStyle = fg;
+            ctx.beginPath();
+            ctx.roundRect((size - rw) / 2, size - 18, rw, 16, 4);
+            ctx.fill();
+            ctx.fillStyle = bg;
+            ctx.font = 'bold 9px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('SCAN ME', size / 2, size - 10);
+        } else if (design.qrLayoutStyle === 'chef_hat' || design.qrLayoutStyle === 'shop_awning') {
+            const topH = Math.max(16, size * 0.1);
+            ctx.fillStyle = fg;
+            ctx.beginPath();
+            ctx.roundRect(4, 2, size - 8, topH, 6);
+            ctx.fill();
+            ctx.fillStyle = bg;
+            ctx.font = 'bold 9px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(design.qrLayoutStyle === 'chef_hat' ? 'DIGITAL MENU' : 'ORDER HERE', size / 2, 2 + topH / 2);
+
+            const rw = size * 0.52;
+            ctx.fillStyle = fg;
+            ctx.beginPath();
+            ctx.roundRect((size - rw) / 2, size - 18, rw, 16, 8);
+            ctx.fill();
+            ctx.fillStyle = bg;
+            ctx.fillText('SCAN ME', size / 2, size - 10);
+        } else if (design.qrLayoutStyle === 'scan_ribbon') {
+            const rw = size * 0.56;
+            const rh = 18;
+            ctx.fillStyle = fg;
+            ctx.beginPath();
+            ctx.roundRect((size - rw) / 2, size - rh - 2, rw, rh, 9);
+            ctx.fill();
+            ctx.fillStyle = bg;
+            ctx.font = 'bold 10px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('SCAN TO ORDER', size / 2, size - rh / 2 - 1);
+        }
+    }
+
+    let defaultQrDesign = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(design, jsonOpts));
+    const tableQrDesigns = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(tableDesigns, jsonOpts));
+
+    function getTargetTableId() {
+        return parseInt(document.getElementById('qrTargetTableId')?.value || '0') || 0;
+    }
+
+    function getEffectiveDesignForTable(tableId) {
+        const targetTid = getTargetTableId();
+        if (targetTid > 0 && String(targetTid) === String(tableId)) {
+            return getDesignFromInputs();
+        }
+        return tableQrDesigns[tableId] || (targetTid === 0 ? getDesignFromInputs() : defaultQrDesign);
+    }
+
+    function applyDesignToInputs(d) {
+        if (!d) return;
+        document.getElementById('qrFgColor').value = d.fgColor || '#0F766E';
+        document.getElementById('qrBgColor').value = d.bgColor || '#FFFFFF';
+        document.getElementById('qrCardBgColor').value = d.cardBgColor || '#FFFFFF';
+        document.getElementById('qrCardTextColor').value = d.cardTextColor || '#0F172A';
+        document.getElementById('qrDotStyle').value = d.dotStyle || 'rounded';
+        document.getElementById('qrEyeStyle').value = d.eyeStyle || 'rounded';
+        document.getElementById('qrFrameStyle').value = d.frameStyle || 'solid';
+        document.getElementById('qrCardRadius').value = d.cardRadius || '16px';
+        document.getElementById('qrSizeRange').value = d.qrSize || 160;
+        document.getElementById('qrSizeVal').textContent = d.qrSize || 160;
+        document.getElementById('qrHeaderTitle').value = d.headerTitle || 'Sharvaya Khana Pina';
+        document.getElementById('qrSlogan').value = d.slogan || '';
+        document.getElementById('qrCta').value = d.callToAction || '';
+        document.getElementById('qrShowBadge').checked = !!d.showCenterBadge;
+        document.getElementById('qrBadgeText').value = d.centerBadgeText || 'SKP';
+        const layout = d.qrLayoutStyle || 'default';
+        document.getElementById('qrLayoutStyle').value = layout;
+        document.querySelectorAll('.qr-style-tile').forEach(b => {
+            const match = b.getAttribute('data-layout') === layout;
+            b.classList.toggle('border-success', match);
+            b.classList.toggle('border-2', match);
+            b.classList.toggle('shadow-sm', match);
+        });
+    }
+
+    function onTargetTableChange() {
+        const tid = getTargetTableId();
+        const saveBtn = document.getElementById('btnSaveQrDesign');
+        const resetBtn = document.getElementById('btnResetTableDesign');
+        if (tid > 0) {
+            const custom = tableQrDesigns[tid];
+            applyDesignToInputs(custom || defaultQrDesign);
+            if (saveBtn) saveBtn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Save Design for Selected Table Only';
+            if (resetBtn) resetBtn.classList.toggle('d-none', !custom);
+        } else {
+            applyDesignToInputs(defaultQrDesign);
+            if (saveBtn) saveBtn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Save &amp; Apply to All Tables';
+            if (resetBtn) resetBtn.classList.add('d-none');
+        }
+        updateQrDesignPreview();
+    }
+
+    function selectTableForStyling(tableId) {
+        const sel = document.getElementById('qrTargetTableId');
+        if (sel) {
+            sel.value = String(tableId);
+            onTargetTableChange();
+        }
+        const panel = document.getElementById('qrDesignerPanel');
+        if (panel && !panel.classList.contains('show')) {
+            new bootstrap.Collapse(panel, { toggle: true });
+        }
+        panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function applyFrameCss(el, design) {
+        if (!el) return;
+        el.style.backgroundColor = design.cardBgColor;
+        el.style.color = design.cardTextColor;
+        el.style.borderRadius = design.cardRadius || '16px';
+        el.style.borderWidth = design.frameStyle === 'double' ? '4px' : (design.frameStyle === 'minimal' ? '1px' : '2px');
+        el.style.borderStyle = design.frameStyle === 'dashed' ? 'dashed' : (design.frameStyle === 'double' ? 'double' : 'solid');
+        el.style.borderColor = design.fgColor;
+    }
+
+    function updateQrDesignPreview() {
+        const d = getDesignFromInputs();
+        const targetTid = getTargetTableId();
+        const prevCard = document.getElementById('qrLivePreviewCard');
+        applyFrameCss(prevCard, d);
+        document.getElementById('prevTitle').textContent = d.headerTitle || 'Sharvaya Khana Pina';
+        document.getElementById('prevSlogan').textContent = d.slogan || '';
+        document.getElementById('prevCta').textContent = d.callToAction || '';
+
+        const prevCanvas = document.getElementById('qrPreviewCanvas');
+        if (prevCanvas) {
+            const ds = d.qrSize || 160;
+            prevCanvas.width = ds * 2;
+            prevCanvas.height = ds * 2;
+            prevCanvas.style.width = ds + 'px';
+            prevCanvas.style.height = ds + 'px';
+        }
+        const firstId = @(firstActive?.TableId ?? 0);
+        const previewTid = targetTid > 0 ? targetTid : firstId;
+        const rows = qrMatrixCache[previewTid] || sampleMatrix;
+        drawQrMatrixToCanvas(prevCanvas, rows, d);
+
+        // Live-update table cards (respecting per-table custom designs, crisp 2x HiDPI)
+        document.querySelectorAll('.table-qr-canvas').forEach(cv => {
+            const tid = cv.getAttribute('data-table-id');
+            const cardDesign = getEffectiveDesignForTable(tid);
+            const ds = cardDesign.qrSize || 160;
+            cv.width = ds * 2;
+            cv.height = ds * 2;
+            cv.style.width = ds + 'px';
+            cv.style.height = ds + 'px';
+            if (qrMatrixCache[tid]) drawQrMatrixToCanvas(cv, qrMatrixCache[tid], cardDesign);
+            const card = cv.closest('.card');
+            if (card) {
+                applyFrameCss(card, cardDesign);
+                card.querySelectorAll('.qr-card-brand').forEach(e => e.textContent = cardDesign.headerTitle);
+                card.querySelectorAll('.qr-card-slogan').forEach(e => e.textContent = cardDesign.slogan);
+                card.querySelectorAll('.qr-card-cta').forEach(e => e.textContent = cardDesign.callToAction);
+            }
+        });
+    }
+
+    async function saveQrDesign() {
+        const d = getDesignFromInputs();
+        const targetTid = getTargetTableId();
+        const url = targetTid > 0 ? `/QrManagement/SaveDesign?tableId=${targetTid}` : '/QrManagement/SaveDesign';
+        const resp = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(d)
+        });
+        const res = await resp.json();
+        if (res.success) {
+            if (targetTid > 0) {
+                tableQrDesigns[targetTid] = d;
+                document.getElementById('btnResetTableDesign')?.classList.remove('d-none');
+            } else {
+                defaultQrDesign = d;
+            }
+            updateQrDesignPreview();
+            showPosToast(res.message, 'success', null, 'QR Design Saved');
+        } else {
+            showPosToast(res.message || 'Could not save design.', 'danger');
+        }
+    }
+
+    async function resetSelectedTableDesign() {
+        const targetTid = getTargetTableId();
+        if (targetTid <= 0) return;
+        const resp = await fetch(`/QrManagement/ResetTableDesign?tableId=${targetTid}`, { method: 'POST' });
+        const res = await resp.json();
+        if (res.success) {
+            delete tableQrDesigns[targetTid];
+            onTargetTableChange();
+            showPosToast(res.message, 'success', null, 'Reset to Default');
+        } else {
+            showPosToast(res.message || 'Could not reset design.', 'danger');
+        }
+    }
+
+    function downloadStyledTableQr(tableId, tableNum) {
+        const d = getEffectiveDesignForTable(tableId);
+        const rows = qrMatrixCache[tableId];
+        if (!rows) {
+            window.location.href = `/QrManagement/QrImage?tableId=${tableId}&download=true`;
+            return;
+        }
+        // Export crisp 420x520 branded tent card PNG (NO table number printed on QR for privacy/encryption)
+        const out = document.createElement('canvas');
+        out.width = 420;
+        out.height = 520;
+        const ctx = out.getContext('2d');
+        ctx.fillStyle = d.cardBgColor || '#FFFFFF';
+        ctx.fillRect(0, 0, out.width, out.height);
+
+        ctx.strokeStyle = d.fgColor || '#0F766E';
+        ctx.lineWidth = d.frameStyle === 'double' ? 8 : 4;
+        if (d.frameStyle === 'dashed') ctx.setLineDash([10, 6]);
+        ctx.strokeRect(14, 14, out.width - 28, out.height - 28);
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = d.cardTextColor || '#0F172A';
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 26px sans-serif';
+        ctx.fillText(d.headerTitle || 'Sharvaya Khana Pina', out.width / 2, 62);
+
+        ctx.font = '15px sans-serif';
+        ctx.fillText(d.slogan || 'Enjoy Every Bite', out.width / 2, 90);
+
+        const qrCanvas = document.createElement('canvas');
+        qrCanvas.width = 300;
+        qrCanvas.height = 300;
+        drawQrMatrixToCanvas(qrCanvas, rows, d);
+        ctx.drawImage(qrCanvas, (out.width - 300) / 2, 120);
+
+        ctx.fillStyle = d.cardTextColor || '#0F172A';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText(d.callToAction || 'Scan to View Menu & Order', out.width / 2, 466);
+
+        const a = document.createElement('a');
+        a.href = out.toDataURL('image/png');
+        a.download = `Table_${tableNum}_EncryptedQR.png`;
+        a.click();
+    }
+
+    async function saveQrBaseUrl(url) {
+        const resp = await fetch('/QrManagement/SetQrBaseUrl?baseUrl=' + encodeURIComponent(url || ''), { method: 'POST' });
+        const res = await resp.json();
+        if (res.success) {
+            showPosToast(res.message, 'success', null, 'Scan URL Updated');
+            setTimeout(() => window.location.reload(), 600);
+        } else {
+            showPosToast(res.message || 'Invalid URL.', 'danger');
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        const canvases = Array.from(document.querySelectorAll('.table-qr-canvas'));
+        await Promise.all(canvases.map(async cv => {
+            const tid = cv.getAttribute('data-table-id');
+            try {
+                const r = await fetch(`/QrManagement/QrMatrixJson?tableId=${tid}`);
+                const d = await r.json();
+                if (d.success && d.rows) qrMatrixCache[tid] = d.rows;
+            } catch (e) { }
+        }));
+        updateQrDesignPreview();
+    });
+</script>
+}

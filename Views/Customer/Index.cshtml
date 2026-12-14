@@ -1,0 +1,139 @@
+@model List<SharvayaPetPooja.Models.Customer>
+@{ ViewData["Title"] = "Customer CRM & Loyalty"; }
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h5 class="fw-bold mb-0"><i class="bi bi-people-fill text-saffron me-2"></i>Customer Directory</h5>
+        <small class="text-muted">Manage guest loyalty wallets, lifetime spend, dining frequency, and anniversaries</small>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Create" class="btn btn-saffron btn-sm shadow-sm">
+            <i class="bi bi-person-plus me-1"></i>New Customer
+        </a>
+    </div>
+</div>
+
+<!-- Search & Sort Filter -->
+<div class="card shadow-sm border rounded-4 mb-3 bg-body">
+    <div class="card-body p-3">
+        <form method="get" class="row g-2 align-items-center">
+            <div class="col-md-6">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-body-tertiary border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                    <input type="text" name="search" value="@ViewBag.Search" class="form-control border-start-0 bg-body" placeholder="Search customer by name, mobile number or email..." />
+                </div>
+            </div>
+            <div class="col-md-4">
+                <select name="sort" class="form-select form-select-sm bg-body">
+                    <option value="">Sort by: Highest Total Spend (Default)</option>
+                    <option value="visits" selected="@(ViewBag.Sort == "visits")">Sort by: Most Visits</option>
+                    <option value="points" selected="@(ViewBag.Sort == "points")">Sort by: Loyalty Points</option>
+                    <option value="name" selected="@(ViewBag.Sort == "name")">Sort by: Name (A to Z)</option>
+                    <option value="recent" selected="@(ViewBag.Sort == "recent")">Sort by: Recently Added</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
+                    <i class="bi bi-funnel me-1"></i>Filter
+                </button>
+                <a asp-action="Index" class="btn btn-sm btn-outline-danger" title="Clear Filter">
+                    <i class="bi bi-x-lg"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card shadow-sm border rounded-4 bg-body overflow-hidden">
+    <div class="card-body p-0">
+        @if (Model.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="bg-body-tertiary">
+                        <tr>
+                            <th style="font-size:.72rem;">Guest Profile</th>
+                            <th style="font-size:.72rem;">Contact Info</th>
+                            <th style="font-size:.72rem;">Special Dates</th>
+                            <th style="font-size:.72rem;">Total Visits</th>
+                            <th style="font-size:.72rem;">Lifetime Spend</th>
+                            <th style="font-size:.72rem;">Loyalty Balance</th>
+                            <th style="font-size:.72rem;">Member Since</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in Model)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="user-avatar" style="width:36px;height:36px;font-size:0.85rem;background:var(--bg-surface-secondary);color:var(--text-primary);border:1px solid var(--border-subtle);">
+                                            @(c.Name.Length > 0 ? c.Name.Substring(0,1).ToUpper() : "C")
+                                        </div>
+                                        <div>
+                                            <div class="fw-semibold text-body-emphasis">@c.Name</div>
+                                            <div class="text-muted" style="font-size:0.75rem;">ID: #@c.CustomerId</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div>@(c.Phone ?? "—")</div>
+                                    @if (!string.IsNullOrEmpty(c.Email))
+                                    {
+                                        <div class="text-muted small">@c.Email</div>
+                                    }
+                                </td>
+                                <td>
+                                    @if (c.DOB.HasValue || c.Anniversary.HasValue)
+                                    {
+                                        if (c.DOB.HasValue)
+                                        {
+                                            <div class="small text-muted"><i class="bi bi-cake2 me-1 text-primary"></i>@c.DOB.Value.ToString("dd MMM")</div>
+                                        }
+                                        if (c.Anniversary.HasValue)
+                                        {
+                                            <div class="small text-muted"><i class="bi bi-heart me-1 text-danger"></i>@c.Anniversary.Value.ToString("dd MMM")</div>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">—</span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge rounded-pill bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-2 py-1">
+                                        @c.TotalVisits visit(s)
+                                    </span>
+                                </td>
+                                <td class="fw-bold text-saffron">
+                                    ₹@c.TotalSpend.ToString("N0")
+                                </td>
+                                <td>
+                                    <span class="badge rounded-pill bg-warning bg-opacity-15 text-dark border border-warning border-opacity-25 px-2 py-1">
+                                        <i class="bi bi-star-fill text-warning me-1"></i>@c.LoyaltyPoints.ToString("N0") pts
+                                    </span>
+                                </td>
+                                <td class="text-muted small">
+                                    @c.CreatedAt.ToString("dd MMM yyyy")
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer bg-transparent border-top d-flex justify-content-between align-items-center text-muted small py-2 px-3">
+                <span>Showing @Model.Count registered guest(s)</span>
+                <span>Cumulative Spend: <strong class="text-saffron">₹@Model.Sum(x => x.TotalSpend).ToString("N0")</strong></span>
+            </div>
+        }
+        else
+        {
+            <div class="empty-state py-5">
+                <i class="bi bi-people" style="font-size:3rem"></i>
+                <h6 class="fw-bold mt-2">No Customers Found</h6>
+                <p class="text-muted small">No guest records match your search criteria.</p>
+                <a asp-action="Create" class="btn btn-saffron btn-sm">Add Customer Profile</a>
+            </div>
+        }
+    </div>
+</div>

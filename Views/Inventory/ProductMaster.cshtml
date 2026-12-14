@@ -1,0 +1,428 @@
+@model SharvayaPetPooja.Models.DTOs.ProductMasterViewModel
+@{
+    ViewData["Title"] = "Product Master";
+    var presetCategories = new[]
+    {
+        "Kitchen Pantry", "Dairy & Paneer", "Grains & Flour", "Spices & Masala",
+        "Vegetables & Fresh", "Meat & Seafood", "Beverages & Packaged",
+        "Oil & Ghee", "Bakery & Breads", "Packaging & Disposables"
+    };
+    var presetUnits = new[] { "kg", "gm", "litre", "ltr", "ml", "pcs", "pkt", "btl", "box", "dozen" };
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h5 class="fw-bold mb-0"><i class="bi bi-box-seam text-saffron me-2"></i>Product Master (Stock Items &amp; SKUs)</h5>
+        <small class="text-muted">Manage raw ingredients, packaged beverages, SKUs, UOMs, standard costs, and reorder levels</small>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a asp-action="StockPosting" class="btn btn-outline-secondary rounded-pill px-3 fw-semibold shadow-sm">
+            <i class="bi bi-clipboard-check text-saffron me-1"></i>Stock Posting
+        </a>
+        <a asp-action="Index" class="btn btn-outline-secondary rounded-pill px-3 fw-semibold shadow-sm">
+            <i class="bi bi-boxes me-1"></i>Stock Summary
+        </a>
+        <button type="button" class="btn btn-saffron rounded-pill px-4 fw-bold shadow-sm" onclick="openCreateProductModal()">
+            <i class="bi bi-plus-circle me-1"></i>Add New Product
+        </button>
+    </div>
+</div>
+
+<!-- KPI Summary Cards -->
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon saffron"><i class="bi bi-boxes"></i></div>
+            <div>
+                <div class="stat-label">Total Products</div>
+                <div class="stat-value">@Model.TotalProducts</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon green"><i class="bi bi-check-circle-fill"></i></div>
+            <div>
+                <div class="stat-label">Active SKUs</div>
+                <div class="stat-value">@Model.ActiveProducts</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon gold"><i class="bi bi-exclamation-triangle-fill"></i></div>
+            <div>
+                <div class="stat-label">Low Stock Alerts</div>
+                <div class="stat-value">@Model.LowStockCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon blue"><i class="bi bi-currency-rupee"></i></div>
+            <div>
+                <div class="stat-label">Stock Valuation</div>
+                <div class="stat-value">₹@Model.TotalValuation.ToString("N0")</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body p-3">
+        <form method="get" class="row g-2 align-items-center">
+            <div class="col-md-4">
+                <div class="input-group">
+                    <span class="input-group-text bg-body-tertiary border-end-0"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" name="search" value="@Model.Search" class="form-control border-start-0" placeholder="Search SKU, product name, HSN, unit..." />
+                </div>
+            </div>
+            <div class="col-md-3">
+                <select name="category" class="form-select">
+                    <option value="">All Categories</option>
+                    @foreach (var cat in Model.Categories)
+                    {
+                        <option value="@cat" selected="@(string.Equals(Model.SelectedCategory, cat, StringComparison.OrdinalIgnoreCase))">@cat</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <div class="form-check form-switch ms-1">
+                    <input class="form-check-input" type="checkbox" name="showInactive" value="true" id="showInactiveChk" @(Model.ShowInactive ? "checked" : "") onchange="this.form.submit()">
+                    <label class="form-check-label fw-semibold" for="showInactiveChk">Show Inactive</label>
+                </div>
+            </div>
+            <div class="col-md-3 d-flex gap-2 justify-content-md-end">
+                <button type="submit" class="btn btn-outline-secondary px-3 flex-grow-1 flex-md-grow-0">
+                    <i class="bi bi-funnel me-1"></i>Apply
+                </button>
+                <a asp-action="ProductMaster" class="btn btn-outline-danger px-3" title="Reset Filters">
+                    <i class="bi bi-x-lg"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Product Master Table -->
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        @if (Model.Products.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>SKU / Code</th>
+                            <th>Product Name</th>
+                            <th>Category</th>
+                            <th>Unit</th>
+                            <th class="text-end">Current Stock</th>
+                            <th class="text-end">Reorder Level</th>
+                            <th class="text-end">Std Cost (₹)</th>
+                            <th class="text-end">Stock Value</th>
+                            <th>Status</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in Model.Products)
+                        {
+                            <tr class="@(!p.IsActive ? "opacity-60" : p.IsLowStock ? "bg-warning bg-opacity-10" : "")">
+                                <td>
+                                    <span class="badge bg-body-secondary text-body border fw-bold px-2 py-1">@p.ProductCode</span>
+                                </td>
+                                <td>
+                                    <div class="fw-bold text-body-emphasis">@p.Name</div>
+                                    @if (!string.IsNullOrWhiteSpace(p.HsnCode))
+                                    {
+                                        <div class="text-muted small">HSN: @p.HsnCode</div>
+                                    }
+                                    @if (Model.RecipeLinks.TryGetValue(p.MaterialId, out var rLinks) && rLinks.Any())
+                                    {
+                                        <div class="d-flex flex-wrap gap-1 mt-1">
+                                            @foreach (var rl in rLinks)
+                                            {
+                                                <span class="badge rounded-pill px-2 py-0" style="background: rgba(var(--theme-primary-rgb),0.1); color: var(--theme-primary); border: 1px solid rgba(var(--theme-primary-rgb),0.25); font-size:0.72rem;" title="Auto-deducts @rl.QuantityUsed @p.Unit per @rl.MenuItemName sold">
+                                                    🍽️ @rl.MenuItemName (@rl.QuantityUsed.ToString("0.###") @p.Unit)
+                                                </span>
+                                            }
+                                        </div>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge rounded-pill bg-body-tertiary text-body border px-2 py-1">@p.Category</span>
+                                </td>
+                                <td><span class="fw-semibold">@p.Unit</span></td>
+                                <td class="text-end @(p.IsLowStock && p.IsActive ? "text-danger fw-bold" : "fw-semibold")">
+                                    @p.CurrentStock.ToString("N2") @p.Unit
+                                    @if (p.IsLowStock && p.IsActive)
+                                    {
+                                        <span class="badge bg-danger rounded-pill ms-1" style="font-size:0.68rem;">LOW</span>
+                                    }
+                                </td>
+                                <td class="text-end text-muted">@p.ReorderLevel.ToString("N2") @p.Unit</td>
+                                <td class="text-end">₹@p.CostPerUnit.ToString("N2")</td>
+                                <td class="text-end fw-bold text-saffron">₹@p.StockValue.ToString("N2")</td>
+                                <td>
+                                    @if (p.IsActive)
+                                    {
+                                        <span class="status-pill pill-free"><span class="status-dot dot-free"></span>Active</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="status-pill pill-pending"><span class="status-dot dot-pending"></span>Inactive</span>
+                                    }
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button" class="btn btn-sm btn-outline-primary me-1"
+                                            onclick='openEditProductModal(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(p)))'
+                                            title="Edit Product Details">
+                                        <i class="bi bi-pencil-square me-1"></i>Edit
+                                    </button>
+                                    <button type="button" class="btn btn-sm @(p.IsActive ? "btn-outline-danger" : "btn-outline-success")"
+                                            onclick="toggleProductStatus(@p.MaterialId)"
+                                            title="@(p.IsActive ? "Deactivate Product" : "Activate Product")">
+                                        <i class="bi @(p.IsActive ? "bi-archive" : "bi-arrow-counterclockwise")"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="empty-state py-5">
+                <i class="bi bi-box-seam"></i>
+                <h6 class="fw-bold mt-2 mb-1">No Products Found</h6>
+                <p class="text-muted mb-3">Create products in Product Master to track inventory and post daily stock vouchers.</p>
+                <button type="button" class="btn btn-saffron" onclick="openCreateProductModal()">
+                    <i class="bi bi-plus-circle me-1"></i>Add First Product
+                </button>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Add / Edit Product Modal -->
+<div class="modal fade" id="productModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg overflow-hidden">
+            <div class="modal-header py-3">
+                <h5 class="modal-title fw-bold d-flex align-items-center gap-2" id="productModalTitle">
+                    <i class="bi bi-box-seam text-saffron"></i><span>Add New Product</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <input type="hidden" id="pmMaterialId" value="0" />
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold small">SKU / Product Code</label>
+                        <input type="text" id="pmProductCode" class="form-control" placeholder="e.g. @Model.NextProductCode" />
+                        <div class="form-text">Leave blank to auto-generate.</div>
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label fw-bold small">Product Name <span class="text-danger">*</span></label>
+                        <input type="text" id="pmName" class="form-control" placeholder="e.g. Amul Fresh Paneer, Basmati Rice" required />
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label fw-bold small">Category <span class="text-danger">*</span></label>
+                        <input type="text" id="pmCategory" list="categoryOptions" class="form-control" value="Kitchen Pantry" />
+                        <datalist id="categoryOptions">
+                            @foreach (var cat in presetCategories)
+                            {
+                                <option value="@cat"></option>
+                            }
+                        </datalist>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold small">Unit (UOM) <span class="text-danger">*</span></label>
+                        <select id="pmUnit" class="form-select">
+                            @foreach (var u in presetUnits)
+                            {
+                                <option value="@u">@u</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold small">HSN / Barcode</label>
+                        <input type="text" id="pmHsnCode" class="form-control" placeholder="Optional HSN or barcode" />
+                    </div>
+
+                    <div class="col-md-4" id="pmOpeningStockWrap">
+                        <label class="form-label fw-bold small">Opening Stock Qty</label>
+                        <input type="number" id="pmOpeningStock" step="0.01" min="0" value="0" class="form-control" />
+                        <div class="form-text">Logs as Opening Stock on creation.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold small">Reorder Level (Min Alert)</label>
+                        <input type="number" id="pmReorderLevel" step="0.01" min="0" value="5" class="form-control" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold small">Standard Cost / Unit (₹)</label>
+                        <input type="number" id="pmCostPerUnit" step="0.01" min="0" value="0" class="form-control" />
+                    </div>
+
+                    <!-- Auto-Deduct on Menu Sale (Recipe Link) -->
+                    <div class="col-md-7">
+                        <label class="form-label fw-bold small">Link to Menu Dish <span class="text-muted fw-normal">(for auto Outgoing on sale)</span></label>
+                        <select id="pmLinkedMenuItemId" class="form-select">
+                            <option value="">-- Optional: Select Menu Dish --</option>
+                            @foreach (var mi in Model.MenuItems)
+                            {
+                                <option value="@mi.ItemId">@mi.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label fw-bold small">Qty Deducted per Dish Sold</label>
+                        <input type="number" id="pmRecipeQty" step="0.001" min="0" value="" class="form-control" placeholder="e.g. 0.25" />
+                    </div>
+
+                    <div class="col-12 d-none" id="pmEditStockHint">
+                        <div class="alert alert-info py-2 mb-0 d-flex align-items-center justify-content-between">
+                            <span><i class="bi bi-info-circle me-2"></i>Live stock adjustments should be recorded via <strong>Stock Posting</strong> for complete audit history.</span>
+                            <a asp-action="StockPosting" class="btn btn-sm btn-outline-primary rounded-pill ms-2">Open Stock Posting</a>
+                        </div>
+                    </div>
+                </div>
+                <div id="pmErrorBox" class="alert alert-danger mt-3 mb-0 d-none"></div>
+            </div>
+            <div class="modal-footer py-2 px-4">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-saffron rounded-pill px-4 fw-bold" id="pmSaveBtn" onclick="saveProductMaster()">
+                    <i class="bi bi-check2-circle me-1"></i>Save Product
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@Html.AntiForgeryToken()
+
+@section Scripts {
+<script>
+const nextSuggestedCode = '@Model.NextProductCode';
+
+function openCreateProductModal() {
+    document.getElementById('productModalTitle').innerHTML = '<i class="bi bi-box-seam text-saffron"></i><span>Add New Product</span>';
+    document.getElementById('pmMaterialId').value = '0';
+    document.getElementById('pmProductCode').value = nextSuggestedCode;
+    document.getElementById('pmName').value = '';
+    document.getElementById('pmCategory').value = 'Kitchen Pantry';
+    document.getElementById('pmUnit').value = 'kg';
+    document.getElementById('pmHsnCode').value = '';
+    document.getElementById('pmOpeningStock').value = '0';
+    document.getElementById('pmReorderLevel').value = '5';
+    document.getElementById('pmCostPerUnit').value = '0';
+    document.getElementById('pmLinkedMenuItemId').value = '';
+    document.getElementById('pmRecipeQty').value = '';
+    document.getElementById('pmOpeningStockWrap').classList.remove('d-none');
+    document.getElementById('pmEditStockHint').classList.add('d-none');
+    document.getElementById('pmErrorBox').classList.add('d-none');
+
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('productModal')).show();
+    setTimeout(() => document.getElementById('pmName').focus(), 200);
+}
+
+function openEditProductModal(prod) {
+    document.getElementById('productModalTitle').innerHTML = '<i class="bi bi-pencil-square text-saffron"></i><span>Edit Product Details</span>';
+    document.getElementById('pmMaterialId').value = prod.MaterialId;
+    document.getElementById('pmProductCode').value = prod.ProductCode || '';
+    document.getElementById('pmName').value = prod.Name || '';
+    document.getElementById('pmCategory').value = prod.Category || 'Kitchen Pantry';
+    document.getElementById('pmUnit').value = prod.Unit || 'kg';
+    document.getElementById('pmHsnCode').value = prod.HsnCode || '';
+    document.getElementById('pmReorderLevel').value = prod.ReorderLevel ?? 0;
+    document.getElementById('pmCostPerUnit').value = prod.CostPerUnit ?? 0;
+    const recipeMap = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RecipeLinks));
+    const existingLinks = recipeMap[prod.MaterialId] || [];
+    if (existingLinks.length > 0) {
+        document.getElementById('pmLinkedMenuItemId').value = existingLinks[0].MenuItemId;
+        document.getElementById('pmRecipeQty').value = existingLinks[0].QuantityUsed;
+    } else {
+        document.getElementById('pmLinkedMenuItemId').value = '';
+        document.getElementById('pmRecipeQty').value = '';
+    }
+    document.getElementById('pmOpeningStockWrap').classList.add('d-none');
+    document.getElementById('pmEditStockHint').classList.remove('d-none');
+    document.getElementById('pmErrorBox').classList.add('d-none');
+
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('productModal')).show();
+}
+
+async function saveProductMaster() {
+    const errBox = document.getElementById('pmErrorBox');
+    errBox.classList.add('d-none');
+
+    const name = document.getElementById('pmName').value.trim();
+    if (!name || name.length < 2) {
+        errBox.textContent = 'Please enter a product name (at least 2 characters).';
+        errBox.classList.remove('d-none');
+        return;
+    }
+
+    const btn = document.getElementById('pmSaveBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving...';
+
+    const linkedMenuId = document.getElementById('pmLinkedMenuItemId').value;
+    const recipeQty = parseFloat(document.getElementById('pmRecipeQty').value || '0');
+
+    const payload = {
+        materialId: parseInt(document.getElementById('pmMaterialId').value || '0'),
+        productCode: document.getElementById('pmProductCode').value.trim(),
+        name: name,
+        category: document.getElementById('pmCategory').value.trim() || 'Kitchen Pantry',
+        unit: document.getElementById('pmUnit').value,
+        openingStock: parseFloat(document.getElementById('pmOpeningStock').value || '0'),
+        reorderLevel: parseFloat(document.getElementById('pmReorderLevel').value || '0'),
+        costPerUnit: parseFloat(document.getElementById('pmCostPerUnit').value || '0'),
+        hsnCode: document.getElementById('pmHsnCode').value.trim() || null,
+        isActive: true,
+        linkedMenuItemId: linkedMenuId ? parseInt(linkedMenuId) : null,
+        recipeQuantityUsed: recipeQty > 0 ? recipeQty : null
+    };
+
+    try {
+        const token = document.querySelector('[name="__RequestVerificationToken"]')?.value ?? '';
+        const res = await fetch('/Inventory/SaveProduct', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+            window.location.reload();
+        } else {
+            errBox.textContent = data.message || 'Unable to save product.';
+            errBox.classList.remove('d-none');
+        }
+    } catch (e) {
+        errBox.textContent = 'Network error: ' + e.message;
+        errBox.classList.remove('d-none');
+    }
+
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Save Product';
+}
+
+async function toggleProductStatus(materialId) {
+    const token = document.querySelector('[name="__RequestVerificationToken"]')?.value ?? '';
+    const res = await fetch(`/Inventory/ToggleProductStatus?id=${materialId}`, {
+        method: 'POST',
+        headers: { 'RequestVerificationToken': token }
+    });
+    const data = await res.json();
+    if (data.success) {
+        window.location.reload();
+    } else {
+        showPosToast(data.message || 'Failed to update product status.', 'danger');
+    }
+}
+</script>
+}

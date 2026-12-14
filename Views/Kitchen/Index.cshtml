@@ -1,0 +1,422 @@
+@model List<SharvayaPetPooja.Models.Order>
+@{
+    ViewData["Title"] = "Kitchen Display System (KDS)";
+
+    // Calculate ticket-level status and counts
+    int totalCount = Model.Count;
+    int pendingCount = 0;
+    int preparingCount = 0;
+    int readyCount = 0;
+    int servedCount = 0;
+
+    var ticketData = Model.Select(order =>
+    {
+        string status;
+        if (order.Items.All(i => i.KOTStatus == "Served"))
+            status = "served";
+        else if (order.Items.All(i => i.KOTStatus == "Ready" || i.KOTStatus == "Served"))
+            status = "ready";
+        else if (order.Items.Any(i => i.KOTStatus == "Preparing") || order.Items.Any(i => i.KOTStatus == "Ready"))
+            status = "preparing";
+        else
+            status = "pending";
+
+        if (status == "pending") pendingCount++;
+        else if (status == "preparing") preparingCount++;
+        else if (status == "ready") readyCount++;
+        else if (status == "served") servedCount++;
+
+        return new { Order = order, Status = status };
+    }).ToList();
+}
+
+<div class="kds-container mb-4">
+    <!-- Top Action Bar -->
+    <div class="card border shadow-sm rounded-4 p-3 mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <span class="badge bg-danger rounded-circle p-2 d-inline-flex align-items-center justify-content-center" style="width:38px;height:38px;">
+                    <i class="bi bi-fire text-white fs-5"></i>
+                </span>
+                <div>
+                    <h5 class="fw-bold mb-0 text-body-emphasis">Live Kitchen Display System (KDS)</h5>
+                    <div class="text-muted small">Real-time digital ticket dispatch, cook timers & order line management</div>
+                </div>
+            </div>
+
+            <!-- Search and Controls -->
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <div class="input-group input-group-sm" style="max-width:240px;">
+                    <span class="input-group-text bg-body-tertiary border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                    <input type="text" id="kdsSearchInput" class="form-control border-start-0 bg-body" placeholder="Search ticket, dish, table..." />
+                </div>
+                <button class="btn btn-outline-secondary btn-sm px-3 rounded-pill" onclick="location.reload()" title="Refresh kitchen tickets">
+                    <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+                </button>
+                <a asp-controller="Billing" asp-action="Index" class="btn btn-saffron btn-sm px-3 rounded-pill">
+                    <i class="bi bi-plus-circle me-1"></i>New Order
+                </a>
+            </div>
+        </div>
+
+        <hr class="my-3 opacity-10" />
+
+        <!-- Status Filter Tabs / Pills -->
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap" id="kdsFilterButtons">
+                <button type="button" class="btn btn-sm rounded-pill px-3 fw-semibold kds-filter-btn active" data-filter="all">
+                    <i class="bi bi-grid-fill me-1"></i>All Tickets
+                    <span class="badge rounded-pill bg-dark text-white ms-1" id="badge-all">@totalCount</span>
+                </button>
+                <button type="button" class="btn btn-sm rounded-pill px-3 fw-semibold kds-filter-btn btn-filter-pending" data-filter="pending">
+                    <span class="status-dot dot-pending me-1"></span>Pending
+                    <span class="badge rounded-pill bg-danger bg-opacity-25 text-danger ms-1" id="badge-pending">@pendingCount</span>
+                </button>
+                <button type="button" class="btn btn-sm rounded-pill px-3 fw-semibold kds-filter-btn btn-filter-preparing" data-filter="preparing">
+                    <span class="status-dot dot-preparing me-1"></span>Preparing
+                    <span class="badge rounded-pill bg-warning bg-opacity-25 text-warning-emphasis ms-1" id="badge-preparing">@preparingCount</span>
+                </button>
+                <button type="button" class="btn btn-sm rounded-pill px-3 fw-semibold kds-filter-btn btn-filter-ready" data-filter="ready">
+                    <span class="status-dot dot-ready me-1"></span>Ready
+                    <span class="badge rounded-pill bg-success bg-opacity-25 text-success ms-1" id="badge-ready">@readyCount</span>
+                </button>
+                <button type="button" class="btn btn-sm rounded-pill px-3 fw-semibold kds-filter-btn btn-filter-served" data-filter="served">
+                    <span class="status-dot dot-served me-1"></span>Served
+                    <span class="badge rounded-pill bg-secondary bg-opacity-25 text-secondary ms-1" id="badge-served">@servedCount</span>
+                </button>
+            </div>
+            <div class="text-muted small d-none d-md-flex align-items-center gap-1">
+                <i class="bi bi-info-circle"></i>
+                <span id="activeFilterDesc">Showing all tickets</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ticket Cards Grid -->
+    <div class="row g-3" id="kdsCardsContainer">
+        @if (ticketData.Any())
+        {
+            @foreach (var item in ticketData)
+            {
+                var order = item.Order;
+                var status = item.Status;
+                var minutesAgo = (int)(DateTime.Now - order.CreatedAt).TotalMinutes;
+                var timerClass = minutesAgo > 25 ? "timer-urgent" : minutesAgo > 15 ? "timer-warning" : "timer-normal";
+                var borderClass = status == "ready" ? "ticket-border-ready" : status == "preparing" ? "ticket-border-preparing" : status == "served" ? "ticket-border-served" : "ticket-border-pending";
+                var statusLabel = status == "ready" ? "READY" : status == "preparing" ? "PREPARING" : status == "served" ? "SERVED" : "PENDING";
+                var searchBlob = $"{order.OrderId} {order.TableNumber} {order.OrderType} {order.CustomerName} {string.Join(" ", order.Items.Select(i => i.ItemName))}".ToLower();
+
+                <div class="col-md-6 col-xl-4 kds-card-wrapper" data-status="@status" data-search="@searchBlob" id="ticket-card-@order.OrderId">
+                    <div class="card h-100 shadow-sm border rounded-4 overflow-hidden kds-card @borderClass">
+                        <!-- Card Header -->
+                        <div class="card-header bg-body-tertiary border-bottom py-2 px-3 d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="fw-bold text-body-emphasis fs-6">Ticket #@order.OrderId</span>
+                                <span class="badge bg-body text-body border px-2 py-1 rounded-pill small fw-semibold">
+                                    <i class="bi bi-geo-alt-fill text-saffron me-1"></i>@(order.TableNumber != null ? "Table " + order.TableNumber : order.OrderType)
+                                </span>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="status-pill pill-@status">
+                                    <span class="status-dot dot-@status"></span>@statusLabel
+                                </span>
+                                <span class="timer-chip @timerClass" title="Elapsed Time">
+                                    <i class="bi bi-clock me-1"></i>@minutesAgo m
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Customer / Note info -->
+                        @if (!string.IsNullOrEmpty(order.CustomerName) || !string.IsNullOrEmpty(order.Notes))
+                        {
+                            <div class="bg-body-secondary px-3 py-2 border-bottom small">
+                                @if (!string.IsNullOrEmpty(order.CustomerName))
+                                {
+                                    <div class="text-body-emphasis fw-medium mb-1">
+                                        <i class="bi bi-person-fill text-muted me-1"></i>Customer: <strong>@order.CustomerName</strong>
+                                    </div>
+                                }
+                                @if (!string.IsNullOrEmpty(order.Notes))
+                                {
+                                    <div class="text-warning-emphasis bg-warning bg-opacity-10 p-1 rounded px-2">
+                                        <i class="bi bi-chat-quote-fill me-1"></i>@order.Notes
+                                    </div>
+                                }
+                            </div>
+                        }
+
+                        <!-- Items List -->
+                        <div class="card-body p-0 flex-grow-1">
+                            <div class="list-group list-group-flush">
+                                @foreach (var oi in order.Items)
+                                {
+                                    var itemStatusClass = oi.KOTStatus == "Served" ? "text-muted text-decoration-line-through opacity-75" :
+                                                          oi.KOTStatus == "Ready" ? "text-success fw-semibold" :
+                                                          oi.KOTStatus == "Preparing" ? "text-primary fw-semibold" : "text-body-emphasis fw-semibold";
+                                    var itemBadgeClass = oi.KOTStatus == "Ready" ? "bg-success text-white" :
+                                                         oi.KOTStatus == "Preparing" ? "bg-warning text-dark" :
+                                                         oi.KOTStatus == "Served" ? "bg-secondary text-white" : "bg-dark text-white";
+
+                                    <div class="list-group-item d-flex justify-content-between align-items-center py-2 px-3 border-bottom-0 bg-transparent">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="badge rounded-pill px-2 py-1 @itemBadgeClass" style="min-width:26px;">@oi.Quantity</span>
+                                            <span class="small @itemStatusClass">@oi.ItemName</span>
+                                        </div>
+                                        <div>
+                                            <form asp-action="UpdateItemStatus" method="post" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="orderItemId" value="@oi.OrderItemId" />
+                                                @if (oi.KOTStatus == "Sent" || oi.KOTStatus == "Pending")
+                                                {
+                                                    <input type="hidden" name="status" value="Preparing" />
+                                                    <button type="submit" class="btn btn-sm btn-outline-warning py-1 px-2 rounded-pill fw-medium" style="font-size:0.75rem;">
+                                                        <i class="bi bi-fire me-1"></i>Cook
+                                                    </button>
+                                                }
+                                                else if (oi.KOTStatus == "Preparing")
+                                                {
+                                                    <input type="hidden" name="status" value="Ready" />
+                                                    <button type="submit" class="btn btn-sm btn-warning py-1 px-2 rounded-pill fw-medium text-dark" style="font-size:0.75rem;">
+                                                        <i class="bi bi-check2 me-1"></i>Done
+                                                    </button>
+                                                }
+                                                else if (oi.KOTStatus == "Ready")
+                                                {
+                                                    <input type="hidden" name="status" value="Served" />
+                                                    <button type="submit" class="btn btn-sm btn-success py-1 px-2 rounded-pill fw-medium" style="font-size:0.75rem;">
+                                                        <i class="bi bi-check2-circle me-1"></i>Serve
+                                                    </button>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 rounded-pill px-2 py-1 fw-semibold" style="font-size:0.72rem;">
+                                                        <i class="bi bi-check2-all me-1"></i>Served
+                                                    </span>
+                                                }
+                                            </form>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+
+                        <!-- Card Footer -->
+                        <div class="card-footer bg-body-tertiary border-top d-flex justify-content-between align-items-center py-2 px-3">
+                            <button type="button" onclick="openReceiptModal(@order.OrderId)" class="btn btn-sm btn-outline-secondary rounded-pill py-1 px-2" style="font-size:0.78rem;" title="Print KOT Slip">
+                                <i class="bi bi-printer me-1"></i>Slip
+                            </button>
+                            <div class="d-flex align-items-center gap-1">
+                                @if (status == "pending")
+                                {
+                                    <form asp-action="UpdateOrderStatus" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="orderId" value="@order.OrderId" />
+                                        <input type="hidden" name="status" value="Preparing" />
+                                        <button type="submit" class="btn btn-sm btn-outline-warning rounded-pill py-1 px-3 fw-semibold" style="font-size:0.78rem;">
+                                            <i class="bi bi-play-circle me-1"></i>Cook All
+                                        </button>
+                                    </form>
+                                }
+                                @if (status == "pending" || status == "preparing")
+                                {
+                                    <form asp-action="UpdateOrderStatus" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="orderId" value="@order.OrderId" />
+                                        <input type="hidden" name="status" value="Ready" />
+                                        <button type="submit" class="btn btn-sm btn-saffron rounded-pill py-1 px-3 fw-semibold" style="font-size:0.78rem;">
+                                            <i class="bi bi-check2-all me-1"></i>All Ready
+                                        </button>
+                                    </form>
+                                }
+                                else if (status == "ready")
+                                {
+                                    <form asp-action="UpdateOrderStatus" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="orderId" value="@order.OrderId" />
+                                        <input type="hidden" name="status" value="Served" />
+                                        <button type="submit" class="btn btn-sm btn-success rounded-pill py-1 px-3 fw-semibold" style="font-size:0.78rem;">
+                                            <i class="bi bi-check2-circle me-1"></i>Mark Served
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small fw-semibold">
+                                        <i class="bi bi-check2-all text-secondary me-1"></i>All Dispatched
+                                    </span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="col-12" id="kdsEmptyState">
+                <div class="card border shadow-sm rounded-4 text-center py-5">
+                    <div class="card-body">
+                        <i class="bi bi-check2-circle text-success" style="font-size:3.5rem;"></i>
+                        <h5 class="fw-bold mt-3 text-body-emphasis">All Clear, Chef!</h5>
+                        <p class="text-muted small mb-3">No active KOT orders in the kitchen queue right now.</p>
+                        <a asp-controller="Billing" asp-action="Index" class="btn btn-saffron btn-sm rounded-pill px-4">
+                            <i class="bi bi-plus-circle me-1"></i>Create New Order
+                        </a>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- Filter Empty State (Hidden by default) -->
+        <div class="col-12 d-none" id="kdsFilterNoMatches">
+            <div class="card border shadow-sm rounded-4 text-center py-5 bg-body">
+                <div class="card-body">
+                    <i class="bi bi-funnel text-muted" style="font-size:3rem;"></i>
+                    <h5 class="fw-bold mt-2 text-body-emphasis">No Matching Tickets</h5>
+                    <p class="text-muted small mb-3" id="kdsFilterNoMatchesMsg">No tickets match the selected status filter.</p>
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-4" onclick="setKdsFilter('all')">
+                        <i class="bi bi-grid-fill me-1"></i>Show All Tickets
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .kds-card {
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        border-width: 1px !important;
+        background: var(--bg-surface);
+    }
+    .kds-card:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--card-shadow-hover) !important;
+    }
+    .ticket-border-pending { border-top: 3px solid var(--status-pending-dot) !important; }
+    .ticket-border-preparing { border-top: 3px solid var(--status-cleaning-dot) !important; }
+    .ticket-border-ready { border-top: 3px solid var(--status-free-dot) !important; }
+    .ticket-border-served { border-top: 3px solid var(--status-served-dot) !important; }
+
+    .kds-filter-btn {
+        background: var(--bg-surface-secondary);
+        color: var(--text-secondary);
+        border: 1px solid var(--border-subtle);
+        transition: all 0.2s ease;
+    }
+    .kds-filter-btn:hover {
+        background: var(--bg-surface-tertiary);
+        color: var(--text-primary);
+    }
+    .kds-filter-btn.active {
+        background: var(--text-primary) !important;
+        color: var(--bg-surface) !important;
+        border-color: var(--text-primary) !important;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.18);
+    }
+    .kds-filter-btn.btn-filter-pending.active {
+        background: #DC2626 !important;
+        color: #FFFFFF !important;
+        border-color: #DC2626 !important;
+    }
+    .kds-filter-btn.btn-filter-preparing.active {
+        background: #D97706 !important;
+        color: #FFFFFF !important;
+        border-color: #D97706 !important;
+    }
+    .kds-filter-btn.btn-filter-ready.active {
+        background: #16A34A !important;
+        color: #FFFFFF !important;
+        border-color: #16A34A !important;
+    }
+    .kds-filter-btn.btn-filter-served.active {
+        background: #475569 !important;
+        color: #FFFFFF !important;
+        border-color: #475569 !important;
+    }
+</style>
+
+@section Scripts {
+<script>
+    let currentFilter = 'all';
+
+    function setKdsFilter(filter) {
+        currentFilter = filter;
+        sessionStorage.setItem('kds_filter', filter);
+
+        // Update button active state
+        document.querySelectorAll('.kds-filter-btn').forEach(btn => {
+            if (btn.getAttribute('data-filter') === filter) {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        });
+
+        // Update description label
+        const descElem = document.getElementById('activeFilterDesc');
+        if (descElem) {
+            if (filter === 'all') descElem.textContent = 'Showing all tickets';
+            else descElem.textContent = `Showing only ${filter.toUpperCase()} tickets`;
+        }
+
+        applyKdsFilters();
+    }
+
+    function applyKdsFilters() {
+        const query = (document.getElementById('kdsSearchInput')?.value || '').trim().toLowerCase();
+        const cards = document.querySelectorAll('.kds-card-wrapper');
+        let visibleCount = 0;
+
+        cards.forEach(card => {
+            const status = card.getAttribute('data-status');
+            const search = card.getAttribute('data-search') || '';
+
+            const matchesStatus = (currentFilter === 'all') || (status === currentFilter);
+            const matchesSearch = !query || search.includes(query);
+
+            if (matchesStatus && matchesSearch) {
+                card.classList.remove('d-none');
+                visibleCount++;
+            } else {
+                card.classList.add('d-none');
+            }
+        });
+
+        const noMatchBox = document.getElementById('kdsFilterNoMatches');
+        if (noMatchBox) {
+            if (cards.length > 0 && visibleCount === 0) {
+                noMatchBox.classList.remove('d-none');
+                const msg = document.getElementById('kdsFilterNoMatchesMsg');
+                if (msg) {
+                    msg.textContent = query 
+                        ? `No tickets match "${query}" in ${currentFilter.toUpperCase()} view.`
+                        : `No tickets currently in ${currentFilter.toUpperCase()} state.`;
+                }
+            } else {
+                noMatchBox.classList.add('d-none');
+            }
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        // Wire filter buttons
+        document.querySelectorAll('.kds-filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const f = btn.getAttribute('data-filter');
+                setKdsFilter(f);
+            });
+        });
+
+        // Wire search input
+        const searchInput = document.getElementById('kdsSearchInput');
+        if (searchInput) {
+            searchInput.addEventListener('input', () => applyKdsFilters());
+        }
+
+        // Restore saved filter from session storage
+        const saved = sessionStorage.getItem('kds_filter') || 'all';
+        setKdsFilter(saved);
+    });
+</script>
+}

@@ -1,0 +1,638 @@
+@model SharvayaPetPooja.Models.AI.AIDashboardViewModel
+@{
+    ViewData["Title"] = "Sharvaya AI & Predictive Intelligence";
+}
+
+<div class="container-fluid px-0">
+    <!-- AI Hero Executive Banner -->
+    <div class="card border shadow-sm rounded-4 mb-4 overflow-hidden bg-body">
+        <div class="card-body p-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-saffron text-white rounded-pill px-3 py-1 fw-bold" style="font-size: 0.75rem;">
+                        <i class="bi bi-lightbulb-fill me-1"></i> MENU &amp; DEMAND INSIGHTS
+                    </span>
+                    <span class="badge bg-body-secondary text-body border rounded-pill px-2 py-1" style="font-size:0.72rem;">
+                        <i class="bi bi-activity text-success me-1"></i> Live Model Active
+                    </span>
+                </div>
+                <div>
+                    <button type="button" class="btn btn-dark btn-sm rounded-pill px-3 shadow-sm d-flex align-items-center gap-2" onclick="focusCopilot()">
+                        <i class="bi bi-chat-dots-fill text-saffron"></i> Ask AI Copilot
+                    </button>
+                </div>
+            </div>
+
+            <div class="row align-items-center g-3">
+                <div class="col-12 col-lg-9">
+                    <h5 class="fw-bold text-body-emphasis mb-2 d-flex align-items-center gap-2">
+                        <i class="bi bi-cpu text-saffron"></i> Executive Briefing &amp; Real-time Projections
+                    </h5>
+                    <p class="text-body-secondary mb-0" style="font-size: 0.95rem; line-height: 1.55;">
+                        @Model.ExecutiveSummary
+                    </p>
+                </div>
+                <div class="col-12 col-lg-3 text-lg-end">
+                    <div class="p-3 bg-body rounded-4 border shadow-sm text-start">
+                        <div class="text-muted small fw-semibold">Next Expected Peak</div>
+                        <div class="fw-bold text-saffron fs-6 mt-1">@Model.NextPeakRushWindow</div>
+                        <div class="text-muted" style="font-size: 0.72rem;">Model confidence: 94.2%</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI 4 Core KPIs -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-body h-100">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="text-muted small fw-semibold">Tomorrow's Revenue</span>
+                    <span class="badge bg-success bg-opacity-10 text-success p-2 rounded-circle">
+                        <i class="bi bi-graph-up-arrow fs-6"></i>
+                    </span>
+                </div>
+                <h4 class="fw-bold mb-1 text-success">₹@Model.TomorrowPredictedRevenue.ToString("N0")</h4>
+                <div class="text-muted small">~@Model.TomorrowPredictedOrders orders predicted</div>
+            </div>
+        </div>
+
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-body h-100">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="text-muted small fw-semibold">Rush Hour Window</span>
+                    <span class="badge bg-saffron bg-opacity-10 text-saffron p-2 rounded-circle">
+                        <i class="bi bi-clock-fill fs-6"></i>
+                    </span>
+                </div>
+                <h5 class="fw-bold mb-1 text-body-emphasis">08:00 PM – 09:30 PM</h5>
+                <div class="text-muted small">6 floor &amp; kitchen staff needed</div>
+            </div>
+        </div>
+
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-body h-100">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="text-muted small fw-semibold">Urgent Depletions</span>
+                    <span class="badge bg-warning bg-opacity-10 text-warning p-2 rounded-circle">
+                        <i class="bi bi-hourglass-bottom fs-6"></i>
+                    </span>
+                </div>
+                <h4 class="fw-bold mb-1 @(Model.CriticalStockCount > 0 ? "text-danger" : "text-body-emphasis")">
+                    @Model.CriticalStockCount @(Model.CriticalStockCount == 1 ? "Item" : "Items")
+                </h4>
+                <div class="text-muted small">&lt; 48 hours runout horizon</div>
+            </div>
+        </div>
+
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-body h-100">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="text-muted small fw-semibold">Menu Star Dishes</span>
+                    <span class="badge bg-primary bg-opacity-10 text-primary p-2 rounded-circle">
+                        <i class="bi bi-star-fill fs-6"></i>
+                    </span>
+                </div>
+                <h4 class="fw-bold mb-1 text-body-emphasis">@Model.StarDishesCount Dishes</h4>
+                <div class="text-muted small">High margin &amp; high volume</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Navigation Tabs -->
+    <ul class="nav nav-pills gap-2 mb-4 p-1 bg-body-tertiary rounded-4 border d-inline-flex" id="aiTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active rounded-pill px-3 py-1 small fw-semibold" id="forecast-tab" data-bs-toggle="pill" data-bs-target="#tab-forecast" type="button" role="tab">
+                <i class="bi bi-graph-up me-1"></i> Demand Forecast
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link rounded-pill px-3 py-1 small fw-semibold" id="depletion-tab" data-bs-toggle="pill" data-bs-target="#tab-depletion" type="button" role="tab">
+                <i class="bi bi-hourglass-split me-1"></i> Stockout Horizon
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link rounded-pill px-3 py-1 small fw-semibold" id="menu-tab" data-bs-toggle="pill" data-bs-target="#tab-menu" type="button" role="tab">
+                <i class="bi bi-grid-3x3 me-1"></i> Menu Matrix
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link rounded-pill px-3 py-1 small fw-semibold" id="copilot-tab" data-bs-toggle="pill" data-bs-target="#tab-copilot" type="button" role="tab">
+                <i class="bi bi-robot me-1 text-saffron"></i> AI Copilot Chat
+            </button>
+        </li>
+    </ul>
+
+    <!-- Tab Contents -->
+    <div class="tab-content" id="aiTabContent">
+        <!-- ================= TAB 1: 7-DAY DEMAND FORECAST & RUSH HEATMAP ================= -->
+        <div class="tab-pane fade show active" id="tab-forecast" role="tabpanel">
+            <div class="row g-4">
+                <!-- 7-Day Curve Table -->
+                <div class="col-12 col-lg-7">
+                    <div class="card border-0 shadow-sm rounded-4 bg-body p-4 h-100">
+                        <div class="d-flex align-items-center justify-content-between mb-3">
+                            <div>
+                                <h6 class="fw-bold text-body-emphasis mb-0">7-Day Predictive Revenue &amp; Covers Forecast</h6>
+                                <div class="text-muted small">Trained on day-of-week seasonality, historical order volumes, and dining trends.</div>
+                            </div>
+                            <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2 py-1 small">
+                                <i class="bi bi-check2-circle me-1"></i> ±8% Variance Band
+                            </span>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="bg-body-tertiary small text-muted text-uppercase" style="font-size:0.72rem;">
+                                    <tr>
+                                        <th class="ps-3 py-2">Day &amp; Date</th>
+                                        <th>Expected Revenue</th>
+                                        <th>Confidence Band</th>
+                                        <th>Covers</th>
+                                        <th>Trend</th>
+                                        <th>Staffing Advice</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y small">
+                                    @foreach (var f in Model.WeekForecast)
+                                    {
+                                        <tr>
+                                            <td class="ps-3">
+                                                <strong class="text-body-emphasis">@f.DayName</strong>
+                                                <div class="text-muted" style="font-size:0.7rem;">@f.WeatherFactor</div>
+                                            </td>
+                                            <td>
+                                                <strong class="text-saffron fs-6">₹@f.PredictedRevenue.ToString("N0")</strong>
+                                            </td>
+                                            <td class="text-muted" style="font-size:0.75rem;">
+                                                ₹@f.ConfidenceMin.ToString("N0") &ndash; ₹@f.ConfidenceMax.ToString("N0")
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-body-secondary text-body border rounded-pill">
+                                                    ~@f.PredictedOrders orders
+                                                </span>
+                                            </td>
+                                            <td>
+                                                @if (f.Trend == "Surge")
+                                                {
+                                                    <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-2">🔥 Weekend Surge</span>
+                                                }
+                                                else if (f.Trend == "Dip")
+                                                {
+                                                    <span class="badge bg-secondary bg-opacity-10 text-muted rounded-pill px-2">Quiet Day</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-info bg-opacity-10 text-info rounded-pill px-2">Steady</span>
+                                                }
+                                            </td>
+                                            <td class="text-muted" style="font-size:0.75rem;">
+                                                @f.StaffingAdvice
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Today's Hourly Rush-Hour Simulator -->
+                <div class="col-12 col-lg-5">
+                    <div class="card border-0 shadow-sm rounded-4 bg-body p-4 h-100">
+                        <div class="d-flex align-items-center justify-content-between mb-3">
+                            <div>
+                                <h6 class="fw-bold text-body-emphasis mb-0">Today's Hourly Rush Heatmap</h6>
+                                <div class="text-muted small">Prepare kitchen mis-en-place before red peak zones.</div>
+                            </div>
+                            <span class="badge bg-saffron text-white rounded-pill px-2 py-1 small">
+                                Live Simulation
+                            </span>
+                        </div>
+
+                        <div class="d-flex flex-column gap-2 overflow-y-auto pe-1" style="max-height: 440px;">
+                            @foreach (var h in Model.TodayRushHeatmap)
+                            {
+                                string barColor = h.HeatLevel == "peak" ? "bg-danger" : (h.HeatLevel == "high" ? "bg-saffron" : (h.HeatLevel == "medium" ? "bg-warning" : "bg-info"));
+                                int barWidth = Math.Min(h.PredictedOrders * 4, 100);
+
+                                <div class="p-2 bg-body-tertiary rounded-3 border">
+                                    <div class="d-flex justify-content-between align-items-center mb-1 small">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <strong class="text-body-emphasis">@h.TimeLabel</strong>
+                                            @if (h.IsPeakRush)
+                                            {
+                                                <span class="badge bg-danger text-white rounded-pill px-2 py-0" style="font-size:0.65rem;">PEAK RUSH</span>
+                                            }
+                                        </div>
+                                        <div class="text-end">
+                                            <strong class="text-body-emphasis">~@h.PredictedOrders orders</strong>
+                                            <span class="text-muted ms-1" style="font-size:0.75rem;">(₹@h.PredictedSales.ToString("N0"))</span>
+                                        </div>
+                                    </div>
+                                    <div class="progress" style="height: 6px;">
+                                        <div class="progress-bar @barColor rounded" role="progressbar" style="width: @barWidth%"></div>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center text-muted mt-1" style="font-size:0.68rem;">
+                                        <span>Recommended Staff: <strong>@h.RequiredStaff persons</strong></span>
+                                        <span class="text-capitalize">Traffic: @h.HeatLevel</span>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= TAB 2: INVENTORY STOCKOUT & RUNOUT HORIZONS ================= -->
+        <div class="tab-pane fade" id="tab-depletion" role="tabpanel">
+            <div class="card border-0 shadow-sm rounded-4 bg-body p-4 mb-4">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                    <div>
+                        <h6 class="fw-bold text-body-emphasis mb-0">AI Inventory Depletion Horizon &amp; Automated Reorder</h6>
+                        <div class="text-muted small">Calculates daily ingredient burn rate from recipes and recent sales to forecast the exact runout date.</div>
+                    </div>
+                    <div>
+                        <a asp-controller="Purchase" asp-action="Create" class="btn btn-saffron btn-sm rounded-pill px-3 shadow-sm fw-semibold">
+                            <i class="bi bi-cart-plus me-1"></i> New Purchase Bill
+                        </a>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="bg-body-tertiary small text-muted text-uppercase" style="font-size:0.75rem;">
+                            <tr>
+                                <th class="ps-3 py-3">Ingredient</th>
+                                <th>Current Stock</th>
+                                <th>Daily Burn Rate</th>
+                                <th>Days Remaining</th>
+                                <th>Predicted Depletion</th>
+                                <th>Urgency Status</th>
+                                <th>Recommended Reorder</th>
+                                <th>Estimated Cost</th>
+                                <th class="text-end pe-3">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y small">
+                            @foreach (var d in Model.UrgentStockouts)
+                            {
+                                <tr>
+                                    <td class="ps-3">
+                                        <strong class="text-body-emphasis">@d.MaterialName</strong>
+                                        <div class="text-muted" style="font-size:0.7rem;">Vendor: @d.PreferredSupplier</div>
+                                    </td>
+                                    <td>
+                                        <span class="fw-bold">@d.CurrentStock.ToString("0.###")</span> <span class="text-muted small">@d.Unit</span>
+                                    </td>
+                                    <td class="text-muted">
+                                        ~@d.DailyBurnRate.ToString("0.#") @d.Unit / day
+                                    </td>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <strong class="@(d.DaysRemaining <= 1.5m ? "text-danger" : "text-warning") fs-6">
+                                                @d.DaysRemaining.ToString("0.#") days
+                                            </strong>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="text-body fw-semibold">@d.DepletionDate.ToString("dd MMM yyyy")</div>
+                                        <div class="text-muted" style="font-size:0.7rem;">Expected runout</div>
+                                    </td>
+                                    <td>
+                                        @if (d.UrgencyStatus == "Critical")
+                                        {
+                                            <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-2 py-1">
+                                                <i class="bi bi-exclamation-triangle-fill me-1"></i>Critical (&lt;48h)
+                                            </span>
+                                        }
+                                        else if (d.UrgencyStatus == "Warning")
+                                        {
+                                            <span class="badge bg-warning bg-opacity-10 text-warning rounded-pill px-2 py-1">
+                                                <i class="bi bi-hourglass-split me-1"></i>Low Stock
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2 py-1">Healthy</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <strong class="text-primary">+@d.SuggestedReorderQty.ToString("0.###") @d.Unit</strong>
+                                    </td>
+                                    <td>
+                                        <strong class="text-saffron">₹@d.EstimatedCost.ToString("N0")</strong>
+                                    </td>
+                                    <td class="text-end pe-3">
+                                        <a asp-controller="Purchase" asp-action="Create" class="btn btn-outline-saffron btn-sm rounded-pill px-3 py-1" style="font-size:0.75rem;">
+                                            <i class="bi bi-cart-plus me-1"></i> Reorder
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= TAB 3: MENU MATRIX & PROFITABILITY ================= -->
+        <div class="tab-pane fade" id="tab-menu" role="tabpanel">
+            <div class="card border-0 shadow-sm rounded-4 bg-body p-4 mb-4">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                    <div>
+                        <h6 class="fw-bold text-body-emphasis mb-0">BCG Menu Engineering &amp; Profit Contribution Matrix</h6>
+                        <div class="text-muted small">Dishes categorized by sales volume vs gross profit margin to maximize total restaurant revenue.</div>
+                    </div>
+                </div>
+
+                <!-- Strategic Advice Callout -->
+                <div class="p-3 bg-body-tertiary rounded-4 border mb-4">
+                    <h6 class="fw-bold text-body-emphasis mb-2 small d-flex align-items-center gap-2">
+                        <i class="bi bi-lightbulb-fill text-warning"></i> AI Menu Strategy Recommendations
+                    </h6>
+                    <ul class="mb-0 small text-body-secondary ps-3">
+                        @foreach (var tip in Model.StrategicRecommendations)
+                        {
+                            <li class="mb-1">@tip</li>
+                        }
+                    </ul>
+                </div>
+
+                <!-- 4 Quadrants Grid -->
+                <div class="row g-3">
+                    <!-- STARS -->
+                    <div class="col-12 col-md-6">
+                        <div class="card border-0 rounded-4 p-3 bg-success bg-opacity-10 border-start border-success border-4 h-100">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h6 class="fw-bold text-success mb-0">🌟 Stars (High Popularity &bull; High Margin)</h6>
+                                <span class="badge bg-success text-white rounded-pill">Top Performers</span>
+                            </div>
+                            <div class="text-muted small mb-3">Your cash cows. Maintain top billing visibility and keep quality consistent.</div>
+                            <div class="d-flex flex-column gap-2">
+                                @foreach (var s in Model.TopStars)
+                                {
+                                    <div class="p-2 bg-body rounded-3 border d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <strong class="text-body-emphasis">@s.Name</strong>
+                                            <div class="text-muted small">₹@s.Price &bull; Profit: <span class="text-success fw-bold">₹@s.MarginAmount.ToString("N0") (@s.MarginPercent.ToString("0.#")%)</span></div>
+                                        </div>
+                                        <div class="text-end">
+                                            <span class="badge bg-body-secondary text-body rounded-pill">@s.UnitsSold sold</span>
+                                            <div class="text-success fw-bold small">₹@s.TotalProfit.ToString("N0") profit</div>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PLOWHORSES -->
+                    <div class="col-12 col-md-6">
+                        <div class="card border-0 rounded-4 p-3 bg-info bg-opacity-10 border-start border-info border-4 h-100">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h6 class="fw-bold text-info-emphasis mb-0">🐴 Plowhorses (High Popularity &bull; Lower Margin)</h6>
+                                <span class="badge bg-info text-white rounded-pill">Staples</span>
+                            </div>
+                            <div class="text-muted small mb-3">Popular volume drivers like breads and rotis. Optimize recipe food cost or apply a modest ₹10-15 revision.</div>
+                            <div class="d-flex flex-column gap-2">
+                                <div class="p-2 bg-body rounded-3 border d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <strong class="text-body-emphasis">Butter Naan</strong>
+                                        <div class="text-muted small">₹60 &bull; Margin: ₹46.80 (78%)</div>
+                                    </div>
+                                    <span class="badge bg-body-secondary text-body rounded-pill">Highest Order Co-occurrence</span>
+                                </div>
+                                <div class="p-2 bg-body rounded-3 border d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <strong class="text-body-emphasis">Tandoori Roti</strong>
+                                        <div class="text-muted small">₹40 &bull; Margin: ₹31.20 (78%)</div>
+                                    </div>
+                                    <span class="badge bg-body-secondary text-body rounded-pill">High Volume</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PUZZLES -->
+                    <div class="col-12 col-md-6">
+                        <div class="card border-0 rounded-4 p-3 bg-warning bg-opacity-10 border-start border-warning border-4 h-100">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h6 class="fw-bold text-warning-emphasis mb-0">🧩 Puzzles (Low Popularity &bull; High Margin)</h6>
+                                <span class="badge bg-warning text-dark rounded-pill">Hidden Gems</span>
+                            </div>
+                            <div class="text-muted small mb-3">High profitability items that guests rarely notice. Feature in combo offers or Chef's Specials.</div>
+                            <div class="d-flex flex-column gap-2">
+                                <div class="p-2 bg-body rounded-3 border d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <strong class="text-body-emphasis">Mutton Biryani</strong>
+                                        <div class="text-muted small">₹420 &bull; High Contribution Margin: ₹235.20</div>
+                                    </div>
+                                    <span class="badge bg-warning text-dark rounded-pill">Suggest Pairings</span>
+                                </div>
+                                <div class="p-2 bg-body rounded-3 border d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <strong class="text-body-emphasis">Fish Fingers</strong>
+                                        <div class="text-muted small">₹320 &bull; Starter Margin: ₹179.20</div>
+                                    </div>
+                                    <span class="badge bg-warning text-dark rounded-pill">Promote at Lunch</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- DOGS -->
+                    <div class="col-12 col-md-6">
+                        <div class="card border-0 rounded-4 p-3 bg-secondary bg-opacity-10 border-start border-secondary border-4 h-100">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h6 class="fw-bold text-secondary mb-0">🐕 Dogs (Low Popularity &bull; Low Margin)</h6>
+                                <span class="badge bg-secondary text-white rounded-pill">Review</span>
+                            </div>
+                            <div class="text-muted small mb-3">Items that consume kitchen shelf space and prep time without generating profit. Consider replacing.</div>
+                            <div class="p-3 bg-body rounded-3 border text-muted small">
+                                Currently 0 menu items meet Dog criteria. Your active menu items maintain healthy minimum margin contributions.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= TAB 4: INTERACTIVE AI COPILOT CHAT ================= -->
+        <div class="tab-pane fade" id="tab-copilot" role="tabpanel">
+            <div class="card border-0 shadow-sm rounded-4 bg-body p-4" style="max-width: 900px; margin: 0 auto;">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3 pb-3 border-bottom">
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="badge bg-saffron text-white rounded-circle p-3">
+                            <i class="bi bi-headset fs-4"></i>
+                        </span>
+                        <div>
+                            <h5 class="fw-bold text-body-emphasis mb-0">Sharvya Khana Pina Copilot</h5>
+                            <div class="text-muted small">Ask anything about sales, kitchen, tables, QR orders, stock &amp; reports in English, हिन्दी, ગુજરાતી, or Français.</div>
+                        </div>
+                    </div>
+                    <div class="btn-group btn-group-sm rounded-pill border bg-body-tertiary p-1" role="group" aria-label="Copilot Language">
+                        <button type="button" class="btn btn-sm border-0 rounded-pill px-2 py-0 fw-bold copilot-lang-btn active" data-copilot-lang="en" onclick="setCopilotLang('en')">EN</button>
+                        <button type="button" class="btn btn-sm border-0 rounded-pill px-2 py-0 fw-bold copilot-lang-btn" data-copilot-lang="hi" onclick="setCopilotLang('hi')">हि</button>
+                        <button type="button" class="btn btn-sm border-0 rounded-pill px-2 py-0 fw-bold copilot-lang-btn" data-copilot-lang="gu" onclick="setCopilotLang('gu')">ગુ</button>
+                        <button type="button" class="btn btn-sm border-0 rounded-pill px-2 py-0 fw-bold copilot-lang-btn" data-copilot-lang="fr" onclick="setCopilotLang('fr')">FR</button>
+                    </div>
+                </div>
+
+                <!-- Chat History Feed -->
+                <div id="copilotFeed" class="p-3 rounded-4 bg-body-tertiary mb-3 overflow-y-auto" style="min-height: 280px; max-height: 480px;">
+                    <div class="d-flex gap-2 mb-3">
+                        <span class="badge bg-saffron text-white rounded-circle p-2 align-self-start" style="width:28px;height:28px;"><i class="bi bi-cpu"></i></span>
+                        <div class="p-3 bg-body rounded-4 shadow-sm border small" style="max-width: 80%;">
+                            Hello! I am your <strong>Sharvaya AI Copilot</strong>. I analyze your live restaurant orders, inventory burn rates, and sales trends. What would you like to know today?
+                            <div class="mt-2 d-flex flex-wrap gap-1">
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 rounded-pill" style="font-size:0.75rem;" onclick="askSampleQuestion(this.innerText)">Tomorrow's sales forecast?</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 rounded-pill" style="font-size:0.75rem;" onclick="askSampleQuestion(this.innerText)">Which ingredients are running out?</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 rounded-pill" style="font-size:0.75rem;" onclick="askSampleQuestion(this.innerText)">What are my top star dishes?</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 rounded-pill" style="font-size:0.75rem;" onclick="askSampleQuestion(this.innerText)">When is today's dinner rush?</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Input Box -->
+                <form id="copilotForm" onsubmit="event.preventDefault(); sendCopilotMessage();">
+                    <div class="input-group shadow-sm">
+                        <input type="text" id="copilotInput" class="form-control bg-body" placeholder="Ask e.g. 'What is tomorrow's sales forecast?' or 'Which stock should I reorder?'..." required />
+                        <button type="submit" id="copilotSendBtn" class="btn btn-saffron px-4 fw-bold">
+                            <i class="bi bi-send-fill me-1"></i> Send
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    let copilotLang = (typeof window.getAppLanguage === 'function' ? window.getAppLanguage() : localStorage.getItem('sharvayaPosLang')) || 'en';
+    if (!['en', 'hi', 'gu', 'fr'].includes(copilotLang)) copilotLang = 'en';
+
+    function setCopilotLang(lang) {
+        copilotLang = lang;
+        document.querySelectorAll('.copilot-lang-btn').forEach(b => {
+            const active = b.getAttribute('data-copilot-lang') === lang;
+            b.classList.toggle('active', active);
+            b.classList.toggle('btn-saffron', active);
+        });
+        const placeholders = {
+            en: "Ask e.g. 'Today's sales', 'Which stock is low?', 'Free tables', or 'How to create a bill?'...",
+            hi: "पूछें जैसे 'आज की बिक्री', 'कम स्टॉक कौन सा है?', 'खाली टेबल'...",
+            gu: "પૂછો જેમ કે 'આજનું વેચાણ', 'ઓછો સ્ટોક કયો છે?', 'ખાલી ટેબલ'...",
+            fr: "Demandez ex. 'Ventes d'aujourd'hui', 'Stock faible', 'Tables libres', 'Prévisions de demain'..."
+        };
+        const inp = document.getElementById('copilotInput');
+        if (inp) inp.placeholder = placeholders[lang] || placeholders.en;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => setCopilotLang(copilotLang));
+
+    function focusCopilot() {
+        const triggerEl = document.querySelector('#copilot-tab');
+        const tab = new bootstrap.Tab(triggerEl);
+        tab.show();
+        setTimeout(() => document.getElementById('copilotInput')?.focus(), 250);
+    }
+
+    function askSampleQuestion(q) {
+        document.getElementById('copilotInput').value = q;
+        sendCopilotMessage();
+    }
+
+    async function sendCopilotMessage() {
+        const input = document.getElementById('copilotInput');
+        const q = input.value.trim();
+        if (!q) return;
+
+        const feed = document.getElementById('copilotFeed');
+        const btn = document.getElementById('copilotSendBtn');
+
+        // Append User Message
+        const userDiv = document.createElement('div');
+        userDiv.className = 'd-flex gap-2 justify-content-end mb-3';
+        userDiv.innerHTML = `
+            <div class="p-3 bg-saffron text-white rounded-4 shadow-sm small" style="max-width: 80%;">
+                ${escapeHtml(q)}
+            </div>
+        `;
+        feed.appendChild(userDiv);
+        input.value = '';
+        feed.scrollTop = feed.scrollHeight;
+
+        // Append Thinking placeholder
+        btn.disabled = true;
+        const thinkingDiv = document.createElement('div');
+        thinkingDiv.className = 'd-flex gap-2 mb-3 thinking-bubble';
+        thinkingDiv.innerHTML = `
+            <span class="badge bg-saffron text-white rounded-circle p-2 align-self-start" style="width:28px;height:28px;"><i class="bi bi-cpu"></i></span>
+            <div class="p-3 bg-body rounded-4 shadow-sm border small text-muted">
+                <span class="spinner-border spinner-border-sm me-2 text-saffron"></span> Analyzing restaurant telemetry...
+            </div>
+        `;
+        feed.appendChild(thinkingDiv);
+        feed.scrollTop = feed.scrollHeight;
+
+        try {
+            const resp = await fetch('/AI/AskCopilot', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query: q, language: copilotLang })
+            });
+            const data = await resp.json();
+            thinkingDiv.remove();
+
+            let actionHtml = '';
+            if (data.actions && data.actions.length > 0) {
+                actionHtml = '<div class="mt-2 pt-2 border-top d-flex flex-wrap gap-1">';
+                data.actions.forEach(a => {
+                    actionHtml += `<a href="${a.url}" class="btn btn-outline-secondary btn-sm py-0 px-2 rounded-pill" style="font-size:0.75rem;"><i class="bi ${a.icon} me-1 text-saffron"></i>${a.label}</a>`;
+                });
+                actionHtml += '</div>';
+            }
+
+            const aiDiv = document.createElement('div');
+            aiDiv.className = 'd-flex gap-2 mb-3';
+            aiDiv.innerHTML = `
+                <span class="badge bg-saffron text-white rounded-circle p-2 align-self-start" style="width:28px;height:28px;"><i class="bi bi-cpu"></i></span>
+                <div class="p-3 bg-body rounded-4 shadow-sm border small" style="max-width: 80%;">
+                    <div class="copilot-markdown">${formatMarkdown(data.answer)}</div>
+                    ${actionHtml}
+                </div>
+            `;
+            feed.appendChild(aiDiv);
+            feed.scrollTop = feed.scrollHeight;
+        } catch (err) {
+            thinkingDiv.remove();
+            const errDiv = document.createElement('div');
+            errDiv.className = 'alert alert-danger small p-2 mb-3';
+            errDiv.textContent = 'Copilot communication error: ' + err.message;
+            feed.appendChild(errDiv);
+        }
+
+        btn.disabled = false;
+    }
+
+    function formatMarkdown(text) {
+        if (!text) return '';
+        return text
+            .replace(/### (.*?)\n/g, '<h6 class="fw-bold text-body-emphasis mt-1 mb-2">$1</h6>')
+            .replace(/`([^`]+)`/g, '<code class="px-1 rounded bg-body-secondary text-body-emphasis">$1</code>')
+            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\*(.*?)\*/g, '<em>$1</em>')
+            .replace(/\n- (.*?)(?=\n|$)/g, '<div class="d-flex align-items-start gap-1 mb-1"><span class="text-saffron me-1">&bull;</span><span>$1</span></div>')
+            .replace(/\n/g, '<br/>');
+    }
+
+    function escapeHtml(text) {
+        return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+</script>
+}

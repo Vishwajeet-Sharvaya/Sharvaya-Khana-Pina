@@ -1,0 +1,160 @@
+@model List<SharvayaPetPooja.Models.StockTransaction>
+@{
+    ViewData["Title"] = "Inventory Stock Ledger & Posting History";
+    var materials = ViewBag.Materials as List<SharvayaPetPooja.Models.RawMaterial> ?? new();
+    int? selectedMId = ViewBag.SelectedMaterialId as int?;
+}
+
+<div class="container-fluid px-0">
+    <!-- Header -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 small">
+                    <li class="breadcrumb-item"><a asp-action="Index" class="text-decoration-none text-muted">Purchases</a></li>
+                    <li class="breadcrumb-item active text-saffron fw-semibold">Stock Ledger</li>
+                </ol>
+            </nav>
+            <h4 class="fw-bold mb-0 text-body-emphasis d-flex align-items-center gap-2">
+                <i class="bi bi-journal-text text-saffron"></i> Real-time Stock Ledger &amp; Audit Trail
+            </h4>
+            <div class="text-muted small">Every purchase stock-in, manual adjustment, and stock movement tracked with exact before-and-after balances.</div>
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-action="Create" class="btn btn-saffron btn-sm rounded-pill px-3 shadow-sm fw-semibold">
+                <i class="bi bi-cart-plus-fill me-1"></i> New Purchase Bill
+            </a>
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm rounded-pill px-3 shadow-sm">
+                <i class="bi bi-bag-check me-1"></i> Purchase Bills
+            </a>
+            <a asp-controller="Inventory" asp-action="Index" class="btn btn-outline-secondary btn-sm rounded-pill px-3 shadow-sm">
+                <i class="bi bi-box-seam me-1"></i> Inventory Stock
+            </a>
+        </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4 bg-body">
+        <div class="card-body p-3">
+            <form method="get" asp-action="StockHistory" class="row g-2 align-items-center">
+                <div class="col-12 col-md-6">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-body-tertiary border-end-0 text-muted"><i class="bi bi-filter"></i></span>
+                        <select name="materialId" class="form-select border-start-0 bg-body">
+                            <option value="">-- All Raw Materials / Ingredients --</option>
+                            @foreach (var m in materials)
+                            {
+                                <option value="@m.MaterialId" selected="@(selectedMId == m.MaterialId)">@m.Name (@m.Unit)</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="col-12 col-md-3 d-flex gap-1">
+                    <button type="submit" class="btn btn-dark btn-sm rounded-pill px-3 fw-semibold">Filter Ledger</button>
+                    <a asp-action="StockHistory" class="btn btn-outline-secondary btn-sm rounded-pill px-2" title="Reset"><i class="bi bi-arrow-counterclockwise"></i></a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Ledger Table -->
+    <div class="card border-0 shadow-sm rounded-4 bg-body overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="bg-body-tertiary small text-muted text-uppercase" style="font-size:0.75rem;">
+                    <tr>
+                        <th class="ps-3 py-3">Timestamp</th>
+                        <th>Raw Material</th>
+                        <th>Type</th>
+                        <th>Qty Changed</th>
+                        <th>Previous Stock</th>
+                        <th>New Balance</th>
+                        <th>Cost/Rate</th>
+                        <th>Reference / Bill #</th>
+                        <th>Handler</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y">
+                    @if (Model == null || !Model.Any())
+                    {
+                        <tr>
+                            <td colspan="9" class="text-center py-5 text-muted">
+                                <i class="bi bi-clock-history fs-1 d-block mb-2 text-secondary opacity-50"></i>
+                                <div class="fw-semibold">No stock movements recorded yet</div>
+                                <div class="small text-muted mb-3">When you post purchase bills, all stock-in entries will automatically appear here.</div>
+                                <a asp-action="Create" class="btn btn-saffron btn-sm rounded-pill px-3">
+                                    <i class="bi bi-plus-circle me-1"></i> Post a Purchase Bill
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var row in Model)
+                        {
+                            <tr>
+                                <td class="ps-3 small">
+                                    <div class="text-body fw-semibold">@row.CreatedAt.ToString("dd MMM yyyy")</div>
+                                    <div class="text-muted" style="font-size:0.72rem;">@row.CreatedAt.ToString("hh:mm:ss tt")</div>
+                                </td>
+                                <td>
+                                    <strong class="text-body-emphasis">@row.MaterialName</strong>
+                                </td>
+                                <td>
+                                    @if (row.TransactionType == "PURCHASE_IN")
+                                    {
+                                        <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2 py-1">
+                                            <i class="bi bi-box-arrow-in-down me-1"></i>Purchase In
+                                        </span>
+                                    }
+                                    else if (row.TransactionType == "ADJUSTMENT")
+                                    {
+                                        <span class="badge bg-warning bg-opacity-10 text-warning rounded-pill px-2 py-1">
+                                            <i class="bi bi-sliders me-1"></i>Adjustment
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-info bg-opacity-10 text-info rounded-pill px-2 py-1">
+                                            @row.TransactionType
+                                        </span>
+                                    }
+                                </td>
+                                <td>
+                                    <strong class="text-success fs-6">+@row.Quantity.ToString("0.###")</strong>
+                                    <span class="text-muted small">@row.Unit</span>
+                                </td>
+                                <td class="text-muted small">
+                                    @(row.PreviousStock.HasValue ? row.PreviousStock.Value.ToString("0.###") + " " + row.Unit : "-")
+                                </td>
+                                <td>
+                                    <strong class="text-body-emphasis">
+                                        @(row.NewStock.HasValue ? row.NewStock.Value.ToString("0.###") + " " + row.Unit : "-")
+                                    </strong>
+                                </td>
+                                <td class="small">
+                                    @(row.CostPerUnit.HasValue ? "₹" + row.CostPerUnit.Value.ToString("N2") : "-")
+                                </td>
+                                <td class="small">
+                                    @if (row.ReferenceType == "PURCHASE_ORDER" && row.ReferenceId.HasValue)
+                                    {
+                                        <a asp-action="Details" asp-route-id="@row.ReferenceId.Value" class="text-decoration-none text-saffron fw-semibold">
+                                            @row.Notes
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">@(row.Notes ?? "-")</span>
+                                    }
+                                </td>
+                                <td class="small text-muted">
+                                    @(row.CreatedBy ?? "System")
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,609 @@
+@model List<(string AreaName, List<SharvayaPetPooja.Models.RestaurantTable> Tables)>
+@{
+    ViewData["Title"] = "Table Management";
+
+    var allTablesList = Model.SelectMany(m => m.Tables).ToList();
+    int totalTables = allTablesList.Count;
+    int freeTables = allTablesList.Count(t => t.Status == "Free");
+    int occupiedTables = allTablesList.Count(t => t.Status == "Occupied");
+    int reservedTables = allTablesList.Count(t => t.Status == "Reserved");
+    int cleaningTables = allTablesList.Count(t => t.Status == "Cleaning");
+    var areaNames = Model.Select(m => m.AreaName).Distinct().ToList();
+}
+
+<div class="tables-container mb-4">
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show rounded-4 shadow-sm mb-3" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+            <strong>@TempData["Error"]</strong>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show rounded-4 shadow-sm mb-3" role="alert">
+            <i class="bi bi-check-circle-fill me-2 fs-5"></i>
+            <strong>@TempData["Success"]</strong>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <!-- Top Summary KPI Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3 col-xl">
+            <div class="card border shadow-sm rounded-4 p-3 h-100 kpi-stat-card cursor-pointer" onclick="setTableFilter('all', null)">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <div class="text-muted small fw-medium">Total Tables</div>
+                        <h4 class="fw-bold mb-0 text-body-emphasis">@totalTables</h4>
+                    </div>
+                    <div class="stat-icon-wrap bg-body-secondary text-body">
+                        <i class="bi bi-grid-3x3-gap-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3 col-xl">
+            <div class="card border shadow-sm rounded-4 p-3 h-100 kpi-stat-card cursor-pointer" onclick="setTableFilter('free', null)">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <div class="text-success small fw-medium">Available (Free)</div>
+                        <h4 class="fw-bold mb-0 text-success">@freeTables</h4>
+                    </div>
+                    <div class="stat-icon-wrap bg-success bg-opacity-10 text-success">
+                        <i class="bi bi-check-circle-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3 col-xl">
+            <div class="card border shadow-sm rounded-4 p-3 h-100 kpi-stat-card cursor-pointer" onclick="setTableFilter('occupied', null)">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <div class="text-saffron small fw-medium">Occupied</div>
+                        <h4 class="fw-bold mb-0 text-saffron">@occupiedTables</h4>
+                    </div>
+                    <div class="stat-icon-wrap bg-saffron bg-opacity-10 text-saffron">
+                        <i class="bi bi-people-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3 col-xl">
+            <div class="card border shadow-sm rounded-4 p-3 h-100 kpi-stat-card cursor-pointer" onclick="setTableFilter('reserved', null)">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <div class="text-primary small fw-medium">Reserved</div>
+                        <h4 class="fw-bold mb-0 text-primary">@reservedTables</h4>
+                    </div>
+                    <div class="stat-icon-wrap bg-primary bg-opacity-10 text-primary">
+                        <i class="bi bi-calendar2-check-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3 col-xl">
+            <div class="card border shadow-sm rounded-4 p-3 h-100 kpi-stat-card cursor-pointer" onclick="setTableFilter('cleaning', null)">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <div class="text-warning small fw-medium">Cleaning</div>
+                        <h4 class="fw-bold mb-0 text-warning">@cleaningTables</h4>
+                    </div>
+                    <div class="stat-icon-wrap bg-warning bg-opacity-10 text-warning">
+                        <i class="bi bi-stars"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter and Control Bar -->
+    <div class="card border shadow-sm rounded-4 p-3 mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <h5 class="fw-bold mb-0 text-body-emphasis"><i class="bi bi-grid-3x3-gap-fill text-saffron me-2"></i>Table Management & Floor Layout</h5>
+                <div class="text-muted small">Live floor occupancy, guest seating & quick order assignment</div>
+            </div>
+
+            <!-- Search and Action -->
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <div class="input-group input-group-sm" style="max-width:240px;">
+                    <span class="input-group-text bg-body-tertiary border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                    <input type="text" id="tableSearchInput" class="form-control border-start-0 bg-body" placeholder="Search table, pax..." />
+                </div>
+                <button class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="location.reload()" title="Refresh tables">
+                    <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+                </button>
+                <a asp-controller="Billing" asp-action="Index" class="btn btn-saffron btn-sm rounded-pill px-3">
+                    <i class="bi bi-plus-circle me-1"></i>New Bill
+                </a>
+            </div>
+        </div>
+
+        <hr class="my-3 opacity-10" />
+
+        <!-- Status Filter Pills -->
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <!-- Status Buttons -->
+            <div class="d-flex align-items-center gap-2 flex-wrap" id="tableStatusFilters">
+                <button type="button" class="btn btn-sm rounded-pill px-3 fw-semibold tbl-filter-btn active" data-status-filter="all">
+                    <i class="bi bi-grid-fill me-1"></i>All Tables
+                    <span class="badge rounded-pill bg-dark text-white ms-1">@totalTables</span>
+                </button>
+                <button type="button" class="btn btn-sm rounded-pill px-3 fw-semibold tbl-filter-btn btn-tbl-free" data-status-filter="free">
+                    <span class="status-dot dot-free me-1"></span>Free
+                    <span class="badge rounded-pill bg-success bg-opacity-25 text-success ms-1">@freeTables</span>
+                </button>
+                <button type="button" class="btn btn-sm rounded-pill px-3 fw-semibold tbl-filter-btn btn-tbl-occupied" data-status-filter="occupied">
+                    <span class="status-dot dot-occupied me-1"></span>Occupied
+                    <span class="badge rounded-pill bg-danger bg-opacity-25 text-danger ms-1">@occupiedTables</span>
+                </button>
+                <button type="button" class="btn btn-sm rounded-pill px-3 fw-semibold tbl-filter-btn btn-tbl-reserved" data-status-filter="reserved">
+                    <span class="status-dot dot-reserved me-1"></span>Reserved
+                    <span class="badge rounded-pill bg-primary bg-opacity-25 text-primary ms-1">@reservedTables</span>
+                </button>
+                <button type="button" class="btn btn-sm rounded-pill px-3 fw-semibold tbl-filter-btn btn-tbl-cleaning" data-status-filter="cleaning">
+                    <span class="status-dot dot-cleaning me-1"></span>Cleaning
+                    <span class="badge rounded-pill bg-warning bg-opacity-35 text-warning-emphasis ms-1">@cleaningTables</span>
+                </button>
+            </div>
+
+            <!-- Area Buttons -->
+            <div class="d-flex align-items-center gap-1 flex-wrap" id="tableAreaFilters">
+                <span class="text-muted small me-1"><i class="bi bi-geo-alt"></i> Area:</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0 area-filter-btn active" data-area-filter="all">All</button>
+                @foreach (var area in areaNames)
+                {
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0 area-filter-btn" data-area-filter="@area.ToLower()">@area</button>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Floor Areas and Tables -->
+    <div id="tableSectionsContainer">
+        @foreach (var (areaName, tables) in Model)
+        {
+            <div class="area-section mb-4" data-area="@areaName.ToLower()">
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <span class="badge bg-body-secondary text-body-emphasis border px-3 py-1 rounded-pill fw-semibold small">
+                        <i class="bi bi-geo-alt-fill me-1 text-saffron"></i>@areaName
+                    </span>
+                    <div class="flex-grow-1 border-bottom border-opacity-10"></div>
+                    <span class="text-muted small area-table-count">@tables.Count tables</span>
+                </div>
+
+                <div class="row g-3">
+                    @foreach (var t in tables)
+                    {
+                        var status = t.Status;
+                        var statusLower = status.ToLower();
+                        var cardBorder = status == "Free" ? "border-free" :
+                                         status == "Occupied" ? "border-occupied" :
+                                         status == "Reserved" ? "border-reserved" : "border-cleaning";
+                        var searchBlob = $"{t.TableNumber} {areaName} {t.Capacity} {status}".ToLower();
+
+                        <div class="col-6 col-sm-4 col-md-3 col-xl-2 table-item-wrapper"
+                             data-table-id="@t.TableId"
+                             data-status="@statusLower"
+                             data-area="@areaName.ToLower()"
+                             data-search="@searchBlob">
+                            <div class="card h-100 shadow-sm rounded-4 overflow-hidden table-card-pro @cardBorder">
+                                <!-- Card Header -->
+                                <div class="card-header bg-transparent border-0 pt-3 pb-1 px-3 d-flex justify-content-between align-items-center">
+                                    <span class="fw-bolder fs-4 text-body-emphasis mb-0">@t.TableNumber</span>
+                                    <span class="badge bg-body-tertiary text-muted border rounded-pill px-2 py-1 small" title="Capacity">
+                                        <i class="bi bi-people-fill me-1"></i>@t.Capacity
+                                    </span>
+                                </div>
+
+                                <!-- Card Body -->
+                                <div class="card-body px-3 py-2">
+                                    <div class="mb-2">
+                                        <span class="status-pill pill-@statusLower">
+                                            <span class="status-dot dot-@statusLower"></span>@status
+                                        </span>
+                                    </div>
+
+                                    @if (status == "Occupied" && t.ActiveOrderId.HasValue)
+                                    {
+                                        <div class="p-2 rounded-3 mb-2 small" style="background: var(--status-occupied-bg); color: var(--status-occupied-text); border: 1px solid var(--status-occupied-border);">
+                                            <div class="fw-bold">Order #@t.ActiveOrderId</div>
+                                            <div class="fw-semibold">₹@((t.ActiveOrderTotal ?? 0).ToString("N0"))</div>
+                                        </div>
+                                    }
+                                    else if (status == "Free")
+                                    {
+                                        <div class="small text-muted mb-2">Ready to seat</div>
+                                    }
+                                    else if (status == "Reserved")
+                                    {
+                                        <div class="small text-primary mb-2"><i class="bi bi-calendar-check me-1"></i>Booked with Bill</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="small text-warning mb-2"><i class="bi bi-stars me-1"></i>Cleaning in progress</div>
+                                    }
+                                </div>
+
+                                <!-- Card Footer Actions -->
+                                <div class="card-footer bg-transparent border-0 pb-3 pt-0 px-3">
+                                    @if (status == "Free")
+                                    {
+                                        <a asp-controller="Billing" asp-action="Index" asp-route-tableId="@t.TableId" class="btn btn-sm btn-outline-success w-100 rounded-pill mb-1 py-1 fw-medium" style="font-size:0.75rem;">
+                                            <i class="bi bi-plus-lg me-1"></i>Seat / Bill
+                                        </a>
+                                    }
+                                    else if (status == "Occupied")
+                                    {
+                                        @if (t.ActiveOrderId.HasValue)
+                                        {
+                                            <div class="d-flex gap-1 mb-1">
+                                                <a asp-controller="Billing" asp-action="Index" asp-route-orderId="@t.ActiveOrderId" class="btn btn-sm btn-outline-primary flex-grow-1 rounded-pill py-1 fw-medium" style="font-size:0.72rem;" title="Add Extra Items / KOT">
+                                                    <i class="bi bi-plus-circle me-1"></i>Extra
+                                                </a>
+                                                <a asp-controller="Billing" asp-action="Index" asp-route-orderId="@t.ActiveOrderId" asp-route-settle="1" class="btn btn-sm btn-saffron flex-grow-1 rounded-pill py-1 fw-medium" style="font-size:0.72rem;" title="Pay &amp; Settle Table">
+                                                    <i class="bi bi-check2-circle me-1"></i>Settle
+                                                </a>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <a asp-controller="Billing" asp-action="Index" asp-route-tableId="@t.TableId" class="btn btn-sm btn-outline-danger w-100 rounded-pill mb-1 py-1 fw-medium" style="font-size:0.75rem;">
+                                                <i class="bi bi-plus-lg me-1"></i>Take KOT
+                                            </a>
+                                        }
+                                    }
+
+                                    <!-- Status Changer Dropdown with Validation -->
+                                    <div class="dropdown">
+                                        <button class="btn btn-sm btn-outline-secondary w-100 dropdown-toggle rounded-pill py-1 text-muted" data-bs-toggle="dropdown" style="font-size:0.72rem;">
+                                            Status
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end shadow-sm border rounded-3 p-1">
+                                            @foreach (var s in new[] { "Free", "Occupied", "Reserved", "Cleaning" })
+                                            {
+                                                @if (s != status)
+                                                {
+                                                    @if (s == "Reserved")
+                                                    {
+                                                        <li>
+                                                            <button type="button" class="dropdown-item small rounded-2 py-1 text-primary fw-semibold" onclick="openReserveModal(@t.TableId, '@t.TableNumber', @t.Capacity)">
+                                                                <i class="bi bi-calendar2-check me-1"></i>Reserve with Bill...
+                                                            </button>
+                                                        </li>
+                                                    }
+                                                    else if (s == "Occupied")
+                                                    {
+                                                        <li>
+                                                            <a asp-controller="Billing" asp-action="Index" asp-route-tableId="@t.TableId" class="dropdown-item small rounded-2 py-1 text-saffron fw-semibold">
+                                                                <i class="bi bi-receipt me-1"></i>Start Bill in POS
+                                                            </a>
+                                                        </li>
+                                                    }
+                                                    else
+                                                    {
+                                                        <li>
+                                                            <form asp-action="UpdateStatus" method="post" class="d-inline">
+                                                                @Html.AntiForgeryToken()
+                                                                <input type="hidden" name="tableId" value="@t.TableId" />
+                                                                <input type="hidden" name="status" value="@s" />
+                                                                <button type="submit" class="dropdown-item small rounded-2 py-1">
+                                                                    Mark as <strong>@s</strong>
+                                                                </button>
+                                                            </form>
+                                                        </li>
+                                                    }
+                                                }
+                                            }
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
+        <!-- Empty state when no tables match -->
+        <div class="card border shadow-sm rounded-4 text-center py-5 bg-body d-none" id="tableFilterNoMatches">
+            <div class="card-body">
+                <i class="bi bi-grid-3x3 text-muted" style="font-size:3.5rem;"></i>
+                <h5 class="fw-bold mt-2 text-body-emphasis">No Tables Found</h5>
+                <p class="text-muted small mb-3" id="tableFilterNoMatchesMsg">No tables match the selected status or area filter.</p>
+                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-4" onclick="setTableFilter('all', 'all')">
+                    <i class="bi bi-grid-fill me-1"></i>Show All Tables
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ================= RESERVE TABLE WITH ADVANCE BILL MODAL ================= -->
+<div class="modal fade" id="reserveTableModal" tabindex="-1" aria-labelledby="reserveModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content shadow-lg border rounded-4 overflow-hidden bg-body">
+            <form asp-action="ReserveWithBill" method="post" id="reserveForm">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="tableId" id="modalTableId" value="" />
+                <div class="modal-header bg-body-tertiary py-3 px-4 border-bottom">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-primary rounded-circle p-2 d-inline-flex align-items-center justify-content-center" style="width:34px;height:34px;">
+                            <i class="bi bi-calendar2-check text-white"></i>
+                        </span>
+                        <div>
+                            <h6 class="modal-title fw-bold text-body-emphasis mb-0" id="reserveModalLabel">Reserve Table <span id="modalTableDisplay" class="text-primary fw-bold"></span></h6>
+                            <span class="text-muted" style="font-size:0.72rem;">Validated Reservation & Advance Deposit Bill</span>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4 bg-body">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold text-body-emphasis">Customer Name <span class="text-danger">*</span></label>
+                            <input type="text" name="customerName" class="form-control form-control-sm" required minlength="2" placeholder="e.g. Rahul Sharma" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold text-body-emphasis">10-Digit Mobile <span class="text-danger">*</span></label>
+                            <input type="tel" name="phone" pattern="[6-9][0-9]{9}" class="form-control form-control-sm" required placeholder="e.g. 9876543210" title="10-digit Indian mobile number" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold text-body-emphasis">Guest Count (Pax) <span class="text-danger">*</span></label>
+                            <input type="number" name="guestCount" id="modalGuestCount" min="1" max="50" class="form-control form-control-sm" value="2" required />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold text-body-emphasis">Advance Bill Amount (₹) <span class="text-danger">*</span></label>
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-body-tertiary">₹</span>
+                                <input type="number" name="advanceAmount" min="100" step="50" class="form-control" value="500" required />
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold text-body-emphasis">Payment Mode <span class="text-danger">*</span></label>
+                            <select name="paymentMode" class="form-select form-select-sm" required>
+                                <option value="UPI">📱 UPI / QR Code</option>
+                                <option value="Cash" selected>💵 Cash Payment</option>
+                                <option value="Card">💳 Credit / Debit Card</option>
+                            </select>
+                            <div class="form-text text-muted" style="font-size:0.75rem;">
+                                <i class="bi bi-shield-check text-success me-1"></i>Official advance booking receipt will be generated and printed.
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold text-body-emphasis">Notes / Special Request</label>
+                            <input type="text" name="notes" class="form-control form-control-sm" placeholder="e.g. Window seat, Birthday celebration..." />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-body-tertiary border-top py-2 px-4 d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 fw-bold shadow-sm">
+                        <i class="bi bi-check2-circle me-1"></i>Confirm & Generate Bill
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+    .kpi-stat-card {
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        background: var(--bg-surface);
+    }
+    .kpi-stat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--card-shadow-hover) !important;
+    }
+    .cursor-pointer { cursor: pointer; }
+
+    .stat-icon-wrap {
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.1rem;
+    }
+
+    .table-card-pro {
+        border-width: 1px !important;
+        background: var(--bg-surface);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .table-card-pro:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--card-shadow-hover) !important;
+    }
+
+    .border-free { border-top: 3px solid var(--status-free-dot) !important; }
+    .border-occupied { border-top: 3px solid var(--status-occupied-dot) !important; }
+    .border-reserved { border-top: 3px solid var(--status-reserved-dot) !important; }
+    .border-cleaning { border-top: 3px solid var(--status-cleaning-dot) !important; }
+
+    .tbl-filter-btn {
+        background: var(--bg-surface-secondary);
+        color: var(--text-secondary);
+        border: 1px solid var(--border-subtle);
+        transition: all 0.2s ease;
+    }
+    .tbl-filter-btn:hover {
+        background: var(--bg-surface-tertiary);
+        color: var(--text-primary);
+    }
+    .tbl-filter-btn.active {
+        background: var(--text-primary) !important;
+        color: var(--bg-surface) !important;
+        border-color: var(--text-primary) !important;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.18);
+    }
+    .tbl-filter-btn.btn-tbl-free.active {
+        background: #4F6815 !important;
+        color: #FFFFFF !important;
+        border-color: #4F6815 !important;
+    }
+    .tbl-filter-btn.btn-tbl-occupied.active {
+        background: #75070C !important;
+        color: #FFEDAB !important;
+        border-color: #75070C !important;
+    }
+    .tbl-filter-btn.btn-tbl-reserved.active {
+        background: #2563EB !important;
+        color: #FFFFFF !important;
+        border-color: #2563EB !important;
+    }
+    .tbl-filter-btn.btn-tbl-cleaning.active {
+        background: #D97706 !important;
+        color: #FFFFFF !important;
+        border-color: #D97706 !important;
+    }
+
+    .area-filter-btn.active {
+        background: var(--text-primary) !important;
+        color: var(--bg-surface) !important;
+        border-color: var(--text-primary) !important;
+    }
+</style>
+
+@section Scripts {
+<script>
+    let activeStatusFilter = 'all';
+    let activeAreaFilter = 'all';
+
+    function setTableFilter(status, area) {
+        if (status !== null && status !== undefined) {
+            activeStatusFilter = status;
+            sessionStorage.setItem('tbl_status_filter', status);
+
+            document.querySelectorAll('.tbl-filter-btn').forEach(btn => {
+                if (btn.getAttribute('data-status-filter') === status) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+        }
+
+        if (area !== null && area !== undefined) {
+            activeAreaFilter = area;
+            sessionStorage.setItem('tbl_area_filter', area);
+
+            document.querySelectorAll('.area-filter-btn').forEach(btn => {
+                if (btn.getAttribute('data-area-filter') === area) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+        }
+
+        applyTableFilters();
+    }
+
+    function applyTableFilters() {
+        const query = (document.getElementById('tableSearchInput')?.value || '').trim().toLowerCase();
+        const cards = document.querySelectorAll('.table-item-wrapper');
+        const sections = document.querySelectorAll('.area-section');
+        let totalVisible = 0;
+
+        sections.forEach(sec => {
+            const secArea = sec.getAttribute('data-area');
+            const areaMatches = (activeAreaFilter === 'all') || (secArea === activeAreaFilter);
+
+            let visibleInSec = 0;
+            const secCards = sec.querySelectorAll('.table-item-wrapper');
+
+            secCards.forEach(card => {
+                const cardStatus = card.getAttribute('data-status');
+                const cardSearch = card.getAttribute('data-search') || '';
+
+                const matchesStatus = (activeStatusFilter === 'all') || (cardStatus === activeStatusFilter);
+                const matchesSearch = !query || cardSearch.includes(query);
+
+                if (areaMatches && matchesStatus && matchesSearch) {
+                    card.classList.remove('d-none');
+                    visibleInSec++;
+                    totalVisible++;
+                } else {
+                    card.classList.add('d-none');
+                }
+            });
+
+            if (visibleInSec > 0) {
+                sec.classList.remove('d-none');
+                const countBadge = sec.querySelector('.area-table-count');
+                if (countBadge) countBadge.textContent = `${visibleInSec} table${visibleInSec > 1 ? 's' : ''}`;
+            } else {
+                sec.classList.add('d-none');
+            }
+        });
+
+        const noMatchCard = document.getElementById('tableFilterNoMatches');
+        if (noMatchCard) {
+            if (cards.length > 0 && totalVisible === 0) {
+                noMatchCard.classList.remove('d-none');
+                const msg = document.getElementById('tableFilterNoMatchesMsg');
+                if (msg) {
+                    let desc = [];
+                    if (activeStatusFilter !== 'all') desc.push(`status "${activeStatusFilter.toUpperCase()}"`);
+                    if (activeAreaFilter !== 'all') desc.push(`area "${activeAreaFilter}"`);
+                    if (query) desc.push(`search "${query}"`);
+                    msg.textContent = `No tables found for ${desc.join(' + ')}.`;
+                }
+            } else {
+                noMatchCard.classList.add('d-none');
+            }
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        // Wire status filter buttons
+        document.querySelectorAll('.tbl-filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const s = btn.getAttribute('data-status-filter');
+                setTableFilter(s, null);
+            });
+        });
+
+        // Wire area filter buttons
+        document.querySelectorAll('.area-filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const a = btn.getAttribute('data-area-filter');
+                setTableFilter(null, a);
+            });
+        });
+
+        // Wire search input
+        const searchInput = document.getElementById('tableSearchInput');
+        if (searchInput) {
+            searchInput.addEventListener('input', () => applyTableFilters());
+        }
+
+        // Restore saved filters
+        const savedStatus = sessionStorage.getItem('tbl_status_filter') || 'all';
+        const savedArea = sessionStorage.getItem('tbl_area_filter') || 'all';
+        setTableFilter(savedStatus, savedArea);
+
+        @if (TempData["PrintReceiptId"] != null)
+        {
+            <text>
+            setTimeout(() => {
+                openReceiptModal(@TempData["PrintReceiptId"]);
+            }, 400);
+            </text>
+        }
+    });
+
+    function openReserveModal(tableId, tableNum, capacity) {
+        document.getElementById('modalTableId').value = tableId;
+        document.getElementById('modalTableDisplay').textContent = '#' + tableNum;
+        document.getElementById('modalGuestCount').value = capacity || 2;
+        const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('reserveTableModal'));
+        modal.show();
+    }
+</script>
+}

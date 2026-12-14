@@ -1,0 +1,72 @@
+@model SharvayaPetPooja.Models.RawMaterial
+@{ ViewData["Title"] = "Add Raw Material"; }
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-3">
+                <span class="fw-bold d-flex align-items-center gap-2">
+                    <i class="bi bi-plus-circle-fill text-saffron"></i> Add Raw Material Item
+                </span>
+                <a asp-action="Index" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-arrow-left me-1"></i>Back to Inventory
+                </a>
+            </div>
+            <div class="card-body p-4">
+                <form asp-action="Create" method="post" id="rawMaterialForm">
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small mb-3"></div>
+
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label asp-for="Name" class="form-label small fw-semibold">Material Name *</label>
+                            <input asp-for="Name" class="form-control form-control-sm" placeholder="e.g. Basmati Biryani Rice" />
+                            <span asp-validation-for="Name" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Unit" class="form-label small fw-semibold">Measurement Unit *</label>
+                            <select asp-for="Unit" class="form-select form-select-sm">
+                                <option value="kg">kg (Kilograms)</option>
+                                <option value="gram">gram (Grams)</option>
+                                <option value="litre">litre (Litres)</option>
+                                <option value="ml">ml (Millilitres)</option>
+                                <option value="piece">piece (Pieces)</option>
+                                <option value="packet">packet (Packets)</option>
+                                <option value="box">box (Boxes)</option>
+                                <option value="can">can (Cans)</option>
+                                <option value="dozen">dozen (Dozens)</option>
+                            </select>
+                            <span asp-validation-for="Unit" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="CurrentStock" class="form-label small fw-semibold">Opening Stock *</label>
+                            <input asp-for="CurrentStock" type="number" step="0.01" min="0" class="form-control form-control-sm" />
+                            <span asp-validation-for="CurrentStock" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="ReorderLevel" class="form-label small fw-semibold">Reorder Threshold *</label>
+                            <input asp-for="ReorderLevel" type="number" step="0.01" min="0" class="form-control form-control-sm" />
+                            <span asp-validation-for="ReorderLevel" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="CostPerUnit" class="form-label small fw-semibold">Cost per Unit (₹) *</label>
+                            <input asp-for="CostPerUnit" type="number" step="0.01" min="0" class="form-control form-control-sm" />
+                            <span asp-validation-for="CostPerUnit" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-top d-flex justify-content-end gap-2">
+                        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Cancel</a>
+                        <button type="submit" class="btn btn-saffron btn-sm shadow-sm">
+                            <i class="bi bi-check-circle me-1"></i>Save Material
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

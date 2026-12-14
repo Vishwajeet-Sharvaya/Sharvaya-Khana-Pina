@@ -1,0 +1,166 @@
+@model List<SharvayaPetPooja.Models.Employee>
+@{ 
+    ViewData["Title"] = "Staff Directory"; 
+    var roles = ViewBag.Roles as List<(int Id, string Name)> ?? new();
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h5 class="fw-bold mb-0 text-body-emphasis"><i class="bi bi-person-badge-fill text-saffron me-2"></i>Staff & Employee Directory</h5>
+        <div class="text-muted small">Manage staff profiles, role authorizations, compensation, and active statuses</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Create" class="btn btn-saffron btn-sm shadow-sm rounded-pill px-3">
+            <i class="bi bi-person-plus me-1"></i>Add Employee
+        </a>
+    </div>
+</div>
+
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show rounded-4 shadow-sm mb-3" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+        <strong>@TempData["Error"]</strong>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show rounded-4 shadow-sm mb-3" role="alert">
+        <i class="bi bi-check-circle-fill me-2 fs-5"></i>
+        <strong>@TempData["Success"]</strong>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<!-- Filter Bar -->
+<div class="card shadow-sm border rounded-4 mb-3 bg-body">
+    <div class="card-body p-3">
+        <form method="get" class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-body-tertiary border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                    <input type="text" name="search" value="@ViewBag.Search" class="form-control border-start-0 bg-body" placeholder="Search staff name, mobile or email..." />
+                </div>
+            </div>
+            <div class="col-md-3">
+                <select name="roleId" class="form-select form-select-sm bg-body">
+                    <option value="">All Roles</option>
+                    @foreach (var r in roles)
+                    {
+                        <option value="@r.Id" selected="@(ViewBag.SelectedRoleId != null && (int)ViewBag.SelectedRoleId == r.Id)">@r.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <div class="form-check form-switch pt-1">
+                    <input class="form-check-input" type="checkbox" name="activeOnly" value="true" id="activeFilter" @(ViewBag.ActiveOnly == true ? "checked" : "") />
+                    <label class="form-check-label small text-body" for="activeFilter">Active Only</label>
+                </div>
+            </div>
+            <div class="col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-sm btn-outline-secondary w-100 rounded-pill">
+                    <i class="bi bi-funnel me-1"></i>Filter
+                </button>
+                <a asp-action="Index" class="btn btn-sm btn-outline-danger rounded-pill px-2" title="Clear Filter">
+                    <i class="bi bi-x-lg"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card shadow-sm border rounded-4 bg-body overflow-hidden">
+    <div class="card-body p-0">
+        @if (Model.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="bg-body-tertiary">
+                        <tr>
+                            <th>Staff Member</th>
+                            <th>Role</th>
+                            <th>Contact Info</th>
+                            <th>Monthly Compensation</th>
+                            <th>Joining Date</th>
+                            <th>Status & Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var e in Model)
+                        {
+                            <tr class="@(!e.IsActive ? "opacity-60 bg-body-secondary" : "")">
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="user-avatar" style="width:36px;height:36px;font-size:0.85rem;background:var(--bg-surface-secondary);color:var(--text-primary);border:1px solid var(--border-subtle);">
+                                            @(e.Name.Length > 0 ? e.Name.Substring(0,1).ToUpper() : "E")
+                                        </div>
+                                        <div>
+                                            <div class="fw-semibold text-body-emphasis">@e.Name</div>
+                                            <div class="text-muted" style="font-size:0.75rem;">Emp ID: #@e.EmpId</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge rounded-pill bg-body-secondary text-body border px-2 py-1">
+                                        @e.RoleName
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="text-body">@(e.Phone ?? "—")</div>
+                                    @if (!string.IsNullOrEmpty(e.Email))
+                                    {
+                                        <div class="text-muted small">@e.Email</div>
+                                    }
+                                </td>
+                                <td class="fw-bold text-saffron">
+                                    ₹@e.Salary.ToString("N0") / mo
+                                </td>
+                                <td class="text-body">
+                                    @(e.JoinDate?.ToString("dd MMM yyyy") ?? "—")
+                                </td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        @if (e.IsActive)
+                                        {
+                                            <span class="status-pill pill-free">
+                                                <span class="status-dot dot-free"></span>Active
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="status-pill pill-served">
+                                                <span class="status-dot dot-served"></span>Inactive
+                                            </span>
+                                        }
+
+                                        <form asp-action="ToggleStatus" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="empId" value="@e.EmpId" />
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill" style="font-size:0.72rem;" title="Toggle active status">
+                                                @(e.IsActive ? "Deactivate" : "Activate")
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer bg-body-tertiary d-flex justify-content-between align-items-center text-muted small py-2 px-3 border-top">
+                <span>Total Employees: @Model.Count</span>
+                <span>Active Staff: <strong class="text-success">@Model.Count(x => x.IsActive)</strong> | Monthly Payroll: <strong class="text-saffron">₹@Model.Where(x => x.IsActive).Sum(x => x.Salary).ToString("N0")</strong></span>
+            </div>
+        }
+        else
+        {
+            <div class="empty-state py-5 text-center text-muted">
+                <i class="bi bi-person-badge" style="font-size:3rem"></i>
+                <h6 class="fw-bold mt-2 text-body-emphasis">No Employees Found</h6>
+                <p class="text-muted small mb-3">Add staff members to assign cashier, waiter, chef, or manager roles.</p>
+                <a asp-action="Create" class="btn btn-saffron btn-sm rounded-pill px-3">Add First Employee</a>
+            </div>
+        }
+    </div>
+</div>

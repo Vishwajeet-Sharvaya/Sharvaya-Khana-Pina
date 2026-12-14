@@ -1,0 +1,391 @@
+<!-- ================= SHARVYA GLOBAL AI CHATBOT WIDGET (EN / HI / GU / FR) ================= -->
+<div id="sharvayaChatbotWrapper" class="d-print-none" data-no-i18n="true">
+    <!-- Floating Trigger Button -->
+    <button id="chatbotToggleBtn" type="button" class="btn rounded-circle shadow-lg d-flex align-items-center justify-content-center"
+            title="Sharvaya AI Assistant" onclick="toggleAIChatbot()"
+            style="position: fixed; bottom: 18px; right: 18px; width: 50px; height: 50px; z-index: 1040; background: var(--theme-primary); color: #FFFFFF; border: 2px solid var(--bg-surface); transition: transform 0.2s ease, box-shadow 0.2s ease;">
+        <i id="chatbotBtnIcon" class="bi bi-chat-dots-fill text-white fs-5"></i>
+    </button>
+
+    <!-- Floating Chat Window -->
+    <div id="chatbotWindow" class="card border-0 shadow-lg rounded-4 overflow-hidden d-none bg-body"
+         style="position: fixed; bottom: 78px; right: 18px; width: 400px; max-width: calc(100vw - 28px); height: 560px; max-height: calc(100vh - 96px); z-index: 1045; box-shadow: 0 18px 36px rgba(0,0,0,0.22) !important; border: 1px solid var(--border-subtle) !important; display: flex; flex-direction: column;">
+        
+        <!-- Header with Language Switcher -->
+        <div class="card-header border-bottom py-2 px-3 d-flex align-items-center justify-content-between flex-shrink-0"
+             style="background: var(--bg-surface); color: var(--text-primary); border-bottom: 1px solid var(--border-subtle) !important;">
+            <div class="d-flex align-items-center gap-2 min-w-0">
+                <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 34px; height: 34px; background: var(--theme-primary); color: #FFFFFF;">
+                    <i class="bi bi-stars fs-6"></i>
+                </div>
+                <div class="min-w-0">
+                    <h6 class="mb-0 fw-bold text-body-emphasis text-truncate" id="chatTitle" style="font-size: 0.92rem;">Sharvaya Assistant</h6>
+                    <div class="small text-muted d-flex align-items-center gap-1" style="font-size: 0.7rem;">
+                        <span class="badge bg-success rounded-circle p-1" style="width:6px;height:6px;"></span>
+                        <span id="chatSubtitle">Live POS &amp; Kitchen Data</span>
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                <!-- 4-Language Pills -->
+                <div class="btn-group btn-group-sm rounded-pill border bg-body-tertiary p-0" role="group" aria-label="Chat Language">
+                    <button type="button" class="btn btn-sm border-0 rounded-pill px-2 py-0 fw-bold chat-lang-btn active" data-chat-lang="en" onclick="setChatbotLang('en')" style="font-size: 0.68rem;">EN</button>
+                    <button type="button" class="btn btn-sm border-0 rounded-pill px-2 py-0 fw-bold chat-lang-btn" data-chat-lang="hi" onclick="setChatbotLang('hi')" style="font-size: 0.68rem;">हि</button>
+                    <button type="button" class="btn btn-sm border-0 rounded-pill px-2 py-0 fw-bold chat-lang-btn" data-chat-lang="gu" onclick="setChatbotLang('gu')" style="font-size: 0.68rem;">ગુ</button>
+                    <button type="button" class="btn btn-sm border-0 rounded-pill px-2 py-0 fw-bold chat-lang-btn" data-chat-lang="fr" onclick="setChatbotLang('fr')" style="font-size: 0.68rem;">FR</button>
+                </div>
+                <button type="button" class="btn btn-link text-secondary p-1 text-decoration-none" onclick="clearChatbotHistory()" title="Clear chat">
+                    <i class="bi bi-trash3" style="font-size: 0.88rem;"></i>
+                </button>
+                <button type="button" class="btn btn-link text-secondary p-1 text-decoration-none" onclick="toggleAIChatbot()" title="Close">
+                    <i class="bi bi-x-lg" style="font-size: 0.92rem;"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Chat Messages Feed -->
+        <div class="card-body p-3 overflow-y-auto d-flex flex-column gap-2 flex-grow-1" id="chatbotMessages" style="background-color: var(--bg-canvas);">
+            <!-- Populated by renderChatbotGreeting() -->
+        </div>
+
+        <!-- Sticky Quick-Ask Chips Bar -->
+        <div class="px-2 py-2 border-top bg-body-tertiary flex-shrink-0">
+            <div id="chatQuickChipsBar" class="d-flex gap-1 overflow-x-auto pb-1" style="scrollbar-width: thin;">
+                <!-- Populated by renderChatbotQuickChips() -->
+            </div>
+        </div>
+
+        <!-- Chat Input Footer -->
+        <div class="card-footer bg-body border-top p-2 flex-shrink-0">
+            <form id="chatbotForm" onsubmit="event.preventDefault(); submitChatbotQuery();" class="m-0">
+                <div class="input-group input-group-sm">
+                    <input type="text" id="chatbotInput" class="form-control bg-body border-end-0 rounded-start-pill ps-3"
+                           placeholder="Ask about sales, tables, KOT, stock..." autocomplete="off" required />
+                    <button type="submit" id="chatbotSendBtn" class="btn btn-saffron rounded-end-pill px-3 fw-bold" title="Send">
+                        <i class="bi bi-send-fill"></i>
+                    </button>
+                </div>
+            </form>
+            <div class="text-center text-muted mt-1" style="font-size: 0.64rem;" id="chatFooterNote">
+                <i class="bi bi-shield-check text-success me-1"></i>English • हिन्दी • ગુજરાતી • Français
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    #chatbotToggleBtn:hover {
+        transform: scale(1.06);
+        box-shadow: 0 8px 20px rgba(var(--theme-primary-rgb), 0.35) !important;
+    }
+    .chatbot-user-bubble {
+        background: var(--theme-primary);
+        color: #FFFFFF;
+        border-radius: 1.15rem 1.15rem 0.25rem 1.15rem;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    }
+    .chatbot-ai-bubble {
+        background: var(--bg-surface);
+        color: var(--text-primary);
+        border: 1px solid var(--border-subtle);
+        border-radius: 1.15rem 1.15rem 1.15rem 0.25rem;
+    }
+    .chatbot-prompt-chip {
+        white-space: nowrap;
+        flex-shrink: 0;
+        background: var(--bg-surface);
+    }
+    .chatbot-prompt-chip:hover {
+        background-color: var(--theme-primary) !important;
+        color: #FFFFFF !important;
+        border-color: var(--theme-primary) !important;
+    }
+    .chat-lang-btn {
+        color: var(--text-secondary);
+    }
+    .chat-lang-btn.active {
+        background: var(--theme-primary) !important;
+        color: #FFFFFF !important;
+    }
+</style>
+
+<script>
+    let isChatbotOpen = false;
+    let chatLang = (typeof window.getAppLanguage === 'function' ? window.getAppLanguage() : localStorage.getItem('sharvayaPosLang')) || 'en';
+    if (!['en', 'hi', 'gu', 'fr'].includes(chatLang)) chatLang = 'en';
+
+    const CHAT_I18N = {
+        en: {
+            title: 'Sharvya Assistant',
+            subtitle: 'Live POS & Kitchen Data',
+            placeholder: 'Ask anything: sales, tables, KOT, QR, stock, staff...',
+            thinking: 'Checking live data...',
+            greeting: 'Hello! I am your <strong>Sharvya Khana Pina AI Assistant</strong>. Ask me anything about your restaurant in English, हिन्दी, ગુજરાતી, or Français, or tap a quick button below.',
+            cleared: 'Chat cleared! How can I help you right now?',
+            chips: [
+                { label: '📊 Overview', query: 'Give me a live business overview' },
+                { label: '🧾 Today\'s Sales', query: 'Show today\'s sales and running KOTs' },
+                { label: '👥 Customers', query: 'Show total customers' },
+                { label: '🪑 Free Tables', query: 'How many tables are free right now?' },
+                { label: '🔥 Kitchen KDS', query: 'What is the kitchen KDS status?' },
+                { label: '📱 QR Orders', query: 'Show QR orders status' },
+                { label: '⚠️ Low Stock', query: 'Which ingredients are low in stock?' },
+                { label: '🌟 Star Dishes', query: 'What are my top star dishes?' },
+                { label: '📈 Forecast', query: 'What is tomorrow\'s sales forecast?' },
+                { label: '💡 POS Guide', query: 'How to create a bill in POS?' }
+            ]
+        },
+        hi: {
+            title: 'Sharvya सहायक',
+            subtitle: 'लाइव POS और किचन डेटा',
+            placeholder: 'बिक्री, टेबल, KOT, QR, स्टॉक या स्टाफ के बारे में पूछें...',
+            thinking: 'लाइव डेटा जांचा जा रहा है...',
+            greeting: 'नमस्ते! मैं आपका <strong>Sharvya Khana Pina AI सहायक</strong> हूँ। आप English, हिन्दी, ગુજરાતી या Français में कुछ भी पूछ सकते हैं या नीचे किसी बटन पर टैप करें।',
+            cleared: 'चैट साफ़ हो गई! बताइए, मैं आपकी क्या मदद करूँ?',
+            chips: [
+                { label: '📊 लाइव सारांश', query: 'बिज़नेस सारांश दिखाएं' },
+                { label: '🧾 आज की बिक्री', query: 'आज की बिक्री और रनिंग KOT दिखाएं' },
+                { label: '👥 कुल ग्राहक', query: 'कुल ग्राहक दिखाएं' },
+                { label: '🪑 खाली टेबल', query: 'अभी कितनी टेबल खाली हैं?' },
+                { label: '🔥 किचन स्थिति', query: 'किचन KDS की स्थिति क्या है?' },
+                { label: '📱 QR ऑर्डर', query: 'QR ऑर्डर की स्थिति दिखाएं' },
+                { label: '⚠️ कम स्टॉक', query: 'कौन सी सामग्री का स्टॉक कम है?' },
+                { label: '🌟 स्टार डिश', query: 'मेरी सबसे अच्छी स्टार डिश कौन सी हैं?' },
+                { label: '📈 पूर्वानुमान', query: 'कल की बिक्री का पूर्वानुमान क्या है?' },
+                { label: '💡 POS गाइड', query: 'POS बिल कैसे बनाएं?' }
+            ]
+        },
+        gu: {
+            title: 'Sharvya સહાયક',
+            subtitle: 'લાઇવ POS અને કિચન ડેટા',
+            placeholder: 'વેચાણ, ટેબલ, KOT, QR, સ્ટોક અથવા સ્ટાફ વિશે પૂછો...',
+            thinking: 'લાઇવ ડેટા તપાસાઈ રહ્યો છે...',
+            greeting: 'નમસ્તે! હું તમારો <strong>Sharvya Khana Pina AI સહાયક</strong> છું. તમે English, हिन्दी, ગુજરાતી અથવા Français માં કંઈપણ પૂછી શકો છો અથવા નીચેના બટન પર ટેપ કરો.',
+            cleared: 'ચેટ સાફ થઈ ગઈ! હવે હું તમને કેવી રીતે મદદ કરી શકું?',
+            chips: [
+                { label: '📊 લાઇવ સારાંશ', query: 'બિઝનેસ સારાંશ બતાવો' },
+                { label: '🧾 આજનું વેચાણ', query: 'આજનું વેચાણ અને રનિંગ KOT બતાવો' },
+                { label: '👥 કુલ ગ્રાહકો', query: 'કુલ ગ્રાહકો બતાવો' },
+                { label: '🪑 ખાલી ટેબલ', query: 'અત્યારે કેટલા ટેબલ ખાલી છે?' },
+                { label: '🔥 કિચન સ્થિતિ', query: 'કિચન KDS ની સ્થિતિ શું છે?' },
+                { label: '📱 QR ઓર્ડર', query: 'QR ઓર્ડરની સ્થિતિ બતાવો' },
+                { label: '⚠️ ઓછો સ્ટોક', query: 'કઈ સામગ્રીનો સ્ટોક ઓછો છે?' },
+                { label: '🌟 સ્ટાર ડિશ', query: 'મારી ટોપ સ્ટાર ડિશ કઈ છે?' },
+                { label: '📈 આગાહી', query: 'આવતીકાલના વેચાણની આગાહી શું છે?' },
+                { label: '💡 POS ગાઈડ', query: 'POS બિલ કેવી રીતે બનાવવું?' }
+            ]
+        },
+        fr: {
+            title: 'Assistant Sharvya',
+            subtitle: 'Données POS & Cuisine en direct',
+            placeholder: 'Posez une question : ventes, tables, KOT, QR, stocks...',
+            thinking: 'Vérification des données en direct...',
+            greeting: 'Bonjour ! Je suis votre <strong>Assistant IA Sharvya Khana Pina</strong>. Posez-moi n\'importe quelle question en Français, English, हिन्दी ou ગુજરાતી, ou cliquez sur un bouton rapide ci-dessous.',
+            cleared: 'Conversation effacée ! Comment puis-je vous aider maintenant ?',
+            chips: [
+                { label: '📊 Aperçu', query: 'Montre-moi le résumé du restaurant' },
+                { label: '🧾 Ventes du jour', query: 'Afficher les ventes d\'aujourd\'hui et les KOT' },
+                { label: '👥 Clients', query: 'Combien de clients avons-nous ?' },
+                { label: '🪑 Tables libres', query: 'Combien de tables sont libres maintenant ?' },
+                { label: '🔥 Cuisine KDS', query: 'Quel est le statut de la cuisine KDS ?' },
+                { label: '📱 Commandes QR', query: 'Statut des commandes QR' },
+                { label: '⚠️ Stock faible', query: 'Quels ingrédients ont un stock faible ?' },
+                { label: '🌟 Plats vedettes', query: 'Quels sont mes plats vedettes ?' },
+                { label: '📈 Prévisions', query: 'Quelles sont les prévisions de ventes de demain ?' },
+                { label: '💡 Guide POS', query: 'Comment créer une facture POS ?' }
+            ]
+        }
+    };
+
+    function applyChatbotLanguageUI() {
+        const t = CHAT_I18N[chatLang] || CHAT_I18N.en;
+        const titleEl = document.getElementById('chatTitle');
+        const subEl = document.getElementById('chatSubtitle');
+        const inputEl = document.getElementById('chatbotInput');
+        if (titleEl) titleEl.textContent = t.title;
+        if (subEl) subEl.textContent = t.subtitle;
+        if (inputEl) inputEl.placeholder = t.placeholder;
+
+        document.querySelectorAll('.chat-lang-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-chat-lang') === chatLang);
+        });
+
+        renderChatbotQuickChips();
+    }
+
+    function renderChatbotQuickChips() {
+        const bar = document.getElementById('chatQuickChipsBar');
+        if (!bar) return;
+        const t = CHAT_I18N[chatLang] || CHAT_I18N.en;
+        bar.innerHTML = t.chips.map(c =>
+            `<button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2 rounded-pill chatbot-prompt-chip" style="font-size: 0.72rem;" onclick="sendQuickPrompt('${c.query.replace(/'/g, "\\'")}')">${c.label}</button>`
+        ).join('');
+    }
+
+    function renderChatbotGreeting(isCleared = false) {
+        const container = document.getElementById('chatbotMessages');
+        if (!container) return;
+        const t = CHAT_I18N[chatLang] || CHAT_I18N.en;
+        const msg = isCleared ? t.cleared : t.greeting;
+        container.innerHTML = `
+            <div class="d-flex gap-2">
+                <div class="badge rounded-circle p-2 flex-shrink-0 align-self-start d-flex align-items-center justify-content-center" style="background: var(--theme-primary); color: #FFFFFF; width: 28px; height: 28px;">
+                    <i class="bi bi-stars" style="font-size: 0.8rem;"></i>
+                </div>
+                <div class="p-3 bg-body rounded-4 shadow-sm border small text-body-emphasis" style="max-width: 88%;">
+                    <div>${msg}</div>
+                </div>
+            </div>
+        `;
+    }
+
+    function setChatbotLang(lang) {
+        if (!CHAT_I18N[lang]) return;
+        chatLang = lang;
+        applyChatbotLanguageUI();
+        renderChatbotGreeting(false);
+    }
+
+    function toggleAIChatbot() {
+        const win = document.getElementById('chatbotWindow');
+        const icon = document.getElementById('chatbotBtnIcon');
+        if (!win) return;
+
+        isChatbotOpen = !isChatbotOpen;
+        if (isChatbotOpen) {
+            const globalLang = typeof window.getAppLanguage === 'function' ? window.getAppLanguage() : chatLang;
+            if (globalLang && CHAT_I18N[globalLang] && globalLang !== chatLang) {
+                chatLang = globalLang;
+                applyChatbotLanguageUI();
+                renderChatbotGreeting(false);
+            }
+            win.classList.remove('d-none');
+            icon.className = 'bi bi-x-lg text-white fs-5';
+            setTimeout(() => {
+                document.getElementById('chatbotInput')?.focus();
+                scrollChatbotToBottom();
+            }, 100);
+        } else {
+            win.classList.add('d-none');
+            icon.className = 'bi bi-chat-dots-fill text-white fs-5';
+        }
+    }
+
+    function sendQuickPrompt(text) {
+        const input = document.getElementById('chatbotInput');
+        if (input) input.value = text;
+        submitChatbotQuery();
+    }
+
+    async function submitChatbotQuery() {
+        const input = document.getElementById('chatbotInput');
+        const q = input?.value.trim();
+        if (!q) return;
+
+        const t = CHAT_I18N[chatLang] || CHAT_I18N.en;
+        const container = document.getElementById('chatbotMessages');
+        const sendBtn = document.getElementById('chatbotSendBtn');
+
+        // 1. Render User Message
+        const userRow = document.createElement('div');
+        userRow.className = 'd-flex justify-content-end mb-1';
+        userRow.innerHTML = `
+            <div class="p-2 px-3 small chatbot-user-bubble" style="max-width: 84%;">
+                ${escapeChatHtml(q)}
+            </div>
+        `;
+        container.appendChild(userRow);
+        input.value = '';
+        scrollChatbotToBottom();
+
+        // 2. Render Thinking Placeholder
+        sendBtn.disabled = true;
+        const thinkingRow = document.createElement('div');
+        thinkingRow.className = 'd-flex gap-2 mb-1 chatbot-thinking';
+        thinkingRow.innerHTML = `
+            <div class="badge rounded-circle p-2 flex-shrink-0 align-self-start d-flex align-items-center justify-content-center" style="background: var(--theme-primary); color: #FFFFFF; width: 28px; height: 28px;">
+                <i class="bi bi-stars" style="font-size: 0.8rem;"></i>
+            </div>
+            <div class="p-2 px-3 small chatbot-ai-bubble shadow-sm text-muted">
+                <span class="spinner-border spinner-border-sm text-saffron me-1"></span> ${t.thinking}
+            </div>
+        `;
+        container.appendChild(thinkingRow);
+        scrollChatbotToBottom();
+
+        // 3. Query Backend with active language
+        try {
+            const resp = await fetch('/AI/AskCopilot', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query: q, language: chatLang })
+            });
+            const data = await resp.json();
+            thinkingRow.remove();
+
+            let actionHtml = '';
+            if (data.actions && data.actions.length > 0) {
+                actionHtml = '<div class="mt-2 pt-2 border-top d-flex flex-wrap gap-1">';
+                data.actions.forEach(a => {
+                    actionHtml += `<a href="${a.url}" class="btn btn-outline-secondary btn-sm py-0 px-2 rounded-pill" style="font-size:0.72rem;"><i class="bi ${a.icon} me-1 text-saffron"></i>${escapeChatHtml(a.label)}</a>`;
+                });
+                actionHtml += '</div>';
+            }
+
+            const aiRow = document.createElement('div');
+            aiRow.className = 'd-flex gap-2 mb-1';
+            aiRow.innerHTML = `
+                <div class="badge rounded-circle p-2 flex-shrink-0 align-self-start d-flex align-items-center justify-content-center" style="background: var(--theme-primary); color: #FFFFFF; width: 28px; height: 28px;">
+                    <i class="bi bi-stars" style="font-size: 0.8rem;"></i>
+                </div>
+                <div class="p-2 px-3 small chatbot-ai-bubble shadow-sm text-body-emphasis" style="max-width: 88%;">
+                    <div>${formatChatMarkdown(data.answer)}</div>
+                    ${actionHtml}
+                </div>
+            `;
+            container.appendChild(aiRow);
+            scrollChatbotToBottom();
+        } catch (err) {
+            thinkingRow.remove();
+            const errRow = document.createElement('div');
+            errRow.className = 'alert alert-danger small p-2 mb-2';
+            errRow.textContent = 'Error: ' + err.message;
+            container.appendChild(errRow);
+        }
+
+        sendBtn.disabled = false;
+        input.focus();
+    }
+
+    function scrollChatbotToBottom() {
+        const container = document.getElementById('chatbotMessages');
+        if (container) container.scrollTop = container.scrollHeight;
+    }
+
+    function clearChatbotHistory() {
+        renderChatbotGreeting(true);
+    }
+
+    function formatChatMarkdown(text) {
+        if (!text) return '';
+        return text
+            .replace(/### (.*?)\n/g, '<div class="fw-bold text-body-emphasis mb-1" style="font-size:0.85rem;">$1</div>')
+            .replace(/`([^`]+)`/g, '<code class="px-1 rounded bg-body-secondary text-body-emphasis">$1</code>')
+            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\*(.*?)\*/g, '<em>$1</em>')
+            .replace(/\n- (.*?)(?=\n|$)/g, '<div class="d-flex align-items-start gap-1 my-1"><span class="text-saffron me-1">&bull;</span><span>$1</span></div>')
+            .replace(/\n/g, '<br/>');
+    }
+
+    function escapeChatHtml(text) {
+        return String(text || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    // Initialize chatbot UI on page load
+    document.addEventListener('DOMContentLoaded', () => {
+        const globalLang = typeof window.getAppLanguage === 'function' ? window.getAppLanguage() : chatLang;
+        if (globalLang && CHAT_I18N[globalLang]) chatLang = globalLang;
+        applyChatbotLanguageUI();
+        renderChatbotGreeting(false);
+    });
+</script>

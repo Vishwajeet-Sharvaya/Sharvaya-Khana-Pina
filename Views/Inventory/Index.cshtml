@@ -1,0 +1,200 @@
+@model List<SharvayaPetPooja.Models.RawMaterial>
+@{ ViewData["Title"] = "Inventory & Stock"; }
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h5 class="fw-bold mb-0"><i class="bi bi-boxes text-saffron me-2"></i>Raw Material Inventory</h5>
+        <small class="text-muted">Stock tracking, unit consumption, valuation, and threshold reorder alerts</small>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a asp-action="ProductMaster" class="btn btn-outline-secondary btn-sm shadow-sm rounded-pill">
+            <i class="bi bi-box-seam text-saffron me-1"></i>Product Master
+        </a>
+        <a asp-action="StockPosting" class="btn btn-saffron btn-sm shadow-sm rounded-pill fw-semibold">
+            <i class="bi bi-clipboard-check me-1"></i>Stock Posting
+        </a>
+        <a asp-controller="Purchase" asp-action="Create" class="btn btn-outline-secondary btn-sm shadow-sm rounded-pill">
+            <i class="bi bi-cart-plus me-1"></i>New Purchase Bill
+        </a>
+        <a asp-controller="Purchase" asp-action="StockHistory" class="btn btn-outline-secondary btn-sm shadow-sm rounded-pill">
+            <i class="bi bi-clock-history me-1"></i>Stock Ledger
+        </a>
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="card shadow-sm border-0 mb-3">
+    <div class="card-body p-3">
+        <form method="get" class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" name="search" value="@ViewBag.Search" class="form-control" placeholder="Search material name or unit..." />
+                </div>
+            </div>
+            <div class="col-md-4">
+                <select name="filter" class="form-select form-select-sm">
+                    <option value="">All Inventory Items</option>
+                    <option value="lowstock" selected="@(ViewBag.Filter == "lowstock")">⚠️ Low Stock Alerts Only</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-1">
+                <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
+                    <i class="bi bi-funnel me-1"></i>Filter
+                </button>
+                <a asp-action="Index" class="btn btn-sm btn-outline-danger" title="Clear Filter">
+                    <i class="bi bi-x-lg"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@if (Model.Any(x => x.IsLowStock))
+{
+    <div class="alert alert-warning d-flex align-items-center gap-2 mb-3 py-2 shadow-sm border-warning border-opacity-25">
+        <i class="bi bi-exclamation-triangle-fill text-warning fs-5"></i>
+        <div>
+            <strong>@Model.Count(x => x.IsLowStock) item(s)</strong> have dropped below their designated reorder threshold and require replenishment.
+        </div>
+    </div>
+}
+
+<div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+        @if (Model.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Raw Material</th>
+                            <th>Unit</th>
+                            <th>Current Stock</th>
+                            <th>Reorder Level</th>
+                            <th>Cost / Unit</th>
+                            <th>Total Valuation</th>
+                            <th>Health Status</th>
+                            <th class="text-end">Adjust Stock</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var m in Model)
+                        {
+                            <tr class="@(m.IsLowStock ? "bg-warning bg-opacity-10" : "")">
+                                <td>
+                                    <div class="fw-semibold text-dark">
+                                        @m.Name
+                                        @if (m.IsLowStock)
+                                        {
+                                            <span class="badge bg-danger rounded-pill ms-1" style="font-size:0.65rem;">LOW</span>
+                                        }
+                                    </div>
+                                </td>
+                                <td><span class="badge bg-light text-dark border">@m.Unit</span></td>
+                                <td class="@(m.IsLowStock ? "text-danger fw-bold" : "fw-semibold")">
+                                    @m.CurrentStock.ToString("N2") @m.Unit
+                                </td>
+                                <td class="text-muted small">@m.ReorderLevel.ToString("N2") @m.Unit</td>
+                                <td>₹@m.CostPerUnit.ToString("N2")</td>
+                                <td class="fw-bold text-saffron">₹@m.StockValue.ToString("N2")</td>
+                                <td>
+                                    @if (m.IsLowStock)
+                                    {
+                                        <span class="badge rounded-pill bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-2 py-1">
+                                            ● Reorder Needed
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge rounded-pill bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1">
+                                            ● Normal Stock
+                                        </span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <button class="btn btn-sm btn-outline-primary py-1 px-2" data-bs-toggle="modal"
+                                            data-bs-target="#adjustModal" data-id="@m.MaterialId" data-name="@m.Name"
+                                            data-unit="@m.Unit" data-current="@m.CurrentStock">
+                                        <i class="bi bi-sliders me-1"></i>Adjust
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="table-light fw-semibold">
+                        <tr>
+                            <td colspan="5">Total Estimated Stock Valuation</td>
+                            <td class="text-saffron fs-6">₹@Model.Sum(x => x.StockValue).ToString("N2")</td>
+                            <td colspan="2" class="text-end text-muted small">@Model.Count item(s) listed</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="empty-state py-5">
+                <i class="bi bi-boxes" style="font-size:3rem"></i>
+                <h6 class="fw-bold mt-2">No Raw Materials Found</h6>
+                <p class="text-muted small">Add raw materials to manage recipes and kitchen inventory deductions.</p>
+                <a asp-action="Create" class="btn btn-saffron btn-sm">Add Raw Material</a>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Adjust Stock Modal -->
+<div class="modal fade" id="adjustModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content shadow border-0">
+            <div class="modal-header border-bottom py-2">
+                <h6 class="modal-title fw-bold"><i class="bi bi-sliders text-saffron me-1"></i>Stock Adjustment</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="AdjustStock" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-body p-3">
+                    <input type="hidden" name="materialId" id="adjustMaterialId" />
+                    <div class="p-2 bg-light rounded border mb-3 small">
+                        Item: <strong id="adjustName"></strong><br />
+                        Current: <span id="adjustCurrent"></span> <span id="adjustUnit"></span>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Adjustment (+ / -) *</label>
+                        <input type="number" name="adjustment" step="0.01" class="form-control form-control-sm" placeholder="e.g. +5 or -2.5" required />
+                        <small class="text-muted" style="font-size:0.72rem">Use positive to add stock, negative to deduct.</small>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Reason</label>
+                        <select name="reason" class="form-select form-select-sm">
+                            <option value="Supplier Purchase">Supplier Purchase</option>
+                            <option value="Physical Audit Count">Physical Audit Count</option>
+                            <option value="Wastage / Spoilage">Wastage / Spoilage</option>
+                            <option value="Kitchen Usage">Kitchen Usage</option>
+                            <option value="Return to Vendor">Return to Vendor</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer border-top py-2 d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-saffron btn-sm">Apply Adjustment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.getElementById('adjustModal')?.addEventListener('show.bs.modal', e => {
+    const btn = e.relatedTarget;
+    document.getElementById('adjustMaterialId').value = btn.dataset.id;
+    document.getElementById('adjustName').textContent = btn.dataset.name;
+    document.getElementById('adjustCurrent').textContent = btn.dataset.current;
+    document.getElementById('adjustUnit').textContent = btn.dataset.unit;
+});
+</script>
+}

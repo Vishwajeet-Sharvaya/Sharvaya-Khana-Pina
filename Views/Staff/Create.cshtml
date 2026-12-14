@@ -1,0 +1,83 @@
+@model SharvayaPetPooja.Models.Employee
+@{ 
+    ViewData["Title"] = "Add Employee"; 
+    var roles = ViewBag.Roles as List<(int Id, string Name)> ?? new(); 
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-3">
+                <span class="fw-bold d-flex align-items-center gap-2">
+                    <i class="bi bi-person-badge-fill text-saffron"></i> New Staff Registration
+                </span>
+                <a asp-action="Index" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-arrow-left me-1"></i>Back to Directory
+                </a>
+            </div>
+            <div class="card-body p-4">
+                <form asp-action="Create" method="post" id="staffForm">
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small mb-3"></div>
+
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label asp-for="Name" class="form-label small fw-semibold">Full Name *</label>
+                            <input asp-for="Name" class="form-control form-control-sm" placeholder="e.g. Vikas Salunkhe" />
+                            <span asp-validation-for="Name" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Phone" class="form-label small fw-semibold">Phone Number</label>
+                            <input asp-for="Phone" class="form-control form-control-sm" placeholder="+91-9876543210" />
+                            <span asp-validation-for="Phone" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Email" class="form-label small fw-semibold">Email Address</label>
+                            <input asp-for="Email" type="email" class="form-control form-control-sm" placeholder="staff@sharvaya.com" />
+                            <span asp-validation-for="Email" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="RoleId" class="form-label small fw-semibold">Assigned Role</label>
+                            <select asp-for="RoleId" class="form-select form-select-sm">
+                                <option value="">— Select Designation / Role —</option>
+                                @foreach (var r in roles)
+                                {
+                                    <option value="@r.Id">@r.Name</option>
+                                }
+                            </select>
+                            <span asp-validation-for="RoleId" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Salary" class="form-label small fw-semibold">Monthly Salary (₹) *</label>
+                            <input asp-for="Salary" type="number" step="0.01" min="0" class="form-control form-control-sm" />
+                            <span asp-validation-for="Salary" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="JoinDate" class="form-label small fw-semibold">Joining Date</label>
+                            <input asp-for="JoinDate" type="date" class="form-control form-control-sm" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                            <span asp-validation-for="JoinDate" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Status</label>
+                            <div class="form-check form-switch mt-1">
+                                <input asp-for="IsActive" type="checkbox" class="form-check-input" checked />
+                                <label class="form-check-label small" for="IsActive">Active staff member</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-top d-flex justify-content-end gap-2">
+                        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Cancel</a>
+                        <button type="submit" class="btn btn-saffron btn-sm shadow-sm">
+                            <i class="bi bi-check-circle me-1"></i>Save Employee
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

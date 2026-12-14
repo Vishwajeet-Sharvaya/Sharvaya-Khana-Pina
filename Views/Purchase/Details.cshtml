@@ -1,0 +1,256 @@
+@model SharvayaPetPooja.Models.DTOs.PurchaseOrderDetailsViewModel
+@{
+    ViewData["Title"] = $"Purchase Bill #{Model.PurchaseOrder.InvoiceNumber}";
+    var po = Model.PurchaseOrder;
+}
+
+<div class="container-fluid px-0" style="max-width: 1000px;">
+    <!-- Breadcrumb & Top Actions -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 d-print-none">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 small">
+                    <li class="breadcrumb-item"><a asp-action="Index" class="text-decoration-none text-muted">Purchases</a></li>
+                    <li class="breadcrumb-item active text-saffron fw-semibold">Bill #@po.InvoiceNumber</li>
+                </ol>
+            </nav>
+            <h4 class="fw-bold mb-0 text-body-emphasis d-flex align-items-center gap-2">
+                <i class="bi bi-receipt text-saffron"></i> Purchase Bill #@po.InvoiceNumber
+            </h4>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 shadow-sm" onclick="window.print()">
+                <i class="bi bi-printer me-1"></i> Print Voucher
+            </button>
+            <a asp-action="Create" class="btn btn-saffron btn-sm rounded-pill px-3 shadow-sm fw-semibold">
+                <i class="bi bi-plus-circle me-1"></i> New Bill
+            </a>
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm rounded-pill px-3 shadow-sm">
+                <i class="bi bi-arrow-left me-1"></i> Back
+            </a>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2 shadow-sm d-print-none" role="alert">
+            <i class="bi bi-check-circle-fill fs-5"></i>
+            <div>@TempData["Success"]</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 shadow-sm d-print-none" role="alert">
+            <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+            <div>@TempData["Error"]</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <!-- Stock Posting Status Card -->
+    @if (po.IsStockPosted)
+    {
+        <div class="card border-0 bg-success bg-opacity-10 border-start border-success border-4 rounded-4 p-3 mb-4 d-print-none">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-success text-white rounded-circle p-2">
+                        <i class="bi bi-check2 fs-5"></i>
+                    </span>
+                    <div>
+                        <div class="fw-bold text-success">Stock Posted to Inventory</div>
+                        <div class="text-muted small">Items from this bill were posted to active store stock on @(po.StockPostedAt?.ToString("dd MMM yyyy, hh:mm tt") ?? po.OrderDate.ToString("dd MMM yyyy, hh:mm tt")).</div>
+                    </div>
+                </div>
+                <a asp-action="StockHistory" class="btn btn-sm btn-outline-success rounded-pill px-3">
+                    <i class="bi bi-clock-history me-1"></i> View Stock Ledger
+                </a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card border-0 bg-warning bg-opacity-10 border-start border-warning border-4 rounded-4 p-3 mb-4 d-print-none">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-warning text-dark rounded-circle p-2">
+                        <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+                    </span>
+                    <div>
+                        <div class="fw-bold text-warning-emphasis">Draft Bill — Stock Not Yet Posted</div>
+                        <div class="text-muted small">The raw materials in this invoice have not been added to inventory stock balances.</div>
+                    </div>
+                </div>
+                <form method="post" asp-action="PostStock" asp-route-id="@po.POId" onsubmit="return confirmPosAction(this, 'Immediately post these items into active inventory stock?', 'Post Stock', 'success');">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-sm btn-success rounded-pill px-3 fw-bold shadow-sm">
+                        <i class="bi bi-lightning-charge-fill me-1"></i> Post Stock to Inventory Now
+                    </button>
+                </form>
+            </div>
+        </div>
+    }
+
+    <!-- Main Voucher Printable Card -->
+    <div class="card border-0 shadow-sm rounded-4 bg-body p-4 mb-4">
+        <!-- Voucher Header -->
+        <div class="d-flex justify-content-between align-items-start border-bottom pb-4 mb-4">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <i class="bi bi-fire text-saffron fs-4"></i>
+                    <h5 class="fw-bold mb-0 text-body-emphasis">Sharvaya Khana Pina</h5>
+                </div>
+                <div class="text-muted small">Company #@po.CompanyId &bull; Outlet #@po.OutletId &bull; FY @po.FinYear</div>
+                <div class="text-muted small">GSTIN: <strong>27AAACS1234F1Z5</strong></div>
+            </div>
+            <div class="text-end">
+                <span class="badge bg-saffron text-white rounded-pill px-3 py-1 mb-2">GOODS RECEIPT &amp; PURCHASE VOUCHER</span>
+                <h4 class="fw-bold text-body-emphasis mb-0">#@po.InvoiceNumber</h4>
+                <div class="text-muted small">Date: <strong>@po.OrderDate.ToString("dd MMM yyyy, hh:mm tt")</strong></div>
+                <div class="text-muted small">Internal Ref: #@po.POId</div>
+            </div>
+        </div>
+
+        <!-- Supplier & Bill Terms Info -->
+        <div class="row g-3 mb-4 pb-3 border-bottom">
+            <div class="col-6">
+                <div class="text-muted small text-uppercase fw-semibold mb-1" style="font-size:0.75rem;">Supplier / Vendor Details</div>
+                <h6 class="fw-bold text-body-emphasis mb-1">@po.SupplierName</h6>
+                @if (Model.Supplier != null)
+                {
+                    if (!string.IsNullOrEmpty(Model.Supplier.GSTNumber))
+                    {
+                        <div class="small text-muted">GSTIN: <strong>@Model.Supplier.GSTNumber</strong></div>
+                    }
+                    if (!string.IsNullOrEmpty(Model.Supplier.Phone))
+                    {
+                        <div class="small text-muted"><i class="bi bi-telephone me-1"></i>@Model.Supplier.Phone</div>
+                    }
+                    if (!string.IsNullOrEmpty(Model.Supplier.Address))
+                    {
+                        <div class="small text-muted"><i class="bi bi-geo-alt me-1"></i>@Model.Supplier.Address</div>
+                    }
+                }
+            </div>
+            <div class="col-6 text-end">
+                <div class="text-muted small text-uppercase fw-semibold mb-1" style="font-size:0.75rem;">Payment &amp; Posting Terms</div>
+                <div>
+                    Status: 
+                    @if (po.PaymentStatus == "Paid")
+                    {
+                        <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2">Paid</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-warning bg-opacity-10 text-warning rounded-pill px-2">@po.PaymentStatus</span>
+                    }
+                </div>
+                <div class="small text-muted mt-1">Payment Mode: <strong>@po.PaymentMode</strong></div>
+                <div class="small text-muted">Stock Status: <strong>@(po.IsStockPosted ? "Posted to Inventory" : "Draft / Pending")</strong></div>
+                @if (!string.IsNullOrEmpty(po.Notes))
+                {
+                    <div class="small text-muted mt-1 font-italic">Remarks: @po.Notes</div>
+                }
+            </div>
+        </div>
+
+        <!-- Itemized Table -->
+        <div class="table-responsive mb-4">
+            <table class="table table-bordered align-middle mb-0">
+                <thead class="bg-body-tertiary small text-muted text-uppercase text-center" style="font-size:0.75rem;">
+                    <tr>
+                        <th class="text-start ps-3" style="width: 5%;">#</th>
+                        <th class="text-start" style="width: 40%;">Raw Material Item</th>
+                        <th style="width: 15%;">Quantity</th>
+                        <th class="text-end" style="width: 15%;">Rate (₹)</th>
+                        <th class="text-end" style="width: 10%;">GST (%)</th>
+                        <th class="text-end pe-3" style="width: 15%;">Total (₹)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @{ int idx = 1; }
+                    @foreach (var item in po.Items)
+                    {
+                        <tr>
+                            <td class="text-center text-muted small ps-3">@(idx++)</td>
+                            <td>
+                                <div class="fw-semibold text-body-emphasis">@item.MaterialName</div>
+                                <div class="text-muted small" style="font-size:0.72rem;">Material ID: #@item.MaterialId</div>
+                            </td>
+                            <td class="text-center fw-bold">
+                                @item.Quantity.ToString("0.###") <span class="fw-normal text-muted small">@item.Unit</span>
+                            </td>
+                            <td class="text-end">₹@item.CostPerUnit.ToString("N2")</td>
+                            <td class="text-end">@item.TaxPercent.ToString("0.#")%</td>
+                            <td class="text-end fw-bold pe-3">₹@item.TotalAmount.ToString("N2")</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot class="bg-body-tertiary">
+                    <tr>
+                        <td colspan="5" class="text-end fw-semibold">Subtotal</td>
+                        <td class="text-end fw-semibold pe-3">₹@po.SubTotal.ToString("N2")</td>
+                    </tr>
+                    <tr>
+                        <td colspan="5" class="text-end fw-semibold">GST / Tax Amount</td>
+                        <td class="text-end fw-semibold pe-3">₹@po.TaxAmount.ToString("N2")</td>
+                    </tr>
+                    <tr class="fs-6">
+                        <td colspan="5" class="text-end fw-bold text-body-emphasis">Grand Total Payable</td>
+                        <td class="text-end fw-bold text-saffron pe-3 fs-5">₹@po.TotalAmount.ToString("N2")</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <!-- Stock Posting Audit Trail (if posted) -->
+        @if (Model.RelatedStockTransactions != null && Model.RelatedStockTransactions.Any())
+        {
+            <div class="mt-4 pt-3 border-top">
+                <h6 class="fw-bold text-body-emphasis mb-2 d-flex align-items-center gap-2">
+                    <i class="bi bi-clock-history text-saffron"></i> Inventory Stock Movement Log
+                </h6>
+                <div class="table-responsive">
+                    <table class="table table-sm table-striped small mb-0">
+                        <thead>
+                            <tr class="text-muted">
+                                <th>Item</th>
+                                <th>Qty Added</th>
+                                <th>Prev Stock</th>
+                                <th>New Stock Balance</th>
+                                <th>Posting Timestamp</th>
+                                <th>Posted By</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var st in Model.RelatedStockTransactions)
+                            {
+                                <tr>
+                                    <td><strong>@st.MaterialName</strong></td>
+                                    <td class="text-success fw-bold">+@st.Quantity.ToString("0.###") @st.Unit</td>
+                                    <td>@(st.PreviousStock?.ToString("0.###") ?? "-") @st.Unit</td>
+                                    <td><strong class="text-primary">@(st.NewStock?.ToString("0.###") ?? "-") @st.Unit</strong></td>
+                                    <td class="text-muted">@st.CreatedAt.ToString("dd MMM yyyy, hh:mm tt")</td>
+                                    <td>@st.CreatedBy</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+
+        <!-- Footer Signatures -->
+        <div class="row mt-5 pt-4 text-center text-muted small border-top">
+            <div class="col-4">
+                <div class="border-top border-secondary pt-2 mx-4">Prepared By</div>
+            </div>
+            <div class="col-4">
+                <div class="border-top border-secondary pt-2 mx-4">Store Keeper / Receiver</div>
+            </div>
+            <div class="col-4">
+                <div class="border-top border-secondary pt-2 mx-4">Authorized Signature</div>
+            </div>
+        </div>
+    </div>
+</div>

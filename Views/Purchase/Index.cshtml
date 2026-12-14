@@ -1,0 +1,274 @@
+@model SharvayaPetPooja.Models.DTOs.PurchaseIndexViewModel
+@{
+    ViewData["Title"] = "Purchase Management & Stock-In";
+}
+
+<div class="container-fluid px-0">
+    <!-- Header with Breadcrumbs & Actions -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 small">
+                    <li class="breadcrumb-item"><a asp-controller="Dashboard" asp-action="Index" class="text-decoration-none text-muted">Dashboard</a></li>
+                    <li class="breadcrumb-item active text-saffron fw-semibold">Purchase &amp; Stock-In</li>
+                </ol>
+            </nav>
+            <h4 class="fw-bold mb-0 text-body-emphasis d-flex align-items-center gap-2">
+                <i class="bi bi-bag-check-fill text-saffron"></i> Purchase &amp; Stock Posting
+                <span class="badge bg-body-tertiary text-body border rounded-pill px-2 py-1 fw-semibold" style="font-size:0.72rem;">Company #@Model.CompanyId</span>
+                <span class="badge rounded-pill px-2 py-1 fw-semibold" style="font-size:0.72rem; background: rgba(var(--theme-primary-rgb), 0.12); color: var(--theme-primary); border: 1px solid rgba(var(--theme-primary-rgb), 0.25);">FY @Model.FinYear</span>
+            </h4>
+            <div class="text-muted small">Manage vendor purchase bills, track payables, and maintain automatic inventory stock posting.</div>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 d-flex align-items-center gap-2 shadow-sm" onclick="exportTableToCsv('table', 'Purchases_Export')">
+                <i class="bi bi-file-earmark-spreadsheet text-success"></i> Export CSV
+            </button>
+            <a asp-action="StockHistory" class="btn btn-outline-secondary btn-sm rounded-pill px-3 d-flex align-items-center gap-2 shadow-sm">
+                <i class="bi bi-clock-history text-saffron"></i> Stock Ledger
+            </a>
+            <a asp-action="Create" class="btn btn-saffron btn-sm rounded-pill px-3 d-flex align-items-center gap-2 shadow-sm fw-semibold">
+                <i class="bi bi-plus-circle-fill"></i> New Purchase Bill
+            </a>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2 shadow-sm" role="alert">
+            <i class="bi bi-check-circle-fill fs-5"></i>
+            <div>@TempData["Success"]</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 shadow-sm" role="alert">
+            <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+            <div>@TempData["Error"]</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <!-- KPI Metric Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-body h-100">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="text-muted small fw-semibold">Total Purchases</span>
+                    <span class="badge bg-saffron bg-opacity-10 text-saffron p-2 rounded-circle">
+                        <i class="bi bi-currency-rupee fs-6"></i>
+                    </span>
+                </div>
+                <h4 class="fw-bold mb-1 text-body-emphasis">₹@Model.TotalPurchaseValue.ToString("N2")</h4>
+                <div class="text-muted small">@Model.TotalBillsCount purchase bills recorded</div>
+            </div>
+        </div>
+
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-body h-100">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="text-muted small fw-semibold">Stock Posted</span>
+                    <span class="badge bg-success bg-opacity-10 text-success p-2 rounded-circle">
+                        <i class="bi bi-box-seam-fill fs-6"></i>
+                    </span>
+                </div>
+                <h4 class="fw-bold mb-1 text-success">@Model.PostedBillsCount</h4>
+                <div class="text-muted small">Updated in active inventory</div>
+            </div>
+        </div>
+
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-body h-100">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="text-muted small fw-semibold">Draft / Unposted</span>
+                    <span class="badge bg-warning bg-opacity-10 text-warning p-2 rounded-circle">
+                        <i class="bi bi-hourglass-split fs-6"></i>
+                    </span>
+                </div>
+                <h4 class="fw-bold mb-1 text-warning">@Model.PendingBillsCount</h4>
+                <div class="text-muted small">Awaiting physical stock arrival</div>
+            </div>
+        </div>
+
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-body h-100">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="text-muted small fw-semibold">Active Suppliers</span>
+                    <span class="badge bg-info bg-opacity-10 text-info p-2 rounded-circle">
+                        <i class="bi bi-truck fs-6"></i>
+                    </span>
+                </div>
+                <h4 class="fw-bold mb-1 text-body-emphasis">@Model.ActiveSuppliersCount</h4>
+                <div class="text-muted small">Vendors &amp; wholesalers</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters & Search Toolbar -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4 bg-body">
+        <div class="card-body p-3">
+            <form method="get" asp-action="Index" class="row g-2 align-items-center">
+                <div class="col-12 col-md-3">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-body-tertiary border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                        <input type="text" name="search" class="form-control border-start-0 bg-body" placeholder="Search bill #, supplier..." value="@Model.Search" />
+                    </div>
+                </div>
+
+                <div class="col-6 col-md-2">
+                    <select name="finYear" class="form-select form-select-sm bg-body">
+                        <option value="">All Fin. Years</option>
+                        @foreach (var fy in Model.AvailableFinYears)
+                        {
+                            <option value="@fy" selected="@(Model.SelectedFinYear == fy)">FY @fy</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-2">
+                    <select name="status" class="form-select form-select-sm bg-body">
+                        <option value="">All Statuses</option>
+                        <option value="Posted" selected="@(Model.SelectedStatus == "Posted")">✅ Stock Posted</option>
+                        <option value="Draft" selected="@(Model.SelectedStatus == "Draft" || Model.SelectedStatus == "Pending")">⏳ Draft / Unposted</option>
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-3">
+                    <div class="d-flex gap-1">
+                        <input type="date" name="fromDate" class="form-control form-control-sm bg-body" value="@Model.FromDate?.ToString("yyyy-MM-dd")" title="From Date" />
+                        <input type="date" name="toDate" class="form-control form-control-sm bg-body" value="@Model.ToDate?.ToString("yyyy-MM-dd")" title="To Date" />
+                    </div>
+                </div>
+
+                <div class="col-12 col-md-2 d-flex gap-1">
+                    <button type="submit" class="btn btn-dark btn-sm rounded-pill w-100 fw-semibold">Filter</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary btn-sm rounded-pill px-2" title="Reset Filters"><i class="bi bi-arrow-counterclockwise"></i></a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Purchase Bills Table -->
+    <div class="card border-0 shadow-sm rounded-4 bg-body overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 text-nowrap">
+                <thead class="bg-body-tertiary small text-muted text-uppercase" style="font-size:0.75rem;">
+                    <tr>
+                        <th class="ps-3 py-3">Bill / Invoice</th>
+                        <th>Supplier</th>
+                        <th>Date</th>
+                        <th>Items</th>
+                        <th>Subtotal &amp; Tax</th>
+                        <th>Total Amount</th>
+                        <th>Payment</th>
+                        <th>Stock Status</th>
+                        <th class="text-end pe-3" style="min-width: 105px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y">
+                    @if (Model.Purchases == null || !Model.Purchases.Any())
+                    {
+                        <tr>
+                            <td colspan="9" class="text-center py-5 text-muted">
+                                <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary opacity-50"></i>
+                                <div class="fw-semibold">No purchase bills found</div>
+                                <div class="small text-muted mb-3">Record your vendor bills to track expenses and post stock directly into inventory.</div>
+                                <a asp-action="Create" class="btn btn-saffron btn-sm rounded-pill px-3">
+                                    <i class="bi bi-plus-circle me-1"></i> Create First Purchase Bill
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var po in Model.Purchases)
+                        {
+                            <tr>
+                                <td class="ps-3">
+                                    <div class="fw-bold text-body-emphasis">
+                                        <a asp-action="Details" asp-route-id="@po.POId" class="text-decoration-none text-body-emphasis hover-saffron">
+                                            #@po.InvoiceNumber
+                                        </a>
+                                    </div>
+                                    <div class="text-muted small" style="font-size:0.72rem;">Co #@po.CompanyId &bull; FY @po.FinYear &bull; Ref #@po.POId</div>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold text-body-emphasis text-truncate" style="max-width: 200px;" title="@po.SupplierName">@po.SupplierName</div>
+                                    @if (!string.IsNullOrEmpty(po.SupplierPhone))
+                                    {
+                                        <div class="text-muted small" style="font-size:0.72rem;"><i class="bi bi-telephone me-1"></i>@po.SupplierPhone</div>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="small text-body">@po.OrderDate.ToString("dd MMM yyyy")</div>
+                                    <div class="text-muted" style="font-size:0.7rem;">@po.OrderDate.ToString("hh:mm tt")</div>
+                                </td>
+                                <td>
+                                    <span class="badge bg-body-secondary text-body border rounded-pill px-2">
+                                        @po.TotalItemsCount @(po.TotalItemsCount == 1 ? "item" : "items")
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="small fw-semibold text-body-emphasis">₹@po.SubTotal.ToString("N2")</div>
+                                    <div class="text-muted" style="font-size:0.72rem;">+ ₹@po.TaxAmount.ToString("N2") GST</div>
+                                </td>
+                                <td>
+                                    <strong class="text-saffron fs-6">₹@po.TotalAmount.ToString("N2")</strong>
+                                </td>
+                                <td>
+                                    @if (po.PaymentStatus == "Paid")
+                                    {
+                                        <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2 py-1">
+                                            <i class="bi bi-check2 me-1"></i>Paid
+                                        </span>
+                                    }
+                                    else if (po.PaymentStatus == "Partial")
+                                    {
+                                        <span class="badge bg-warning bg-opacity-10 text-warning rounded-pill px-2 py-1">
+                                            <i class="bi bi-pie-chart me-1"></i>Partial
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-2 py-1">
+                                            <i class="bi bi-exclamation-circle me-1"></i>Pending
+                                        </span>
+                                    }
+                                    <div class="text-muted" style="font-size:0.68rem;">@po.PaymentMode</div>
+                                </td>
+                                <td>
+                                    @if (po.IsStockPosted)
+                                    {
+                                        <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2 py-1 d-inline-flex align-items-center gap-1" title="Stock posted on @(po.StockPostedAt?.ToString("dd MMM yyyy hh:mm tt") ?? "N/A")">
+                                            <i class="bi bi-check-circle-fill"></i> Stock Posted
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <div class="d-flex align-items-center gap-1">
+                                            <span class="badge bg-warning bg-opacity-10 text-warning rounded-pill px-2 py-1">
+                                                <i class="bi bi-hourglass-split me-1"></i>Draft
+                                            </span>
+                                            <form method="post" asp-action="PostStock" asp-route-id="@po.POId" class="d-inline" onsubmit="return confirmPosAction(this, 'Post stock for Invoice #@po.InvoiceNumber to active inventory now?', 'Post Now', 'success');">
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="btn btn-outline-success btn-sm py-0 px-2 rounded-pill text-nowrap" style="font-size:0.72rem;" title="Post quantities to inventory stock now">
+                                                    Post Now
+                                                </button>
+                                            </form>
+                                        </div>
+                                    }
+                                </td>
+                                <td class="text-end pe-3" style="min-width: 105px;">
+                                    <a asp-action="Details" asp-route-id="@po.POId" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1 fw-semibold text-nowrap shadow-sm" title="View Bill & Details">
+                                        <i class="bi bi-eye me-1"></i> Details
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

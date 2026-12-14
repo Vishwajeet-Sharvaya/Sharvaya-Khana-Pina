@@ -1,0 +1,452 @@
+@model List<SharvayaPetPooja.Models.Order>
+@{
+    ViewData["Title"] = "Running KOTs & Settlement";
+    var openKots = Model.Where(o => o.Status == "Open").OrderByDescending(o => o.OrderId).ToList();
+    var settledToday = Model.Where(o => o.Status == "Closed").OrderByDescending(o => o.ClosedAt ?? o.CreatedAt).ToList();
+    decimal pendingTotal = openKots.Sum(o => o.TotalAmount);
+    int dineInRunning = openKots.Count(o => o.OrderType == "DineIn");
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h5 class="fw-bold mb-0"><i class="bi bi-fire text-saffron me-2"></i>Running KOTs &amp; Final Settlement</h5>
+        <small class="text-muted">Active table &amp; counter KOTs awaiting final payment when guests finish dining</small>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-outline-secondary rounded-pill px-3 fw-semibold shadow-sm" onclick="location.reload()">
+            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+        </button>
+        <a asp-controller="Table" asp-action="Index" class="btn btn-outline-secondary rounded-pill px-3 fw-semibold shadow-sm">
+            <i class="bi bi-grid-3x3-gap me-1"></i>Floor &amp; Tables
+        </a>
+        <a asp-controller="Billing" asp-action="Index" class="btn btn-saffron rounded-pill px-4 fw-bold shadow-sm">
+            <i class="bi bi-plus-circle me-1"></i>New KOT / Order
+        </a>
+    </div>
+</div>
+
+<!-- KPI Summary Cards -->
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-4">
+        <div class="stat-card">
+            <div class="stat-icon gold"><i class="bi bi-fire"></i></div>
+            <div>
+                <div class="stat-label">Active Running KOTs</div>
+                <div class="stat-value">@openKots.Count</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4">
+        <div class="stat-card">
+            <div class="stat-icon blue"><i class="bi bi-grid-fill"></i></div>
+            <div>
+                <div class="stat-label">Occupied Tables</div>
+                <div class="stat-value">@dineInRunning</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="stat-card">
+            <div class="stat-icon saffron"><i class="bi bi-currency-rupee"></i></div>
+            <div>
+                <div class="stat-label">Pending Settlement</div>
+                <div class="stat-value text-saffron">₹@pendingTotal.ToString("N2")</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filter & Search Bar -->
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body p-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <ul class="nav nav-pills" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active fw-semibold rounded-pill px-3" data-bs-toggle="tab" data-bs-target="#tabActiveKots" type="button">
+                    🔥 Running KOTs (@openKots.Count)
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link fw-semibold rounded-pill px-3" data-bs-toggle="tab" data-bs-target="#tabSettledToday" type="button">
+                    ✅ Settled Today (@settledToday.Count)
+                </button>
+            </li>
+        </ul>
+
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <div class="btn-group btn-group-sm" id="kotTypeFilterGroup">
+                <button type="button" class="btn btn-dark kot-type-btn active" data-type="all" onclick="filterKotType('all', this)">All</button>
+                <button type="button" class="btn btn-outline-secondary kot-type-btn" data-type="DineIn" onclick="filterKotType('DineIn', this)">Dine In</button>
+                <button type="button" class="btn btn-outline-secondary kot-type-btn" data-type="Takeaway" onclick="filterKotType('Takeaway', this)">Takeaway</button>
+                <button type="button" class="btn btn-outline-secondary kot-type-btn" data-type="Delivery" onclick="filterKotType('Delivery', this)">Delivery</button>
+            </div>
+            <div class="input-group input-group-sm" style="max-width: 240px;">
+                <span class="input-group-text bg-body-tertiary border-end-0"><i class="bi bi-search text-muted"></i></span>
+                <input type="text" id="kotSearchInput" class="form-control border-start-0" placeholder="Table #, guest, dish..." oninput="applyKotFilters()" />
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="tab-content">
+    <!-- TAB 1: RUNNING OPEN KOTS -->
+    <div class="tab-pane fade show active" id="tabActiveKots">
+        @if (openKots.Any())
+        {
+            <div class="row g-3" id="activeKotGrid">
+                @foreach (var o in openKots)
+                {
+                    var mins = (int)(DateTime.Now - o.CreatedAt).TotalMinutes;
+                    var elapsed = mins < 1 ? "Just now" : mins < 60 ? $"{mins}m" : $"{mins / 60}h {mins % 60}m";
+                    var itemsText = string.Join(" ", o.Items.Select(i => i.ItemName));
+                    var searchBlob = $"{o.OrderNumber} {o.OrderId} {o.TableNumber} {o.OrderType} {o.CustomerName} {o.CustomerPhone} {itemsText}".ToLowerInvariant();
+
+                    <div class="col-12 col-md-6 col-xl-4 kot-card-wrap" data-type="@o.OrderType" data-search="@searchBlob">
+                        <div class="card border-0 shadow-sm h-100 d-flex flex-column" style="border-top: 3px solid var(--theme-primary) !important;">
+                            <!-- Header: Order #, Table, Elapsed -->
+                            <div class="card-header d-flex align-items-center justify-content-between py-2 px-3">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge bg-saffron text-white rounded-pill px-2 py-1 fw-bold">
+                                        @(string.IsNullOrEmpty(o.TableNumber) ? o.OrderType : $"Table {o.TableNumber}")
+                                    </span>
+                                    <span class="fw-bold text-body-emphasis">@(string.IsNullOrWhiteSpace(o.OrderNumber) ? $"KOT #{o.OrderId}" : o.OrderNumber)</span>
+                                    <div class="text-muted" style="font-size:0.7rem;">Co #@o.CompanyId &bull; FY @o.FinYear</div>
+                                </div>
+                                <span class="badge bg-warning bg-opacity-15 text-warning-emphasis border border-warning border-opacity-25 rounded-pill px-2 py-1">
+                                    <i class="bi bi-clock me-1"></i>@elapsed • Running
+                                </span>
+                            </div>
+
+                            <!-- Guest Strip -->
+                            <div class="px-3 py-2 border-bottom bg-body-tertiary d-flex align-items-center justify-content-between small">
+                                <span class="fw-semibold text-body-emphasis text-truncate">
+                                    <i class="bi bi-person-fill text-saffron me-1"></i>@(string.IsNullOrWhiteSpace(o.CustomerName) ? "Walk-in Guest" : o.CustomerName)
+                                </span>
+                                @if (!string.IsNullOrWhiteSpace(o.CustomerPhone))
+                                {
+                                    <span class="text-muted text-nowrap ms-2"><i class="bi bi-telephone me-1"></i>@o.CustomerPhone</span>
+                                }
+                            </div>
+
+                            <!-- Consolidated Items -->
+                            <div class="card-body p-3 flex-grow-1" style="max-height: 230px; overflow-y: auto;">
+                                <div class="d-flex justify-content-between text-muted small fw-bold text-uppercase mb-2" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                                    <span>Ordered Dishes (@o.Items.Sum(i => i.Quantity))</span>
+                                    <span>Amount</span>
+                                </div>
+                                @foreach (var item in o.Items)
+                                {
+                                    var stBadge = item.KOTStatus == "Ready" || item.KOTStatus == "Served"
+                                        ? "bg-success bg-opacity-10 text-success"
+                                        : item.KOTStatus == "Preparing" ? "bg-warning bg-opacity-15 text-warning-emphasis" : "bg-body-secondary text-muted";
+
+                                    <div class="d-flex align-items-center justify-content-between py-1 border-bottom border-opacity-10">
+                                        <div class="min-w-0 pe-2">
+                                            <span class="fw-bold text-body-emphasis">@item.Quantity&times;</span>
+                                            <span class="fw-semibold">@item.ItemName</span>
+                                            <span class="badge @stBadge rounded-pill ms-1" style="font-size: 0.68rem;">@item.KOTStatus</span>
+                                        </div>
+                                        <span class="fw-bold text-body-emphasis text-nowrap">₹@((item.Quantity * item.UnitPrice).ToString("N0"))</span>
+                                    </div>
+                                }
+                            </div>
+
+                            <!-- Totals + Settle / Extra Actions -->
+                            <div class="card-footer p-3 bg-body-tertiary border-top">
+                                <div class="d-flex justify-content-between align-items-center small text-muted mb-1">
+                                    <span>Sub: ₹@o.SubTotal.ToString("N2") &bull; GST: ₹@o.TaxAmount.ToString("N2")</span>
+                                    <span class="fw-bold text-saffron fs-5">₹@o.TotalAmount.ToString("N2")</span>
+                                </div>
+
+                                <div class="d-flex gap-2 mt-2">
+                                    <a asp-controller="Billing" asp-action="Index" asp-route-orderId="@o.OrderId"
+                                       class="btn btn-outline-secondary btn-sm fw-bold rounded-pill px-3 text-nowrap" title="Add Extra Dishes to this KOT">
+                                        <i class="bi bi-plus-circle text-saffron me-1"></i>Add Extra
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2"
+                                            onclick="openReceiptModal(@o.OrderId)" title="Preview Proforma Bill">
+                                        <i class="bi bi-printer"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-saffron btn-sm flex-grow-1 fw-bold rounded-pill shadow-sm text-nowrap"
+                                            onclick="openKotSettleModal(@o.OrderId, '@(o.TableNumber ?? o.OrderType)', @o.SubTotal, @o.TaxAmount, '@(o.CustomerName?.Replace("'", "\\'") ?? "")', '@(o.CustomerPhone ?? "")')">
+                                        <i class="bi bi-check2-circle me-1"></i>Settle &amp; Pay ₹@o.TotalAmount.ToString("N0")
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="card border-0 shadow-sm">
+                <div class="empty-state py-5">
+                    <i class="bi bi-fire"></i>
+                    <h6 class="fw-bold mt-2 mb-1">No Active Running KOTs</h6>
+                    <p class="text-muted mb-3">All tables &amp; bills are settled! Send a new KOT from Counter Billing when guests arrive.</p>
+                    <a asp-controller="Billing" asp-action="Index" class="btn btn-saffron rounded-pill px-4 fw-bold">
+                        <i class="bi bi-plus-circle me-1"></i>Take New KOT
+                    </a>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- TAB 2: SETTLED TODAY -->
+    <div class="tab-pane fade" id="tabSettledToday">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-0">
+                @if (settledToday.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Order #</th>
+                                    <th>Table / Type</th>
+                                    <th>Guest</th>
+                                    <th>Payment Mode</th>
+                                    <th class="text-end">Total Paid</th>
+                                    <th>Settled At</th>
+                                    <th class="text-end">Receipt</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var c in settledToday)
+                                {
+                                    <tr>
+                                        <td class="fw-bold text-saffron">
+                                            @(string.IsNullOrWhiteSpace(c.OrderNumber) ? $"#{c.OrderId}" : c.OrderNumber)
+                                            <div class="text-muted fw-normal" style="font-size:0.7rem;">Co #@c.CompanyId &bull; FY @c.FinYear</div>
+                                        </td>
+                                        <td>@(string.IsNullOrEmpty(c.TableNumber) ? c.OrderType : $"Table {c.TableNumber}")</td>
+                                        <td>@(string.IsNullOrWhiteSpace(c.CustomerName) ? "Walk-in Guest" : c.CustomerName)</td>
+                                        <td><span class="badge bg-body-secondary text-body border">@c.PaymentMode</span></td>
+                                        <td class="text-end fw-bold">₹@c.TotalAmount.ToString("N2")</td>
+                                        <td class="text-muted small">@((c.ClosedAt ?? c.CreatedAt).ToString("hh:mm tt"))</td>
+                                        <td class="text-end">
+                                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="openReceiptModal(@c.OrderId)">
+                                                <i class="bi bi-printer me-1"></i>Print
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state py-4">
+                        <i class="bi bi-receipt"></i>
+                        <div class="fw-bold">No Settled Orders Yet Today</div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ================= FINAL KOT SETTLEMENT MODAL ================= -->
+<div class="modal fade" id="kotSettleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 460px;">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-body-tertiary border-bottom py-3">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-saffron rounded-circle p-2 d-inline-flex align-items-center justify-content-center" style="width:36px;height:36px;">
+                        <i class="bi bi-receipt-cutoff text-white"></i>
+                    </span>
+                    <div>
+                        <h6 class="modal-title fw-bold text-body-emphasis mb-0" id="ksModalTitle">Settle KOT</h6>
+                        <div class="text-muted small" id="ksModalSubtitle">Collect final payment &amp; close table</div>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <input type="hidden" id="ksOrderId" />
+                <div class="p-3 rounded-3 bg-body-tertiary border mb-3">
+                    <div class="d-flex justify-content-between small text-muted mb-1">
+                        <span>Subtotal</span><strong id="ksSubEl" class="text-body-emphasis">₹0.00</strong>
+                    </div>
+                    <div class="d-flex justify-content-between small text-muted mb-2">
+                        <span>GST (5%)</span><strong id="ksTaxEl" class="text-body-emphasis">₹0.00</strong>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="small text-muted fw-semibold mb-0">Discount (₹)</label>
+                        <input type="number" id="ksDiscount" min="0" step="1" value="0" class="form-control form-control-sm text-end bg-body" style="max-width: 110px;" oninput="recalcKotSettleTotal()" />
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                        <span class="fw-bold text-body-emphasis">Final Amount to Collect</span>
+                        <span class="fw-bold text-saffron fs-4" id="ksFinalEl">₹0.00</span>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold mb-1">Payment Mode</label>
+                    <select id="ksPaymentMode" class="form-select fw-semibold bg-body">
+                        <option value="Cash">💵 Cash Payment</option>
+                        <option value="UPI">📱 UPI / QR Code</option>
+                        <option value="Card">💳 Credit / Debit Card</option>
+                        <option value="Wallet">👛 Customer Wallet</option>
+                    </select>
+                </div>
+
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold mb-1">Guest Name</label>
+                        <input type="text" id="ksCustomerName" class="form-control form-control-sm bg-body" placeholder="Optional" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold mb-1">Mobile No</label>
+                        <input type="tel" id="ksCustomerPhone" maxlength="10" class="form-control form-control-sm bg-body" placeholder="10-digit mobile" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold mb-1">Email (for E-Bill Receipt)</label>
+                        <input type="email" id="ksCustomerEmail" class="form-control form-control-sm bg-body" placeholder="guest@gmail.com" />
+                    </div>
+                </div>
+
+                <div id="ksModalError" class="pos-inline-error d-none mt-3"></div>
+            </div>
+            <div class="modal-footer bg-body-tertiary border-top py-2 px-3 d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-saffron rounded-pill px-4 fw-bold shadow-sm" id="ksConfirmBtn" onclick="submitKotSettlement()">
+                    <i class="bi bi-check2-circle me-1"></i>Complete Payment &amp; Print
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@Html.AntiForgeryToken()
+
+@section Scripts {
+<script>
+let selectedKotType = 'all';
+
+function filterKotType(type, btn) {
+    selectedKotType = type;
+    document.querySelectorAll('.kot-type-btn').forEach(b => {
+        b.classList.remove('active', 'btn-dark');
+        b.classList.add('btn-outline-secondary');
+    });
+    btn.classList.add('active', 'btn-dark');
+    btn.classList.remove('btn-outline-secondary');
+    applyKotFilters();
+}
+
+function applyKotFilters() {
+    const q = (document.getElementById('kotSearchInput')?.value || '').trim().toLowerCase();
+    document.querySelectorAll('.kot-card-wrap').forEach(card => {
+        const matchesType = selectedKotType === 'all' || card.dataset.type === selectedKotType;
+        const matchesSearch = !q || (card.dataset.search || '').includes(q);
+        card.style.display = (matchesType && matchesSearch) ? '' : 'none';
+    });
+}
+
+function openKotSettleModal(orderId, label, sub, tax, custName, custPhone) {
+    document.getElementById('ksOrderId').value = orderId;
+    document.getElementById('ksModalTitle').textContent = `Settle KOT #${orderId}`;
+    document.getElementById('ksModalSubtitle').textContent = `${label} • Guest finished dining, complete payment`;
+    document.getElementById('ksSubEl').dataset.val = Number(sub).toFixed(2);
+    document.getElementById('ksSubEl').textContent = `₹${Number(sub).toFixed(2)}`;
+    document.getElementById('ksTaxEl').dataset.val = Number(tax).toFixed(2);
+    document.getElementById('ksTaxEl').textContent = `₹${Number(tax).toFixed(2)}`;
+    document.getElementById('ksDiscount').value = '0';
+    document.getElementById('ksCustomerName').value = custName || '';
+    document.getElementById('ksCustomerPhone').value = custPhone || '';
+    document.getElementById('ksCustomerEmail').value = '';
+    clearInlineValidation('ksModalError', 'ksCustomerPhone', 'ksCustomerEmail');
+    recalcKotSettleTotal();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('kotSettleModal')).show();
+
+    if (custPhone || custName) {
+        fetch(`/Customer/SearchJson?q=${encodeURIComponent(custPhone || custName)}`)
+            .then(r => r.json())
+            .then(d => {
+                const match = (d.customers || [])[0];
+                if (match && match.email && !document.getElementById('ksCustomerEmail').value) {
+                    document.getElementById('ksCustomerEmail').value = match.email;
+                }
+            })
+            .catch(() => {});
+    }
+}
+
+function recalcKotSettleTotal() {
+    const sub = parseFloat(document.getElementById('ksSubEl').dataset.val || '0');
+    const tax = parseFloat(document.getElementById('ksTaxEl').dataset.val || '0');
+    const disc = Math.max(0, parseFloat(document.getElementById('ksDiscount').value || '0'));
+    document.getElementById('ksFinalEl').textContent = `₹${Math.max(0, sub + tax - disc).toFixed(2)}`;
+}
+
+async function submitKotSettlement() {
+    clearInlineValidation('ksModalError', 'ksCustomerPhone', 'ksCustomerEmail');
+
+    const orderId = parseInt(document.getElementById('ksOrderId').value);
+    const paymentMode = document.getElementById('ksPaymentMode').value;
+    const discount = Math.max(0, parseFloat(document.getElementById('ksDiscount').value || '0'));
+    const nameVal = document.getElementById('ksCustomerName').value.trim() || null;
+    const phoneRaw = document.getElementById('ksCustomerPhone').value.trim();
+    const emailRaw = document.getElementById('ksCustomerEmail').value.trim();
+
+    let phoneVal = null;
+    if (phoneRaw) {
+        const digits = phoneRaw.replace(/\D/g, '');
+        if (!/^[6-9]\d{9}$/.test(digits)) {
+            showInlineValidation('ksModalError', 'Please enter a valid 10-digit Indian mobile number.', 'ksCustomerPhone');
+            return;
+        }
+        phoneVal = digits;
+    }
+
+    let emailVal = null;
+    if (emailRaw) {
+        if (!/^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/.test(emailRaw)) {
+            showInlineValidation('ksModalError', 'Please enter a valid email address.', 'ksCustomerEmail');
+            return;
+        }
+        emailVal = emailRaw;
+    }
+
+    const btn = document.getElementById('ksConfirmBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Settling...';
+
+    try {
+        const resp = await fetch('/Billing/SettleOrder', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'RequestVerificationToken': document.querySelector('[name="__RequestVerificationToken"]')?.value ?? ''
+            },
+            body: JSON.stringify({
+                orderId: orderId,
+                paymentMode: paymentMode,
+                discountAmount: discount,
+                customerName: nameVal,
+                customerPhone: phoneVal,
+                customerEmail: emailVal
+            })
+        });
+        const result = await resp.json();
+        if (result.success) {
+            bootstrap.Modal.getInstance(document.getElementById('kotSettleModal'))?.hide();
+            showPosToast(`KOT #${orderId} settled via ${paymentMode}! Table is now Free.`, 'success', null, 'Bill Settled');
+            openReceiptModal(orderId);
+            // Reload after receipt modal closes so settled card moves to Settled Today
+            document.getElementById('receiptModal')?.addEventListener('hidden.bs.modal', () => location.reload(), { once: true });
+            return;
+        } else {
+            showInlineValidation('ksModalError', result.message || 'Could not settle order.');
+        }
+    } catch (e) {
+        showInlineValidation('ksModalError', 'Network error: ' + e.message);
+    }
+
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Complete Payment &amp; Print';
+}
+</script>
+}

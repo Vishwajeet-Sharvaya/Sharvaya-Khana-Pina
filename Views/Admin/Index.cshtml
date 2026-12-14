@@ -1,0 +1,713 @@
+@model SharvayaPetPooja.Models.DTOs.IntegrationSettingsViewModel
+@{ 
+    ViewData["Title"] = "System & Integration Settings"; 
+    var activeTab = (ViewBag.ActiveTab as string) ?? "outlet";
+}
+
+@section Styles {
+<style>
+.settings-nav-tabs {
+    border-bottom: 2px solid var(--border-subtle);
+    gap: 0.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+}
+.settings-nav-item {
+    padding: 0.65rem 1.25rem;
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    border-radius: 12px 12px 0 0;
+    text-decoration: none;
+    border-bottom: 3px solid transparent;
+    transition: all var(--transition-fast);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.settings-nav-item:hover {
+    color: var(--text-primary);
+    background: var(--bg-surface-secondary);
+}
+.settings-nav-item.active {
+    color: var(--theme-primary);
+    border-bottom-color: var(--theme-primary);
+    background: rgba(var(--theme-primary-rgb), 0.06);
+}
+.integration-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 16px;
+    box-shadow: var(--card-shadow);
+    overflow: hidden;
+}
+.integration-header {
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--bg-surface-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.badge-channel-sms { background: rgba(59, 130, 246, 0.15); color: #3b82f6; border: 1px solid rgba(59, 130, 246, 0.3); }
+.badge-channel-meta { background: rgba(34, 197, 94, 0.15); color: #22c55e; border: 1px solid rgba(34, 197, 94, 0.3); }
+.badge-channel-email { background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3); }
+</style>
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h5 class="fw-bold mb-0 text-body-emphasis">
+            <i class="bi bi-gear-fill text-saffron me-2"></i>Settings &amp; Integrations
+        </h5>
+        <small class="text-muted">Manage restaurant profile, SMS gateways, Meta WhatsApp Cloud API, and Email notifications</small>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="#testModal" data-bs-toggle="modal" class="btn btn-outline-secondary btn-sm rounded-pill px-3 shadow-sm">
+            <i class="bi bi-broadcast me-1 text-saffron"></i>Quick Test
+        </a>
+    </div>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show rounded-4 shadow-sm mb-3" role="alert">
+        <i class="bi bi-check-circle-fill me-2 fs-5"></i>
+        <strong>@TempData["Success"]</strong>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show rounded-4 shadow-sm mb-3" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+        <strong>@TempData["Error"]</strong>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- Tab Navigation -->
+<div class="settings-nav-tabs">
+    <a asp-action="Index" asp-route-tab="outlet" class="settings-nav-item @(activeTab == "outlet" ? "active" : "")">
+        <i class="bi bi-shop"></i> Outlet Profile
+    </a>
+    <a asp-action="Index" asp-route-tab="sms" class="settings-nav-item @(activeTab == "sms" ? "active" : "")">
+        <i class="bi bi-chat-square-text-fill text-primary"></i> SMS Gateway
+        @if (Model.Sms.IsEnabled)
+        {
+            <span class="badge bg-success rounded-pill ms-1" style="font-size:0.65rem;">ACTIVE</span>
+        }
+    </a>
+    <a asp-action="Index" asp-route-tab="meta" class="settings-nav-item @(activeTab == "meta" ? "active" : "")">
+        <i class="bi bi-whatsapp text-success"></i> Meta WhatsApp API
+        @if (Model.Meta.IsEnabled)
+        {
+            <span class="badge bg-success rounded-pill ms-1" style="font-size:0.65rem;">ACTIVE</span>
+        }
+    </a>
+    <a asp-action="Index" asp-route-tab="email" class="settings-nav-item @(activeTab == "email" ? "active" : "")">
+        <i class="bi bi-envelope-at-fill text-warning"></i> Email (SMTP)
+        @if (Model.EmailSettings.IsEnabled)
+        {
+            <span class="badge bg-success rounded-pill ms-1" style="font-size:0.65rem;">ACTIVE</span>
+        }
+    </a>
+    <a asp-action="Index" asp-route-tab="logs" class="settings-nav-item @(activeTab == "logs" ? "active" : "")">
+        <i class="bi bi-clock-history"></i> Transmission Logs
+        <span class="badge bg-body-tertiary text-muted rounded-pill ms-1">@Model.RecentLogs.Count</span>
+    </a>
+</div>
+
+<!-- ================= TAB 1: OUTLET PROFILE ================= -->
+@if (activeTab == "outlet")
+{
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="integration-card">
+                <div class="integration-header">
+                    <div>
+                        <h6 class="fw-bold mb-0 text-body-emphasis"><i class="bi bi-shop me-2 text-saffron"></i>Restaurant Information</h6>
+                        <small class="text-muted">Displayed on POS receipts, customer e-bills, and tax invoices</small>
+                    </div>
+                </div>
+                <div class="card-body p-4">
+                    <form asp-action="UpdateOutlet" method="post">
+                        @Html.AntiForgeryToken()
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small text-body-emphasis">Outlet / Restaurant Name *</label>
+                            <input name="outletName" class="form-control" value="@Model.OutletName" required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small text-body-emphasis">Physical Address</label>
+                            <textarea name="address" class="form-control" rows="2" placeholder="Street, Landmark, City, Pincode">@Model.Address</textarea>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-body-emphasis">Contact Mobile</label>
+                                <input name="phone" class="form-control" value="@Model.Phone" placeholder="+91-9876543210" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-body-emphasis">Official Email</label>
+                                <input name="email" type="email" class="form-control" value="@Model.Email" placeholder="contact@sharvaya.com" />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold small text-body-emphasis">GSTIN Tax Registration Number</label>
+                                <input name="gstNumber" class="form-control text-uppercase" value="@Model.GSTNumber" placeholder="22AAAAA0000A1Z5" />
+                                <div class="form-text text-muted" style="font-size:0.72rem;">Appears automatically on print slips, customer SMS e-bills, and WhatsApp tax receipts.</div>
+                            </div>
+                        </div>
+                        <div class="mt-4 pt-3 border-top d-flex justify-content-end">
+                            <button type="submit" class="btn btn-saffron rounded-pill px-4 shadow-sm">
+                                <i class="bi bi-check-circle me-1"></i>Save Restaurant Profile
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="integration-card mb-3">
+                <div class="integration-header">
+                    <span class="fw-bold small text-body-emphasis"><i class="bi bi-shield-check text-success me-2"></i>Multi-Channel Status</span>
+                </div>
+                <div class="card-body p-3">
+                    <ul class="list-group list-group-flush bg-transparent">
+                        <li class="list-group-item bg-transparent d-flex justify-content-between align-items-center py-2 px-0 border-bottom">
+                            <div>
+                                <i class="bi bi-chat-square-text-fill text-primary me-2"></i>
+                                <span class="fw-semibold small text-body-emphasis">SMS Gateway</span>
+                                <div class="text-muted" style="font-size:0.7rem;">Provider: @Model.Sms.Provider</div>
+                            </div>
+                            <span class="badge rounded-pill @(Model.Sms.IsEnabled ? "bg-success" : "bg-secondary")">@(Model.Sms.IsEnabled ? "Active" : "Disabled")</span>
+                        </li>
+                        <li class="list-group-item bg-transparent d-flex justify-content-between align-items-center py-2 px-0 border-bottom">
+                            <div>
+                                <i class="bi bi-whatsapp text-success me-2"></i>
+                                <span class="fw-semibold small text-body-emphasis">Meta WhatsApp API</span>
+                                <div class="text-muted" style="font-size:0.7rem;">Official Meta Cloud API</div>
+                            </div>
+                            <span class="badge rounded-pill @(Model.Meta.IsEnabled ? "bg-success" : "bg-secondary")">@(Model.Meta.IsEnabled ? "Active" : "Disabled")</span>
+                        </li>
+                        <li class="list-group-item bg-transparent d-flex justify-content-between align-items-center py-2 px-0">
+                            <div>
+                                <i class="bi bi-envelope-at-fill text-warning me-2"></i>
+                                <span class="fw-semibold small text-body-emphasis">Email SMTP</span>
+                                <div class="text-muted" style="font-size:0.7rem;">Host: @Model.EmailSettings.Host</div>
+                            </div>
+                            <span class="badge rounded-pill @(Model.EmailSettings.IsEnabled ? "bg-success" : "bg-secondary")">@(Model.EmailSettings.IsEnabled ? "Active" : "Disabled")</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="integration-card">
+                <div class="integration-header">
+                    <span class="fw-bold small text-body-emphasis"><i class="bi bi-info-circle text-primary me-2"></i>Environment Details</span>
+                </div>
+                <div class="card-body p-3 small">
+                    <table class="table table-sm table-borderless mb-0">
+                        <tr><td class="text-muted">POS Version</td><td class="fw-semibold text-body-emphasis">Sharvaya Khana Pina v2.0 Enterprise</td></tr>
+                        <tr><td class="text-muted">Framework</td><td class="fw-semibold text-body-emphasis">.NET 10 / ASP.NET Core</td></tr>
+                        <tr><td class="text-muted">Logged In User</td><td class="fw-semibold text-body-emphasis">@User.Identity?.Name</td></tr>
+                        <tr><td class="text-muted">User Role</td><td class="fw-semibold text-saffron">@User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value</td></tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ================= TAB 2: SMS GATEWAY ================= -->
+@if (activeTab == "sms")
+{
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <div class="integration-card">
+                <div class="integration-header">
+                    <div>
+                        <h6 class="fw-bold mb-0 text-body-emphasis"><i class="bi bi-chat-square-text-fill text-primary me-2"></i>Transactional SMS Gateway</h6>
+                        <small class="text-muted">Configure Fast2SMS, Twilio, or MSG91 for instant e-bill links and booking SMS</small>
+                    </div>
+                    <span class="badge badge-channel-sms rounded-pill px-3 py-1">SMS DLT Verified</span>
+                </div>
+                <div class="card-body p-4">
+                    <form asp-action="SaveSmsSettings" method="post">
+                        @Html.AntiForgeryToken()
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-body-emphasis">SMS Gateway Provider</label>
+                                <select name="Provider" class="form-select">
+                                    <option value="Fast2SMS" selected="@(Model.Sms.Provider == "Fast2SMS")">Fast2SMS (India Bulk V2)</option>
+                                    <option value="Twilio" selected="@(Model.Sms.Provider == "Twilio")">Twilio REST API</option>
+                                    <option value="MSG91" selected="@(Model.Sms.Provider == "MSG91")">MSG91 Transactional</option>
+                                    <option value="Custom" selected="@(Model.Sms.Provider == "Custom")">Custom HTTP Webhook Gateway</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-body-emphasis">Gateway Enable State</label>
+                                <div class="form-check form-switch pt-2">
+                                    <input class="form-check-input" type="checkbox" name="IsEnabled" value="true" id="smsEnabled" @(Model.Sms.IsEnabled ? "checked" : "") />
+                                    <label class="form-check-label small fw-semibold text-body" for="smsEnabled">Enable SMS Transmission</label>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold small text-body-emphasis">API Key / Authorization Token *</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-body-tertiary"><i class="bi bi-key-fill text-muted"></i></span>
+                                    <input name="ApiKey" type="password" class="form-control" value="@Model.Sms.ApiKey" placeholder="Enter provider API Authorization key..." />
+                                </div>
+                                <div class="form-text text-muted" style="font-size:0.72rem;">Leave as placeholder to operate in instant Simulated Mode for testing.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-body-emphasis">6-Char DLT Sender ID / Header</label>
+                                <input name="SenderId" class="form-control text-uppercase" maxlength="6" value="@Model.Sms.SenderId" placeholder="SHARVY" />
+                                <div class="form-text text-muted" style="font-size:0.7rem;">Govt. DLT approved 6-character sender ID in India.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-body-emphasis">DLT E-Bill Template ID</label>
+                                <input name="TemplateEBill" class="form-control" value="@Model.Sms.TemplateEBill" placeholder="DLT_EBILL_1001" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-body-emphasis">DLT Reservation Template ID</label>
+                                <input name="TemplateReservation" class="form-control" value="@Model.Sms.TemplateReservation" placeholder="DLT_RESV_1002" />
+                            </div>
+
+                            <div class="col-12 pt-2 border-top">
+                                <label class="form-label fw-bold small text-body-emphasis mb-2">Automated SMS Triggers</label>
+                                <div class="d-flex flex-column gap-2">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="SendEBill" value="true" id="smsEbill" @(Model.Sms.SendEBill ? "checked" : "") />
+                                        <label class="form-check-label small text-body" for="smsEbill">Automatically send SMS E-Bill link when checkout is completed</label>
+                                    </div>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="SendReservation" value="true" id="smsResv" @(Model.Sms.SendReservation ? "checked" : "") />
+                                        <label class="form-check-label small text-body" for="smsResv">Automatically send SMS confirmation when table booking is confirmed</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 pt-3 border-top d-flex justify-content-end">
+                            <button type="submit" class="btn btn-saffron rounded-pill px-4 shadow-sm">
+                                <i class="bi bi-save me-1"></i>Save SMS Configuration
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <!-- Test SMS Card -->
+            <div class="integration-card mb-3">
+                <div class="integration-header">
+                    <span class="fw-bold small text-body-emphasis"><i class="bi bi-send text-primary me-2"></i>Send Test SMS</span>
+                </div>
+                <div class="card-body p-3">
+                    <form asp-action="SendTestSms" method="post">
+                        @Html.AntiForgeryToken()
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold text-body-emphasis">Recipient Mobile *</label>
+                            <input name="phone" class="form-control form-control-sm" placeholder="e.g. 9876543210" required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold text-body-emphasis">Test Message</label>
+                            <textarea name="message" class="form-control form-control-sm" rows="2">Sharvaya Khana Pina: Test SMS dispatch from POS system.</textarea>
+                        </div>
+                        <button type="submit" class="btn btn-outline-primary btn-sm rounded-pill w-100 fw-semibold">
+                            <i class="bi bi-send me-1"></i>Dispatch Test SMS
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Provider Guide -->
+            <div class="integration-card">
+                <div class="integration-header">
+                    <span class="fw-bold small text-body-emphasis"><i class="bi bi-lightbulb text-warning me-2"></i>Fast2SMS / DLT Tips</span>
+                </div>
+                <div class="card-body p-3 small text-muted">
+                    <p class="mb-2"><strong>India DLT Mandate:</strong> Commercial SMS in India requires DLT registration (Jio / Airtel / Vodafone) with an approved Sender ID and Entity ID.</p>
+                    <p class="mb-0"><strong>Simulation Mode:</strong> When API key starts with <code>DEMO_</code>, messages are simulated and logged to the transmission history without deducting balance.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ================= TAB 3: META WHATSAPP CLOUD API ================= -->
+@if (activeTab == "meta")
+{
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <div class="integration-card">
+                <div class="integration-header">
+                    <div>
+                        <h6 class="fw-bold mb-0 text-body-emphasis"><i class="bi bi-whatsapp text-success me-2"></i>Meta WhatsApp Cloud API</h6>
+                        <small class="text-muted">Send branded interactive e-bills, PDF receipts, and booking alerts directly to WhatsApp</small>
+                    </div>
+                    <span class="badge badge-channel-meta rounded-pill px-3 py-1">Official Meta API</span>
+                </div>
+                <div class="card-body p-4">
+                    <form asp-action="SaveMetaSettings" method="post">
+                        @Html.AntiForgeryToken()
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-body-emphasis">API Mode</label>
+                                <select name="Provider" class="form-select">
+                                    <option value="MetaCloudAPI" selected>Meta WhatsApp Business Cloud API (Official)</option>
+                                    <option value="Wati">WATI WhatsApp Gateway</option>
+                                    <option value="Interakt">Interakt Business API</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-body-emphasis">Enable WhatsApp Service</label>
+                                <div class="form-check form-switch pt-2">
+                                    <input class="form-check-input" type="checkbox" name="IsEnabled" value="true" id="metaEnabled" @(Model.Meta.IsEnabled ? "checked" : "") />
+                                    <label class="form-check-label small fw-semibold text-body" for="metaEnabled">Enable Meta WhatsApp API</label>
+                                </div>
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold small text-body-emphasis">Meta System User Permanent Access Token *</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-body-tertiary"><i class="bi bi-shield-lock-fill text-muted"></i></span>
+                                    <input name="ApiKey" type="password" class="form-control" value="@Model.Meta.ApiKey" placeholder="EAABwz..." />
+                                </div>
+                                <div class="form-text text-muted" style="font-size:0.72rem;">Obtained from Meta Business Manager &gt; System Users &gt; Generate Token (whatsapp_business_messaging).</div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-body-emphasis">Phone Number ID *</label>
+                                <input name="PhoneNumberId" class="form-control" value="@Model.Meta.PhoneNumberId" placeholder="109876543210987" />
+                                <div class="form-text text-muted" style="font-size:0.7rem;">Found in WhatsApp &gt; API Setup in Meta for Developers portal.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-body-emphasis">WhatsApp Business Account ID (WABA ID)</label>
+                                <input name="WabaId" class="form-control" value="@Model.Meta.WabaId" placeholder="WABA_987654321098765" />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-body-emphasis">Approved E-Bill Template Name</label>
+                                <input name="TemplateEBill" class="form-control" value="@Model.Meta.TemplateEBill" placeholder="restaurant_ebill" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-body-emphasis">Approved Reservation Template Name</label>
+                                <input name="TemplateReservation" class="form-control" value="@Model.Meta.TemplateReservation" placeholder="table_booking_confirmation" />
+                            </div>
+
+                            <div class="col-12 pt-2 border-top">
+                                <label class="form-label fw-bold small text-body-emphasis mb-2">Automated WhatsApp Triggers</label>
+                                <div class="d-flex flex-column gap-2">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="SendEBill" value="true" id="metaEbill" @(Model.Meta.SendEBill ? "checked" : "") />
+                                        <label class="form-check-label small text-body" for="metaEbill">Send WhatsApp digital receipt with breakdown immediately on checkout</label>
+                                    </div>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="SendReservation" value="true" id="metaResv" @(Model.Meta.SendReservation ? "checked" : "") />
+                                        <label class="form-check-label small text-body" for="metaResv">Send WhatsApp confirmation &amp; reminder on table reservation</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 pt-3 border-top d-flex justify-content-end">
+                            <button type="submit" class="btn btn-saffron rounded-pill px-4 shadow-sm">
+                                <i class="bi bi-save me-1"></i>Save Meta API Configuration
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <!-- Test WhatsApp -->
+            <div class="integration-card mb-3">
+                <div class="integration-header">
+                    <span class="fw-bold small text-body-emphasis"><i class="bi bi-whatsapp text-success me-2"></i>Send Test WhatsApp</span>
+                </div>
+                <div class="card-body p-3">
+                    <form asp-action="SendTestWhatsApp" method="post">
+                        @Html.AntiForgeryToken()
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold text-body-emphasis">Recipient Mobile *</label>
+                            <input name="phone" class="form-control form-control-sm" placeholder="e.g. 9876543210" required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold text-body-emphasis">Custom WhatsApp Message</label>
+                            <textarea name="message" class="form-control form-control-sm" rows="3">👋 *Sharvaya Khana Pina*: This is a live test message from your restaurant management system.</textarea>
+                        </div>
+                        <button type="submit" class="btn btn-outline-success btn-sm rounded-pill w-100 fw-semibold">
+                            <i class="bi bi-send me-1"></i>Send Test WhatsApp
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Zero-Setup Direct WhatsApp Feature -->
+            <div class="integration-card">
+                <div class="integration-header">
+                    <span class="fw-bold small text-body-emphasis"><i class="bi bi-lightning-charge-fill text-warning me-2"></i>Zero-Setup wa.me Feature</span>
+                </div>
+                <div class="card-body p-3 small text-muted">
+                    <p class="mb-2"><strong>Instant Fallback Built-in:</strong> Even before adding your Meta Cloud API keys, the POS Billing screen provides an instant <code>wa.me</code> direct button.</p>
+                    <p class="mb-0">Staff can click one button to open customer's WhatsApp chat with pre-filled itemized tax invoice text ready to send!</p>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ================= TAB 4: EMAIL (SMTP) ================= -->
+@if (activeTab == "email")
+{
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <div class="integration-card">
+                <div class="integration-header">
+                    <div>
+                        <h6 class="fw-bold mb-0 text-body-emphasis"><i class="bi bi-envelope-at-fill text-warning me-2"></i>Email (SMTP) Gateway</h6>
+                        <small class="text-muted">Connect Gmail, SendGrid, Amazon SES, or custom SMTP for branded PDF/HTML invoices and Z-Reports</small>
+                    </div>
+                    <span class="badge badge-channel-email rounded-pill px-3 py-1">SMTP Protocol</span>
+                </div>
+                <div class="card-body p-4">
+                    <form asp-action="SaveEmailSettings" method="post">
+                        @Html.AntiForgeryToken()
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-body-emphasis">SMTP Host Server *</label>
+                                <input name="Host" class="form-control" value="@Model.EmailSettings.Host" placeholder="smtp.gmail.com" required />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold small text-body-emphasis">Port *</label>
+                                <input name="Port" type="number" class="form-control" value="@Model.EmailSettings.Port" placeholder="587" required />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold small text-body-emphasis">Security</label>
+                                <div class="form-check form-switch pt-2">
+                                    <input class="form-check-input" type="checkbox" name="EnableSsl" value="true" id="emailSsl" @(Model.EmailSettings.EnableSsl ? "checked" : "") />
+                                    <label class="form-check-label small fw-semibold text-body" for="emailSsl">SSL / TLS</label>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-body-emphasis">Username / Account Email *</label>
+                                <input name="Username" class="form-control" value="@Model.EmailSettings.Username" placeholder="billing@sharvaya.com" required />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-body-emphasis">Password / App Password *</label>
+                                <input name="Password" type="password" class="form-control" placeholder="Enter SMTP password or App Password" />
+                                <div class="form-text text-muted" style="font-size:0.7rem;">Leave blank to preserve current saved password.</div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-body-emphasis">Sender From Email</label>
+                                <input name="FromAddress" class="form-control" value="@Model.EmailSettings.FromAddress" placeholder="billing@sharvaya.com" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-body-emphasis">Sender Display Name</label>
+                                <input name="FromDisplayName" class="form-control" value="@Model.EmailSettings.FromDisplayName" placeholder="Sharvaya Khana Pina" />
+                            </div>
+
+                            <div class="col-12 pt-2 border-top">
+                                <label class="form-label fw-bold small text-body-emphasis mb-2">Automated Email Notifications</label>
+                                <div class="d-flex flex-column gap-2">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="SendEBill" value="true" id="emailEbill" @(Model.EmailSettings.SendEBill ? "checked" : "") />
+                                        <label class="form-check-label small text-body" for="emailEbill">Email branded HTML tax invoice to customer whenever email is provided</label>
+                                    </div>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="SendReservation" value="true" id="emailResv" @(Model.EmailSettings.SendReservation ? "checked" : "") />
+                                        <label class="form-check-label small text-body" for="emailResv">Email booking confirmation calendar invite for table reservations</label>
+                                    </div>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="SendDailyReport" value="true" id="emailReport" @(Model.EmailSettings.SendDailyReport ? "checked" : "") />
+                                        <label class="form-check-label small text-body" for="emailReport">Email Daily Z-Report / Day Close revenue summary to Owner</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold small text-body-emphasis">Owner / Manager Daily Report Recipient Email</label>
+                                <input name="DailyReportRecipient" type="email" class="form-control" value="@Model.EmailSettings.DailyReportRecipient" placeholder="owner@sharvaya.com" />
+                            </div>
+                        </div>
+
+                        <div class="mt-4 pt-3 border-top d-flex justify-content-end">
+                            <button type="submit" class="btn btn-saffron rounded-pill px-4 shadow-sm">
+                                <i class="bi bi-save me-1"></i>Save Email Configuration
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <!-- Test Email -->
+            <div class="integration-card mb-3">
+                <div class="integration-header">
+                    <span class="fw-bold small text-body-emphasis"><i class="bi bi-envelope-check text-warning me-2"></i>Send Test Email</span>
+                </div>
+                <div class="card-body p-3">
+                    <form asp-action="SendTestEmail" method="post">
+                        @Html.AntiForgeryToken()
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold text-body-emphasis">Recipient Email *</label>
+                            <input name="email" type="email" class="form-control form-control-sm" placeholder="e.g. yourname@domain.com" required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold text-body-emphasis">Subject</label>
+                            <input name="subject" class="form-control form-control-sm" value="Sharvaya Khana Pina: Test Email Verification" />
+                        </div>
+                        <button type="submit" class="btn btn-outline-warning text-dark btn-sm rounded-pill w-100 fw-semibold">
+                            <i class="bi bi-send me-1"></i>Dispatch Test Email
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="integration-card">
+                <div class="integration-header">
+                    <span class="fw-bold small text-body-emphasis"><i class="bi bi-google text-danger me-2"></i>Gmail App Password Guide</span>
+                </div>
+                <div class="card-body p-3 small text-muted">
+                    <p class="mb-2">For Gmail, use Google Account &gt; Security &gt; 2-Step Verification &gt; <strong>App Passwords</strong>.</p>
+                    <p class="mb-0">Generate a 16-character App Password for "Mail" and paste it here with Port <code>587</code> and SSL enabled.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ================= TAB 5: TRANSMISSION LOGS ================= -->
+@if (activeTab == "logs")
+{
+    <div class="integration-card">
+        <div class="integration-header">
+            <div>
+                <h6 class="fw-bold mb-0 text-body-emphasis"><i class="bi bi-clock-history me-2 text-saffron"></i>Notification &amp; Dispatch History</h6>
+                <small class="text-muted">Real-time audit log of all transactional SMS, Meta WhatsApp messages, and SMTP emails</small>
+            </div>
+            <a asp-action="Index" asp-route-tab="logs" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                <i class="bi bi-arrow-clockwise me-1"></i>Refresh Log
+            </a>
+        </div>
+        <div class="card-body p-0">
+            @if (Model.RecentLogs.Any())
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="bg-body-tertiary">
+                            <tr>
+                                <th style="font-size:0.75rem;">Time</th>
+                                <th style="font-size:0.75rem;">Channel</th>
+                                <th style="font-size:0.75rem;">Recipient</th>
+                                <th style="font-size:0.75rem;">Message Content</th>
+                                <th style="font-size:0.75rem;">Status</th>
+                                <th style="font-size:0.75rem;">Reference</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var log in Model.RecentLogs)
+                            {
+                                var badgeClass = log.Channel switch {
+                                    "SMS" => "badge-channel-sms",
+                                    "WHATSAPP" => "badge-channel-meta",
+                                    "EMAIL" => "badge-channel-email",
+                                    _ => "bg-secondary text-white"
+                                };
+                                var statusClass = log.Status switch {
+                                    "Sent" => "bg-success",
+                                    "Simulated" => "bg-info text-dark",
+                                    _ => "bg-danger"
+                                };
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold small text-body-emphasis">@log.SentAt.ToString("dd MMM yyyy")</div>
+                                        <div class="text-muted" style="font-size:0.7rem;">@log.SentAt.ToString("hh:mm:ss tt")</div>
+                                    </td>
+                                    <td>
+                                        <span class="badge @badgeClass rounded-pill px-2 py-1">
+                                            @if (log.Channel == "WHATSAPP") { <i class="bi bi-whatsapp me-1"></i> }
+                                            else if (log.Channel == "SMS") { <i class="bi bi-chat-text me-1"></i> }
+                                            else { <i class="bi bi-envelope me-1"></i> }
+                                            @log.Channel
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="fw-semibold text-body-emphasis small">@log.Recipient</div>
+                                        @if (!string.IsNullOrEmpty(log.Subject))
+                                        {
+                                            <div class="text-muted text-truncate" style="max-width:180px;font-size:0.7rem;" title="@log.Subject">@log.Subject</div>
+                                        }
+                                    </td>
+                                    <td>
+                                        <div class="small text-truncate text-body" style="max-width:320px;" title="@log.MessageBody">
+                                            @log.MessageBody
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="badge @statusClass rounded-pill px-2 py-1" style="font-size:0.7rem;">
+                                            @log.Status
+                                        </span>
+                                    </td>
+                                    <td>
+                                        @if (!string.IsNullOrEmpty(log.ReferenceType))
+                                        {
+                                            <span class="badge bg-body-tertiary text-body border rounded-pill px-2">@log.ReferenceType #@log.ReferenceId</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small">—</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div class="empty-state py-5 text-center text-muted">
+                    <i class="bi bi-clock-history" style="font-size:3rem;"></i>
+                    <h6 class="fw-bold mt-2 text-body-emphasis">No Notification Logs Yet</h6>
+                    <p class="text-muted small">Notifications sent for orders, reservations, or tests will appear here in real-time.</p>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+<!-- Quick Test Modal -->
+<div class="modal fade" id="testModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header border-bottom py-3 px-4">
+                <h6 class="modal-title fw-bold text-body-emphasis"><i class="bi bi-broadcast text-saffron me-2"></i>Multi-Channel Dispatch Test</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="text-muted small mb-3">Choose a channel and provide recipient details to verify live dispatch.</p>
+                <div class="d-grid gap-2">
+                    <a asp-action="Index" asp-route-tab="sms" class="btn btn-outline-primary py-2 d-flex align-items-center justify-content-between rounded-3">
+                        <span><i class="bi bi-chat-square-text-fill me-2"></i>Test SMS Gateway</span>
+                        <i class="bi bi-chevron-right"></i>
+                    </a>
+                    <a asp-action="Index" asp-route-tab="meta" class="btn btn-outline-success py-2 d-flex align-items-center justify-content-between rounded-3">
+                        <span><i class="bi bi-whatsapp me-2"></i>Test Meta WhatsApp API</span>
+                        <i class="bi bi-chevron-right"></i>
+                    </a>
+                    <a asp-action="Index" asp-route-tab="email" class="btn btn-outline-warning text-dark py-2 d-flex align-items-center justify-content-between rounded-3">
+                        <span><i class="bi bi-envelope-at-fill me-2"></i>Test SMTP Email</span>
+                        <i class="bi bi-chevron-right"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

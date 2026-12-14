@@ -1,0 +1,400 @@
+@model SharvayaPetPooja.Models.DTOs.QrGuestMenuViewModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Digital Menu — @Model.OutletName</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
+    <style>
+        body { background: #F8FAFC; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding-bottom: 92px; }
+        .qr-header { background: linear-gradient(135deg, #0F766E, #115E59); color: #fff; }
+        .cat-pill { white-space: nowrap; border: 1px solid #E2E8F0; background: #fff; color: #334155; font-weight: 600; font-size: 0.85rem; }
+        .cat-pill.active { background: #0F766E; color: #fff; border-color: #0F766E; }
+        .dish-card { border: 1px solid #E2E8F0; border-radius: 14px; background: #fff; transition: transform 0.12s; }
+        .sticky-cart-bar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 1030; background: #fff; border-top: 1px solid #E2E8F0; box-shadow: 0 -6px 20px rgba(0,0,0,0.08); }
+        .veg-dot { width: 10px; height: 10px; border-radius: 2px; border: 1.5px solid #16A34A; display: inline-flex; align-items: center; justify-content: center; }
+        .veg-dot::after { content: ''; width: 5px; height: 5px; border-radius: 50%; background: #16A34A; }
+        .nonveg-dot { width: 10px; height: 10px; border-radius: 2px; border: 1.5px solid #DC2626; display: inline-flex; align-items: center; justify-content: center; }
+        .nonveg-dot::after { content: ''; width: 5px; height: 5px; border-radius: 50%; background: #DC2626; }
+    </style>
+</head>
+<body>
+    <!-- Top Restaurant & Table Banner -->
+    <div class="qr-header px-3 py-3 shadow-sm sticky-top">
+        <div class="container" style="max-width: 720px;">
+            <div class="d-flex align-items-center justify-content-between gap-2">
+                <div>
+                    <div class="fw-bold fs-5 mb-0">@Model.OutletName</div>
+                    <div class="small opacity-75">Sharvaya Khana Pina &bull; Enjoy Every Bite</div>
+                </div>
+                <div class="text-end">
+                    <span class="badge bg-white text-dark rounded-pill px-3 py-2 fw-bold shadow-sm">
+                        <i class="bi bi-qr-code-scan text-success me-1"></i> Digital Menu
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container py-3" style="max-width: 720px;">
+        @if (Model.IsDineInBlocked)
+        {
+            <div class="alert alert-warning rounded-4 shadow-sm small mb-3 d-flex align-items-center gap-2">
+                <i class="bi bi-exclamation-triangle-fill fs-5 text-warning"></i>
+                <div>
+                    <strong>This table is currently @Model.TableStatus.</strong>
+                    <span>Dine-In ordering is unavailable here right now. You can still place a <strong>Takeaway</strong> order or ask our staff for an available table.</span>
+                </div>
+            </div>
+        }
+        <!-- Live Order Status Banner (if guest placed an order) -->
+        <div id="liveOrderStatusBox" class="mb-3 @(Model.RecentTableRequests.Any() ? "" : "d-none")">
+            @foreach (var req in Model.RecentTableRequests.Take(2))
+            {
+                <div class="alert @(req.RequestStatus == "Confirmed" ? "alert-success" : req.RequestStatus == "Rejected" ? "alert-danger" : "alert-warning") rounded-4 py-2 px-3 mb-2 shadow-sm small d-flex justify-content-between align-items-center" data-qr-req="@req.QrRequestId">
+                    <div>
+                        <strong class="d-block">
+                            @(req.RequestStatus == "PendingConfirmation" ? "⏳ Waiting for Staff Confirmation" : req.RequestStatus == "Confirmed" ? "🔥 Confirmed & Sent to Kitchen!" : "❌ Order Rejected")
+                        </strong>
+                        <span>₹@req.TotalAmount.ToString("N2") &bull; @req.PaymentStatus @(!string.IsNullOrWhiteSpace(req.OrderNumber) ? $"• {req.OrderNumber}" : "")</span>
+                    </div>
+                    <span class="badge bg-dark bg-opacity-10 text-dark">@req.Items.Sum(i => i.Quantity) items</span>
+                </div>
+            }
+        </div>
+
+        <!-- Search + Veg/Non-Veg Filter -->
+        <div class="d-flex flex-wrap flex-sm-nowrap gap-2 mb-3">
+            <div class="input-group input-group-sm shadow-sm rounded-pill overflow-hidden bg-white border flex-grow-1" style="min-width: 160px;">
+                <span class="input-group-text bg-white border-0 text-muted"><i class="bi bi-search"></i></span>
+                <input type="text" id="qrSearch" class="form-control border-0" placeholder="Search dishes..." oninput="filterQrMenu()" />
+            </div>
+            <div class="btn-group btn-group-sm rounded-pill border bg-white p-1 shadow-sm flex-shrink-0">
+                <button type="button" class="btn btn-sm rounded-pill px-2 fw-bold active btn-dark qr-diet-btn" data-diet="all" onclick="setQrDiet('all', this)">All</button>
+                <button type="button" class="btn btn-sm rounded-pill px-2 fw-bold text-success qr-diet-btn" data-diet="veg" onclick="setQrDiet('veg', this)">Veg</button>
+                <button type="button" class="btn btn-sm rounded-pill px-2 fw-bold text-danger qr-diet-btn" data-diet="nonveg" onclick="setQrDiet('nonveg', this)">Non-Veg</button>
+            </div>
+        </div>
+
+        <!-- Category Pills -->
+        <div class="d-flex gap-2 overflow-x-auto pb-2 mb-3">
+            <button type="button" class="btn btn-sm rounded-pill px-3 cat-pill active" onclick="setQrCat(0, this)">All Menu</button>
+            @foreach (var c in Model.Categories)
+            {
+                <button type="button" class="btn btn-sm rounded-pill px-3 cat-pill" onclick="setQrCat(@c.CategoryId, this)">@c.Name</button>
+            }
+        </div>
+
+        <!-- Menu Items List -->
+        <div class="row g-2" id="qrMenuGrid">
+            @foreach (var item in Model.MenuItems)
+            {
+                <div class="col-12 col-sm-6 qr-dish-wrap" data-cat="@item.CategoryId" data-diet="@(item.IsVeg ? "veg" : "nonveg")" data-name="@item.Name.ToLower()">
+                    <div class="dish-card p-3 h-100 d-flex flex-column justify-content-between shadow-sm">
+                        <div>
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <span class="@(item.IsVeg ? "veg-dot" : "nonveg-dot")"></span>
+                                <span class="badge bg-light text-muted border rounded-pill" style="font-size: 0.68rem;">@item.CategoryName</span>
+                            </div>
+                            <div class="fw-bold text-dark mb-1">@item.Name</div>
+                        </div>
+                        <div class="d-flex align-items-center justify-content-between mt-2 pt-2 border-top">
+                            <span class="fw-bold text-success fs-6">₹@item.Price.ToString("N0")</span>
+                            <div class="d-flex align-items-center gap-1" id="qty-ctrl-@item.ItemId">
+                                <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold"
+                                        onclick="updateQrCart(@item.ItemId, '@item.Name.Replace("'", "\\'")', @item.Price, 1)">
+                                    + ADD
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Sticky Bottom Cart Bar -->
+    <div class="sticky-cart-bar p-2 d-none" id="stickyCartBar">
+        <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2" style="max-width: 720px;">
+            <div>
+                <div class="fw-bold text-dark small"><span id="cartCountText">0 items</span> &bull; <span class="text-success fs-6" id="cartTotalText">₹0</span></div>
+                <div class="text-muted" style="font-size: 0.72rem;">Encrypted Dine-In &bull; Incl. 5% GST</div>
+            </div>
+            <button type="button" class="btn btn-success rounded-pill px-4 py-2 fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#qrCheckoutModal">
+                Place Order <i class="bi bi-arrow-right ms-1"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Checkout Modal -->
+    <div class="modal fade" id="qrCheckoutModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header border-bottom">
+                    <h6 class="modal-title fw-bold" id="qrModalTitle"><i class="bi bi-bag-check text-success me-2"></i>Review Your Order</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <!-- Step 1: Cart Review, Notes & Payment -->
+                    <div id="qrStepCart">
+                        <div id="checkoutItemsList" class="mb-3"></div>
+                        <div class="p-2 rounded-3 bg-light border mb-3 small">
+                            <div class="d-flex justify-content-between"><span>Subtotal</span><strong id="chkSub">₹0.00</strong></div>
+                            <div class="d-flex justify-content-between"><span>GST (5%)</span><strong id="chkTax">₹0.00</strong></div>
+                            <div class="d-flex justify-content-between fs-6 fw-bold text-success border-top pt-1 mt-1"><span>Total</span><span id="chkTot">₹0.00</span></div>
+                        </div>
+
+                        <div class="mb-3">
+                            <input type="text" id="qrNotes" class="form-control form-control-sm" placeholder="Cooking notes (e.g. Less spicy, Jain...)" />
+                        </div>
+
+                        <label class="form-label small fw-bold mb-1">Payment Option</label>
+                        <div class="btn-group w-100 mb-2" role="group">
+                            <input type="radio" class="btn-check" name="qrPayMethod" id="payCounter" value="Counter" checked>
+                            <label class="btn btn-outline-secondary btn-sm fw-semibold" for="payCounter">💵 Pay at Counter</label>
+                            <input type="radio" class="btn-check" name="qrPayMethod" id="payOnline" value="Online">
+                            <label class="btn btn-outline-success btn-sm fw-semibold" for="payOnline">📱 Pay Online (UPI)</label>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Ask Customer Name & Mobile Number -->
+                    <div id="qrStepGuest" class="d-none">
+                        <div class="text-center mb-3">
+                            <div class="rounded-circle bg-success bg-opacity-10 text-success d-inline-flex align-items-center justify-content-center mb-2" style="width:48px;height:48px;">
+                                <i class="bi bi-person-badge fs-4"></i>
+                            </div>
+                            <h6 class="fw-bold mb-1">Enter Your Details to Place Order</h6>
+                            <div class="text-muted small">We'll use your name &amp; mobile number to update you on your order.</div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Order Type <span class="text-danger">*</span></label>
+                            <div class="btn-group w-100" role="group">
+                                <input type="radio" class="btn-check" name="qrOrderType" id="qrTypeDineIn" value="DineIn" @(Model.IsDineInBlocked ? "disabled" : "checked")>
+                                <label class="btn btn-outline-success btn-sm fw-semibold py-2 @(Model.IsDineInBlocked ? "opacity-50" : "")" for="qrTypeDineIn">🍽️ Dine In</label>
+                                <input type="radio" class="btn-check" name="qrOrderType" id="qrTypeTakeaway" value="Takeaway" @(Model.IsDineInBlocked ? "checked" : "")>
+                                <label class="btn btn-outline-warning btn-sm fw-semibold py-2" for="qrTypeTakeaway">🛍️ Takeaway</label>
+                            </div>
+                            @if (Model.IsDineInBlocked)
+                            {
+                                <div class="text-warning small mt-1" style="font-size: 0.72rem;"><i class="bi bi-info-circle me-1"></i>Table is @Model.TableStatus — only Takeaway is available.</div>
+                            }
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold" for="qrCustName">Customer Name <span class="text-danger">*</span></label>
+                            <input type="text" id="qrCustName" class="form-control" placeholder="Enter your full name" oninput="this.classList.remove('is-invalid')" />
+                            <div class="invalid-feedback">Please enter your name.</div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold" for="qrCustPhone">Mobile Number <span class="text-danger">*</span></label>
+                            <input type="tel" id="qrCustPhone" class="form-control" maxlength="10" inputmode="numeric" placeholder="Enter 10-digit mobile number" oninput="this.value=this.value.replace(/[^0-9]/g,''); this.classList.remove('is-invalid')" />
+                            <div class="invalid-feedback">Please enter a valid 10-digit mobile number.</div>
+                        </div>
+                    </div>
+
+                    <div id="qrOrderAlert" class="alert alert-danger small py-2 d-none mt-2"></div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-success w-100 rounded-pill py-2 fw-bold" id="qrNextStepBtn" onclick="goToGuestDetailsStep()">
+                        Place Order <i class="bi bi-arrow-right ms-1"></i>
+                    </button>
+                    <div class="d-flex gap-2 w-100 d-none" id="qrConfirmFooterBtns">
+                        <button type="button" class="btn btn-outline-secondary rounded-pill px-3 fw-semibold" onclick="backToCartStep()">
+                            <i class="bi bi-arrow-left"></i> Back
+                        </button>
+                        <button type="button" class="btn btn-success flex-grow-1 rounded-pill py-2 fw-bold" id="qrPlaceBtn" onclick="submitQrOrder()">
+                            Confirm &amp; Place Order
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const QR_TOKEN = '@Model.QrToken';
+        let qrCart = [];
+        let qrCat = 0;
+        let qrDiet = 'all';
+        let idempotencyKey = (crypto.randomUUID ? crypto.randomUUID() : '00000000-0000-4000-8000-' + Date.now().toString().padStart(12, '0'));
+        let activeTrackingId = @(Model.RecentTableRequests.FirstOrDefault()?.QrRequestId ?? 0);
+
+        function setQrCat(catId, btn) {
+            qrCat = catId;
+            document.querySelectorAll('.cat-pill').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            filterQrMenu();
+        }
+
+        function setQrDiet(diet, btn) {
+            qrDiet = diet;
+            document.querySelectorAll('.qr-diet-btn').forEach(b => { b.classList.remove('active', 'btn-dark'); });
+            btn.classList.add('active', 'btn-dark');
+            filterQrMenu();
+        }
+
+        function filterQrMenu() {
+            const q = (document.getElementById('qrSearch')?.value || '').trim().toLowerCase();
+            document.querySelectorAll('.qr-dish-wrap').forEach(el => {
+                const okCat = qrCat === 0 || el.dataset.cat == qrCat;
+                const okDiet = qrDiet === 'all' || el.dataset.diet === qrDiet;
+                const okQ = !q || (el.dataset.name || '').includes(q);
+                el.style.display = (okCat && okDiet && okQ) ? '' : 'none';
+            });
+        }
+
+        function updateQrCart(id, name, price, delta) {
+            const idx = qrCart.findIndex(x => x.id === id);
+            if (idx === -1 && delta > 0) {
+                qrCart.push({ id, name, price, qty: 1 });
+            } else if (idx !== -1) {
+                qrCart[idx].qty += delta;
+                if (qrCart[idx].qty <= 0) qrCart.splice(idx, 1);
+            }
+            renderQrCart(id, name, price);
+        }
+
+        function renderQrCart(changedId, changedName, changedPrice) {
+            // Update individual card button
+            qrCart.forEach(item => {
+                const box = document.getElementById('qty-ctrl-' + item.id);
+                if (box) {
+                    box.innerHTML = `
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-circle" onclick="updateQrCart(${item.id}, '${item.name.replace(/'/g, "\\'")}', ${item.price}, -1)">-</button>
+                        <span class="fw-bold px-2">${item.qty}</span>
+                        <button type="button" class="btn btn-sm btn-success rounded-circle" onclick="updateQrCart(${item.id}, '${item.name.replace(/'/g, "\\'")}', ${item.price}, 1)">+</button>`;
+                }
+            });
+            if (changedId && !qrCart.some(x => x.id === changedId)) {
+                const box = document.getElementById('qty-ctrl-' + changedId);
+                if (box) {
+                    box.innerHTML = `<button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold" onclick="updateQrCart(${changedId}, '${changedName.replace(/'/g, "\\'")}', ${changedPrice}, 1)">+ ADD</button>`;
+                }
+            }
+
+            const totalQty = qrCart.reduce((s, x) => s + x.qty, 0);
+            const sub = qrCart.reduce((s, x) => s + (x.qty * x.price), 0);
+            const tax = +(sub * 0.05).toFixed(2);
+            const tot = +(sub + tax).toFixed(2);
+
+            const bar = document.getElementById('stickyCartBar');
+            bar.classList.toggle('d-none', totalQty === 0);
+            document.getElementById('cartCountText').textContent = `${totalQty} ${totalQty === 1 ? 'item' : 'items'}`;
+            document.getElementById('cartTotalText').textContent = `₹${tot.toFixed(0)}`;
+
+            document.getElementById('chkSub').textContent = `₹${sub.toFixed(2)}`;
+            document.getElementById('chkTax').textContent = `₹${tax.toFixed(2)}`;
+            document.getElementById('chkTot').textContent = `₹${tot.toFixed(2)}`;
+
+            document.getElementById('checkoutItemsList').innerHTML = qrCart.map(x => `
+                <div class="d-flex justify-content-between align-items-center py-1 border-bottom small">
+                    <span><strong>${x.qty}x</strong> ${x.name}</span>
+                    <span class="fw-semibold">₹${(x.qty * x.price).toFixed(0)}</span>
+                </div>`).join('');
+        }
+
+        function goToGuestDetailsStep() {
+            if (qrCart.length === 0) return;
+            document.getElementById('qrStepCart').classList.add('d-none');
+            document.getElementById('qrStepGuest').classList.remove('d-none');
+            document.getElementById('qrNextStepBtn').classList.add('d-none');
+            document.getElementById('qrConfirmFooterBtns').classList.remove('d-none');
+            document.getElementById('qrModalTitle').innerHTML = '<i class="bi bi-person-check text-success me-2"></i>Customer Details';
+            document.getElementById('qrOrderAlert').classList.add('d-none');
+            setTimeout(() => document.getElementById('qrCustName')?.focus(), 120);
+        }
+
+        function backToCartStep() {
+            document.getElementById('qrStepGuest').classList.add('d-none');
+            document.getElementById('qrStepCart').classList.remove('d-none');
+            document.getElementById('qrConfirmFooterBtns').classList.add('d-none');
+            document.getElementById('qrNextStepBtn').classList.remove('d-none');
+            document.getElementById('qrModalTitle').innerHTML = '<i class="bi bi-bag-check text-success me-2"></i>Review Your Order';
+            document.getElementById('qrOrderAlert').classList.add('d-none');
+        }
+
+        document.getElementById('qrCheckoutModal')?.addEventListener('show.bs.modal', backToCartStep);
+
+        async function submitQrOrder() {
+            if (qrCart.length === 0) return;
+            const nameEl = document.getElementById('qrCustName');
+            const phoneEl = document.getElementById('qrCustPhone');
+            const custName = nameEl.value.trim();
+            const custPhone = phoneEl.value.trim();
+
+            let valid = true;
+            if (custName.length < 2) {
+                nameEl.classList.add('is-invalid');
+                valid = false;
+            }
+            if (!/^\d{10}$/.test(custPhone)) {
+                phoneEl.classList.add('is-invalid');
+                valid = false;
+            }
+            if (!valid) return;
+
+            const btn = document.getElementById('qrPlaceBtn');
+            const errEl = document.getElementById('qrOrderAlert');
+            errEl.classList.add('d-none');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Sending...';
+
+            const payMethod = document.querySelector('input[name="qrPayMethod"]:checked')?.value || 'Counter';
+            const orderType = document.querySelector('input[name="qrOrderType"]:checked')?.value || 'DineIn';
+            try {
+                const resp = await fetch('/qr/order', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        token: QR_TOKEN,
+                        idempotencyKey: idempotencyKey,
+                        customerName: custName,
+                        customerPhone: custPhone,
+                        orderType: orderType,
+                        notes: document.getElementById('qrNotes').value.trim(),
+                        paymentMethod: payMethod,
+                        items: qrCart.map(x => ({ itemId: x.id, quantity: x.qty }))
+                    })
+                });
+                const data = await resp.json();
+                if (data.success && data.order) {
+                    activeTrackingId = data.order.qrRequestId;
+                    qrCart = [];
+                    idempotencyKey = (crypto.randomUUID ? crypto.randomUUID() : '00000000-0000-4000-8000-' + Date.now().toString().padStart(12, '0'));
+                    bootstrap.Modal.getInstance(document.getElementById('qrCheckoutModal'))?.hide();
+                    window.location.reload();
+                } else {
+                    errEl.textContent = data.message || 'Could not place order.';
+                    errEl.classList.remove('d-none');
+                }
+            } catch (e) {
+                errEl.textContent = 'Network error: ' + e.message;
+                errEl.classList.remove('d-none');
+            }
+            btn.disabled = false;
+            btn.textContent = 'Confirm & Place Order';
+        }
+
+        // Poll live confirmation status every 6 seconds
+        if (activeTrackingId > 0) {
+            setInterval(async () => {
+                try {
+                    const r = await fetch(`/qr/status/${encodeURIComponent(QR_TOKEN)}/${activeTrackingId}`);
+                    const d = await r.json();
+                    if (d.success && d.order && d.order.requestStatus !== 'PendingConfirmation') {
+                        const card = document.querySelector(`[data-qr-req="${activeTrackingId}"]`);
+                        if (card && card.classList.contains('alert-warning')) {
+                            window.location.reload();
+                        }
+                    }
+                } catch (e) { }
+            }, 6000);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,965 @@
+﻿<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Sharvaya Khana Pina</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <script>
+        function hexToRgbTuple(hex) {
+            const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || '');
+            return m ? `${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}` : '3, 105, 161';
+        }
+        // Apply total Light Theme immediately to prevent flashing
+        (function() {
+            if (localStorage.getItem('spPaletteVer') !== 'nordic-default-v5') {
+                localStorage.setItem('spPaletteVer', 'nordic-default-v5');
+                localStorage.setItem('spFoodTheme', 'nordic');
+                localStorage.removeItem('spPrimaryColor');
+            }
+            localStorage.setItem('spTheme', 'light');
+            const foodTheme = localStorage.getItem('spFoodTheme') || 'nordic';
+            document.documentElement.setAttribute('data-bs-theme', 'light');
+            document.documentElement.setAttribute('data-food-theme', foodTheme);
+
+            const customPrimary = localStorage.getItem('spPrimaryColor');
+            const radius = localStorage.getItem('spRadius');
+            if (customPrimary) {
+                document.documentElement.style.setProperty('--theme-primary', customPrimary);
+                document.documentElement.style.setProperty('--theme-primary-hover', customPrimary);
+                document.documentElement.style.setProperty('--theme-primary-rgb', hexToRgbTuple(customPrimary));
+            }
+            if (radius) document.documentElement.style.setProperty('--theme-radius', radius);
+        })();
+    </script>
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body>
+@{
+    var curCtrl = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var curAct = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+
+    bool isFrontDeskGroup = curCtrl == "Table" || curCtrl == "Reservation" || curCtrl == "OnlineOrders" || curCtrl == "QrManagement" || (curCtrl == "Billing" && curAct == "Orders");
+    bool isKitchenGroup = curCtrl == "Kitchen" || curCtrl == "Menu";
+    bool isInventoryGroup = curCtrl == "Inventory" || curCtrl == "Purchase";
+    bool isBusinessGroup = curCtrl == "Customer" || curCtrl == "Staff" || curCtrl == "Reports" || curCtrl == "AI" || curCtrl == "Admin";
+}
+@if (User.Identity != null && User.Identity.IsAuthenticated)
+{
+    <div class="main-wrapper">
+        <!-- ===== SIDEBAR ===== -->
+        <div class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <a class="sidebar-logo" asp-controller="Dashboard" asp-action="Index">
+                    <span class="brand-mark"><i class="bi bi-cup-hot-fill"></i></span>
+                    <span class="brand-text-wrap">
+                        <div class="brand-title" style="font-size: 0.98rem; line-height: 1.15;">Sharvaya Khana Pina</div>
+                        <div class="brand-sub">Enjoy Every Bite</div>
+                    </span>
+                </a>
+            </div>
+            <nav class="sidebar-nav">
+                <div class="sidebar-section-label">Overview &amp; POS</div>
+                <ul class="nav flex-column">
+                    <li class="nav-item">
+                        <a class="nav-link @(curCtrl == "Dashboard" ? "active" : "")"
+                           asp-controller="Dashboard" asp-action="Index" title="Overview">
+                            <i class="bi bi-speedometer2"></i><span>Overview</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link @(curCtrl == "Billing" && curAct != "Orders" && curAct != "Kot" ? "active" : "")"
+                           asp-controller="Billing" asp-action="Index" title="Counter Billing">
+                            <i class="bi bi-calculator-fill"></i><span>Counter Billing</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link @(curCtrl == "Billing" && curAct == "Kot" ? "active" : "")"
+                           asp-controller="Billing" asp-action="Kot" title="Running KOTs">
+                            <i class="bi bi-fire"></i><span>Running KOTs</span>
+                        </a>
+                    </li>
+                </ul>
+
+                <button class="sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#navGroupFrontDesk" aria-expanded="@(isFrontDeskGroup ? "true" : "false")">
+                    <span>Front Desk &amp; Orders</span>
+                    <i class="bi bi-chevron-down group-chevron"></i>
+                </button>
+                <div class="collapse sidebar-group-collapse @(isFrontDeskGroup ? "show" : "")" id="navGroupFrontDesk">
+                    <ul class="nav flex-column">
+                        <li class="nav-item">
+                            <a class="nav-link @(curCtrl == "Table" ? "active" : "")"
+                               asp-controller="Table" asp-action="Index" title="Floor &amp; Tables">
+                                <i class="bi bi-grid-3x3-gap-fill"></i><span>Floor &amp; Tables</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(curCtrl == "QrManagement" ? "active" : "")"
+                               asp-controller="QrManagement" asp-action="Index" title="Table QR &amp; Guest Orders">
+                                <i class="bi bi-qr-code-scan"></i><span>Table QR Menu</span>
+                                <span class="badge bg-warning text-dark rounded-pill ms-auto d-none" id="sidebarQrPendingBadge" style="font-size: 0.65rem;">0</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(curCtrl == "Reservation" ? "active" : "")"
+                               asp-controller="Reservation" asp-action="Index" title="Table Bookings">
+                                <i class="bi bi-calendar2-check-fill"></i><span>Table Bookings</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(curCtrl == "Billing" && curAct == "Orders" ? "active" : "")"
+                               asp-controller="Billing" asp-action="Orders" title="Orders &amp; Receipts">
+                                <i class="bi bi-receipt"></i><span>Orders &amp; Receipts</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(curCtrl == "OnlineOrders" ? "active" : "")"
+                               asp-controller="OnlineOrders" asp-action="Index" title="Online Delivery">
+                                <i class="bi bi-bag-check-fill"></i><span>Online Delivery</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+
+                <button class="sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#navGroupKitchen" aria-expanded="@(isKitchenGroup ? "true" : "false")">
+                    <span>Kitchen &amp; Menu</span>
+                    <i class="bi bi-chevron-down group-chevron"></i>
+                </button>
+                <div class="collapse sidebar-group-collapse @(isKitchenGroup ? "show" : "")" id="navGroupKitchen">
+                    <ul class="nav flex-column">
+                        <li class="nav-item">
+                            <a class="nav-link @(curCtrl == "Kitchen" ? "active" : "")"
+                               asp-controller="Kitchen" asp-action="Index" title="Kitchen Display">
+                                <i class="bi bi-display"></i><span>Kitchen Display</span>
+                                <span class="kds-live-dot" title="KDS Live"></span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(curCtrl == "Menu" ? "active" : "")"
+                               asp-controller="Menu" asp-action="Index" title="Food &amp; Drink Menu">
+                                <i class="bi bi-book-half"></i><span>Food &amp; Drink Menu</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+
+                <button class="sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#navGroupInventory" aria-expanded="@(isInventoryGroup ? "true" : "false")">
+                    <span>Masters &amp; Inventory</span>
+                    <i class="bi bi-chevron-down group-chevron"></i>
+                </button>
+                <div class="collapse sidebar-group-collapse @(isInventoryGroup ? "show" : "")" id="navGroupInventory">
+                    <ul class="nav flex-column">
+                        <li class="nav-item">
+                            <a class="nav-link @(curCtrl == "Inventory" && curAct == "ProductMaster" ? "active" : "")"
+                               asp-controller="Inventory" asp-action="ProductMaster" title="Product Master">
+                                <i class="bi bi-box-seam"></i><span>Product Master</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(curCtrl == "Inventory" && curAct == "StockPosting" ? "active" : "")"
+                               asp-controller="Inventory" asp-action="StockPosting" title="Stock Posting">
+                                <i class="bi bi-clipboard-check"></i><span>Stock Posting</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(curCtrl == "Inventory" && curAct != "ProductMaster" && curAct != "StockPosting" ? "active" : "")"
+                               asp-controller="Inventory" asp-action="Index" title="Pantry &amp; Stock">
+                                <i class="bi bi-boxes"></i><span>Pantry &amp; Stock</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(curCtrl == "Purchase" ? "active" : "")"
+                               asp-controller="Purchase" asp-action="Index" title="Vendor Purchases">
+                                <i class="bi bi-truck"></i><span>Vendor Purchases</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+
+                <button class="sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#navGroupBusiness" aria-expanded="@(isBusinessGroup ? "true" : "false")">
+                    <span>Guests, Staff &amp; Reports</span>
+                    <i class="bi bi-chevron-down group-chevron"></i>
+                </button>
+                <div class="collapse sidebar-group-collapse @(isBusinessGroup ? "show" : "")" id="navGroupBusiness">
+                    <ul class="nav flex-column">
+                        <li class="nav-item">
+                            <a class="nav-link @(curCtrl == "Customer" ? "active" : "")"
+                               asp-controller="Customer" asp-action="Index" title="Guests &amp; Loyalty">
+                                <i class="bi bi-people-fill"></i><span>Guests &amp; Loyalty</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(curCtrl == "Staff" ? "active" : "")"
+                               asp-controller="Staff" asp-action="Index" title="Staff &amp; Shifts">
+                                <i class="bi bi-person-badge-fill"></i><span>Staff &amp; Shifts</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(curCtrl == "Reports" ? "active" : "")"
+                               asp-controller="Reports" asp-action="Index" title="Sales Reports">
+                                <i class="bi bi-graph-up-arrow"></i><span>Sales Reports</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(curCtrl == "AI" ? "active" : "")"
+                               asp-controller="AI" asp-action="Index" title="Menu &amp; Demand Lab">
+                                <i class="bi bi-lightbulb-fill"></i><span>Menu &amp; Demand Lab</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(curCtrl == "Admin" && curAct != "Branches" ? "active" : "")"
+                               asp-controller="Admin" asp-action="Index" title="Outlet Settings">
+                                <i class="bi bi-sliders"></i><span>Outlet Settings</span>
+                            </a>
+                        </li>
+                        @if (User.IsInRole("SuperAdmin") || User.IsInRole("Admin"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link @(curCtrl == "Admin" && curAct == "Branches" ? "active" : "")"
+                                   asp-controller="Admin" asp-action="Branches" title="Branches &amp; Users">
+                                    <i class="bi bi-diagram-3-fill"></i><span>Branches &amp; Users</span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar">@(User.Identity.Name?.Length > 0 ? User.Identity.Name.Substring(0, 1).ToUpper() : "U")</div>
+                    <div>
+                        <div class="user-name">@User.Identity.Name</div>
+                        <div class="user-role">@User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value</div>
+                    </div>
+                </div>
+                <a asp-controller="Account" asp-action="Logout" class="btn-logout p-1" title="Sign Out">
+                    <i class="bi bi-box-arrow-right"></i>
+                </a>
+            </div>
+        </div>
+
+        <!-- ===== MAIN CONTENT ===== -->
+        <div class="main-content" id="mainContent">
+            <!-- Top Bar -->
+            <div class="topbar">
+                <button class="btn btn-link sidebar-toggle p-2" id="sidebarToggle" title="Toggle sidebar">
+                    <i class="bi bi-list fs-4"></i>
+                </button>
+                <div class="topbar-title text-truncate">@(ViewData["Title"] ?? "Overview")</div>
+
+                <!-- Quick Food-Service Navigation Pills (shown on wide screens) -->
+                <div class="topbar-quick-nav d-none d-xxl-flex">
+                    <a asp-controller="Billing" asp-action="Index" class="topbar-nav-pill @(curCtrl == "Billing" && curAct != "Orders" && curAct != "Kot" ? "active" : "")">
+                        <i class="bi bi-calculator"></i> POS Counter
+                    </a>
+                    <a asp-controller="Billing" asp-action="Kot" class="topbar-nav-pill @(curCtrl == "Billing" && curAct == "Kot" ? "active" : "")">
+                        <i class="bi bi-receipt-cutoff"></i> Running KOT
+                    </a>
+                    <a asp-controller="Table" asp-action="Index" class="topbar-nav-pill @(curCtrl == "Table" ? "active" : "")">
+                        <i class="bi bi-grid-3x3-gap"></i> Tables
+                    </a>
+                    <a asp-controller="Kitchen" asp-action="Index" class="topbar-nav-pill @(curCtrl == "Kitchen" ? "active" : "")">
+                        <i class="bi bi-fire"></i> Kitchen
+                    </a>
+                    <a asp-controller="Reservation" asp-action="Index" class="topbar-nav-pill @(curCtrl == "Reservation" ? "active" : "")">
+                        <i class="bi bi-calendar2-check"></i> Bookings
+                    </a>
+                    <a asp-controller="Billing" asp-action="Orders" class="topbar-nav-pill @(curCtrl == "Billing" && curAct == "Orders" ? "active" : "")">
+                        <i class="bi bi-receipt"></i> Orders
+                    </a>
+                </div>
+
+                <div class="topbar-actions">
+                    @if (User.IsInRole("SuperAdmin"))
+                    {
+                        <div class="dropdown d-none d-md-block" data-no-i18n="true">
+                            <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-lg-3 py-1 d-flex align-items-center gap-1 fw-semibold" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Switch Active Branch / Outlet">
+                                <i class="bi bi-building text-saffron"></i>
+                                <span id="activeOutletLabel" class="text-truncate" style="max-width: 120px;">Outlet #@SharvayaPetPooja.Helpers.OutletContextHelper.GetActiveOutletId(Context)</span>
+                                <i class="bi bi-chevron-down text-muted" style="font-size: 0.68rem;"></i>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end shadow-lg border rounded-4 p-2" id="outletSwitcherMenu" style="min-width: 220px; z-index: 1055;">
+                                <li class="px-2 py-1 small fw-bold text-muted text-uppercase" style="font-size: 0.68rem;">Switch Branch</li>
+                            </ul>
+                        </div>
+                    }
+                    <!-- Language Switcher (English / Hindi / Gujarati / French) -->
+                    <div class="dropdown" data-no-i18n="true">
+                        <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-1 d-flex align-items-center" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Change Language (English / हिन्दी / ગુજરાતી / Français)">
+                            <i class="bi bi-translate text-saffron fs-6"></i>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-lg border rounded-4 p-2" style="min-width: 195px; z-index: 1055;">
+                            <li class="px-2 py-1 mb-1 small fw-bold text-muted text-uppercase" style="font-size: 0.68rem; letter-spacing: 0.04em;">Select Language</li>
+                            <li>
+                                <button type="button" class="dropdown-item rounded-3 py-2 d-flex align-items-center justify-content-between lang-option-item active" data-lang="en" onclick="setAppLanguage('en')">
+                                    <span><strong>English</strong> <small class="text-muted ms-1">EN</small></span>
+                                    <i class="bi bi-check2 text-saffron fw-bold lang-check"></i>
+                                </button>
+                            </li>
+                            <li>
+                                <button type="button" class="dropdown-item rounded-3 py-2 d-flex align-items-center justify-content-between lang-option-item" data-lang="hi" onclick="setAppLanguage('hi')">
+                                    <span><strong>हिन्दी</strong> <small class="text-muted ms-1">Hindi</small></span>
+                                    <i class="bi bi-check2 text-saffron fw-bold lang-check d-none"></i>
+                                </button>
+                            </li>
+                            <li>
+                                <button type="button" class="dropdown-item rounded-3 py-2 d-flex align-items-center justify-content-between lang-option-item" data-lang="gu" onclick="setAppLanguage('gu')">
+                                    <span><strong>ગુજરાતી</strong> <small class="text-muted ms-1">Gujarati</small></span>
+                                    <i class="bi bi-check2 text-saffron fw-bold lang-check d-none"></i>
+                                </button>
+                            </li>
+                            <li>
+                                <button type="button" class="dropdown-item rounded-3 py-2 d-flex align-items-center justify-content-between lang-option-item" data-lang="fr" onclick="setAppLanguage('fr')">
+                                    <span><strong>Français</strong> <small class="text-muted ms-1">French</small></span>
+                                    <i class="bi bi-check2 text-saffron fw-bold lang-check d-none"></i>
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-1 d-flex align-items-center" data-bs-toggle="offcanvas" data-bs-target="#themeCustomizer" title="Switch Theme">
+                        <i class="bi bi-palette2 text-saffron fs-6"></i>
+                    </button>
+
+                    <!-- Persistent Notification Bell Center -->
+                    <div class="dropdown" id="qrBellDropdownWrap" data-no-i18n="true">
+                        <style>
+                            @@media (max-width: 575.98px) {
+                                #qrBellDropdownWrap .dropdown-menu {
+                                    position: fixed !important;
+                                    left: 12px !important;
+                                    right: 12px !important;
+                                    top: 58px !important;
+                                    width: auto !important;
+                                    max-width: none !important;
+                                    transform: none !important;
+                                }
+                            }
+                        </style>
+                        <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-1 position-relative d-flex align-items-center" type="button" id="qrBellBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="Order Notifications">
+                            <i class="bi bi-bell-fill text-saffron fs-6"></i>
+                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none" id="topbarBellBadge" style="font-size: 0.62rem;">0</span>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end shadow-lg border rounded-4 p-0" style="width: 350px; max-width: 92vw; z-index: 1060;">
+                            <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom bg-body-tertiary rounded-top-4">
+                                <span class="fw-bold small text-body-emphasis d-flex align-items-center gap-1">
+                                    <i class="bi bi-bell-fill text-saffron"></i> Notifications
+                                </span>
+                                <div class="d-flex align-items-center gap-2">
+                                    <a asp-controller="QrManagement" asp-action="Index" class="small text-decoration-none fw-semibold">Manage QRs</a>
+                                    <button type="button" class="btn btn-link btn-sm p-0 text-muted small text-decoration-none" onclick="clearQrNotifHistory()">Clear</button>
+                                </div>
+                            </div>
+                            <div id="topbarNotificationList" class="p-2" style="max-height: 380px; overflow-y: auto;">
+                                <div class="text-center text-muted small py-4">No notifications yet.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <span class="topbar-time d-none" id="currentTime"></span>
+
+                    <!-- User Profile & Sign Out Dropdown -->
+                    <div class="dropdown ms-1">
+                        <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-1 d-flex align-items-center gap-1 border" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Account &amp; Profile">
+                            <div class="user-avatar" style="width:26px;height:26px;font-size:0.75rem;">
+                                @(User.Identity.Name?.Length > 0 ? User.Identity.Name.Substring(0, 1).ToUpper() : "U")
+                            </div>
+                            <div class="d-none d-xxl-block text-start pe-1" style="line-height: 1.15;">
+                                <div class="fw-bold text-body-emphasis" style="font-size: 0.8rem;">@User.Identity.Name</div>
+                                <div class="text-muted" style="font-size: 0.65rem;">@User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value</div>
+                            </div>
+                            <i class="bi bi-chevron-down text-muted" style="font-size: 0.68rem;"></i>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-lg border rounded-4 p-2" style="min-width: 230px; z-index: 1050;">
+                            <li class="px-2 py-2 mb-1 border-bottom">
+                                <div class="fw-bold text-body-emphasis">@User.Identity.Name</div>
+                                <div class="text-muted small">@User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value</div>
+                                <div class="mt-2 d-flex gap-1 flex-wrap">
+                                    <span class="badge bg-saffron text-white rounded-pill px-2 py-1" style="font-size:0.7rem;">
+                                        @User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value
+                                    </span>
+                                    <span class="badge bg-body-secondary text-body border rounded-pill px-2 py-1" style="font-size:0.7rem;">
+                                        Outlet #@(User.FindFirst("OutletId")?.Value ?? "1")
+                                    </span>
+                                </div>
+                            </li>
+                            <li><a class="dropdown-item rounded-3 py-2 fw-medium" asp-controller="Dashboard" asp-action="Index"><i class="bi bi-bar-chart-steps me-2 text-saffron"></i>Overview</a></li>
+                            <li><a class="dropdown-item rounded-3 py-2 fw-medium" asp-controller="Menu" asp-action="Index"><i class="bi bi-book-half me-2 text-saffron"></i>Food &amp; Drink Menu</a></li>
+                            <li><a class="dropdown-item rounded-3 py-2 fw-medium" asp-controller="Staff" asp-action="Index"><i class="bi bi-people me-2 text-saffron"></i>Staff &amp; Shifts</a></li>
+                            <li><a class="dropdown-item rounded-3 py-2 fw-medium" asp-controller="Admin" asp-action="Index"><i class="bi bi-sliders me-2 text-saffron"></i>Outlet Settings</a></li>
+                            <li><hr class="dropdown-divider my-1 opacity-10"></li>
+                            <li>
+                                <a class="dropdown-item rounded-3 py-2 text-danger fw-bold d-flex align-items-center" asp-controller="Account" asp-action="Logout">
+                                    <i class="bi bi-box-arrow-right me-2"></i>Sign Out
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page Content -->
+            <div class="page-content">
+                @if (TempData["Success"] != null)
+                {
+                    <div class="alert alert-success alert-dismissible fade show d-flex gap-2 mb-3 shadow-sm" role="alert">
+                        <i class="bi bi-check-circle-fill fs-5 text-success"></i>
+                        <div>@TempData["Success"]</div>
+                        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert"></button>
+                    </div>
+                }
+                @if (TempData["Error"] != null)
+                {
+                    <div class="alert alert-danger alert-dismissible fade show d-flex gap-2 mb-3 shadow-sm" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill fs-5 text-danger"></i>
+                        <div>@TempData["Error"]</div>
+                        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert"></button>
+                    </div>
+                }
+                @RenderBody()
+            </div>
+        </div>
+    </div>
+
+    <!-- Theme Customizer Drawer -->
+    <div class="offcanvas offcanvas-end" tabindex="-1" id="themeCustomizer" aria-labelledby="themeCustomizerLabel">
+        <div class="offcanvas-header border-bottom">
+            <h5 class="offcanvas-title fw-bold d-flex align-items-center gap-2" id="themeCustomizerLabel">
+                <i class="bi bi-palette2 text-saffron"></i>Theme Customizer
+            </h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        </div>
+        <div class="offcanvas-body">
+            <!-- 4 Soft, Clean Light Restaurant Themes -->
+            <h6 class="fw-bold mb-2 small text-uppercase text-muted" style="letter-spacing: 0.5px;">Light Restaurant Themes</h6>
+            <div class="row g-2 mb-4">
+                <div class="col-6">
+                    <button type="button" class="theme-swatch-card" id="preset-basil" onclick="applyFoodTheme('basil', '#0F766E')">
+                        <div class="swatch-dots">
+                            <span class="swatch-dot" style="background:#FFFFFF;"></span>
+                            <span class="swatch-dot" style="background:#F6F8F7;"></span>
+                            <span class="swatch-dot" style="background:#0F766E;"></span>
+                            <span class="swatch-dot" style="background:#CCFBF1;"></span>
+                        </div>
+                        <div class="fw-bold small text-body-emphasis">Fresh Basil</div>
+                        <div class="text-muted" style="font-size:0.72rem;">White &amp; Culinary Teal</div>
+                    </button>
+                </div>
+                <div class="col-6">
+                    <button type="button" class="theme-swatch-card" id="preset-honey" onclick="applyFoodTheme('honey', '#B45309')">
+                        <div class="swatch-dots">
+                            <span class="swatch-dot" style="background:#FFFFFF;"></span>
+                            <span class="swatch-dot" style="background:#FAF8F4;"></span>
+                            <span class="swatch-dot" style="background:#B45309;"></span>
+                            <span class="swatch-dot" style="background:#FEF3C7;"></span>
+                        </div>
+                        <div class="fw-bold small text-body-emphasis">Honey &amp; Oat</div>
+                        <div class="text-muted" style="font-size:0.72rem;">Warm Ivory &amp; Amber</div>
+                    </button>
+                </div>
+                <div class="col-6">
+                    <button type="button" class="theme-swatch-card" id="preset-nordic" onclick="applyFoodTheme('nordic', '#0369A1')">
+                        <div class="swatch-dots">
+                            <span class="swatch-dot" style="background:#FFFFFF;"></span>
+                            <span class="swatch-dot" style="background:#F4F7FA;"></span>
+                            <span class="swatch-dot" style="background:#0369A1;"></span>
+                            <span class="swatch-dot" style="background:#E0F2FE;"></span>
+                        </div>
+                        <div class="fw-bold small text-body-emphasis">Nordic Cafe</div>
+                        <div class="text-muted" style="font-size:0.72rem;">Sky Mist &amp; Ocean</div>
+                    </button>
+                </div>
+                <div class="col-6">
+                    <button type="button" class="theme-swatch-card" id="preset-sage" onclick="applyFoodTheme('sage', '#3F6212')">
+                        <div class="swatch-dots">
+                            <span class="swatch-dot" style="background:#FFFFFF;"></span>
+                            <span class="swatch-dot" style="background:#F5F7F3;"></span>
+                            <span class="swatch-dot" style="background:#3F6212;"></span>
+                            <span class="swatch-dot" style="background:#ECFCCB;"></span>
+                        </div>
+                        <div class="fw-bold small text-body-emphasis">Botanical Sage</div>
+                        <div class="text-muted" style="font-size:0.72rem;">Mint &amp; Olive Herb</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Custom Color Picker -->
+            <h6 class="fw-bold mb-2 small text-uppercase text-muted" style="letter-spacing: 0.5px;">Custom Accent Color</h6>
+            <div class="d-flex align-items-center gap-3 p-2 border rounded-3 mb-4 bg-body-tertiary">
+                <input type="color" id="customColorPicker" class="form-control form-control-color border-0 p-0" value="#0F766E" style="width: 44px; height: 44px; cursor: pointer;">
+                <div>
+                    <div class="fw-semibold small">Choose Custom Color</div>
+                    <small class="text-muted" id="customColorHex">#0F766E</small>
+                </div>
+            </div>
+
+            <!-- Border Radius -->
+            <h6 class="fw-bold mb-2 small text-uppercase text-muted" style="letter-spacing: 0.5px;">UI Corner Style</h6>
+            <div class="btn-group w-100 mb-4" role="group">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="radius-sharp" onclick="setCornerRadius('6px', this)">Sharp (6px)</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm active" id="radius-modern" onclick="setCornerRadius('12px', this)">Modern (12px)</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="radius-round" onclick="setCornerRadius('18px', this)">Round (18px)</button>
+            </div>
+
+            <!-- Reset Button -->
+            <button class="btn btn-outline-danger w-100 mt-2" onclick="resetThemeDefaults()">
+                <i class="bi bi-arrow-counterclockwise me-1"></i>Reset to Default Theme
+            </button>
+        </div>
+    </div>
+}
+else
+{
+    <nav class="navbar navbar-expand-lg border-bottom bg-body-tertiary px-4 py-2 shadow-sm">
+        <div class="container-fluid">
+            <a class="navbar-brand fw-bold d-flex align-items-center gap-2" asp-controller="Home" asp-action="Index">
+                <i class="bi bi-fire text-saffron fs-4"></i>
+                <span class="text-body-emphasis">Sharvaya Khana Pina</span>
+            </a>
+            <div class="d-flex align-items-center gap-2">
+                <a asp-controller="Account" asp-action="Login" class="btn btn-saffron btn-sm rounded-pill px-4 fw-bold shadow-sm">
+                    <i class="bi bi-box-arrow-in-right me-1"></i>Sign In / Login
+                </a>
+            </div>
+        </div>
+    </nav>
+    <div class="container py-4">
+        @RenderBody()
+    </div>
+}
+
+    <!-- ================= MODULE TRANSITION LOADER OVERLAY ================= -->
+    <div id="moduleLoaderOverlay" class="module-loader-overlay d-print-none" aria-hidden="true">
+        <div class="module-loader-card">
+            <div class="module-loader-emblem">
+                <span class="loader-ring loader-ring-outer"></span>
+                <span class="loader-ring loader-ring-inner"></span>
+                <span class="loader-center-badge">
+                    <i class="bi bi-cup-hot-fill"></i>
+                </span>
+            </div>
+            <div class="module-loader-brand">
+                <i class="bi bi-fire text-saffron"></i>
+                <span>Sharvaya <span class="text-saffron">Khana Pina</span></span>
+                <i class="bi bi-fire text-saffron"></i>
+            </div>
+            <div class="module-loader-status" id="moduleLoaderStatus">Loading...</div>
+            <div class="module-loader-track">
+                <span class="module-loader-bar"></span>
+            </div>
+            <div class="module-loader-tagline">ENJOY EVERY BITE</div>
+        </div>
+    </div>
+    <script>
+        (function () {
+            try {
+                const mod = sessionStorage.getItem('spSwitchingModule');
+                if (mod) {
+                    const ov = document.getElementById('moduleLoaderOverlay');
+                    const st = document.getElementById('moduleLoaderStatus');
+                    if (st) st.textContent = mod;
+                    if (ov) ov.classList.add('active');
+                }
+            } catch { }
+        })();
+    </script>
+
+    <!-- ================= GLOBAL TOAST VALIDATION & CONFIRMATION MODAL ================= -->
+    <div id="posToastContainer" class="pos-toast-container" aria-live="polite"></div>
+
+    <div class="modal fade" id="posConfirmModal" tabindex="-1" aria-hidden="true" style="z-index: 1150;">
+        <div class="modal-dialog modal-dialog-centered" style="max-width: 410px;">
+            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+                <div class="modal-header py-3">
+                    <h6 class="modal-title fw-bold d-flex align-items-center gap-2 mb-0">
+                        <i class="bi bi-question-circle-fill text-saffron fs-5"></i><span>Confirm Action</span>
+                    </h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body py-3 px-4">
+                    <p class="mb-0 text-body-emphasis" id="posConfirmMessage">Are you sure you want to continue?</p>
+                </div>
+                <div class="modal-footer py-2 px-3 d-flex justify-content-end gap-2">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger rounded-pill px-4 fw-bold" id="posConfirmOkBtn">Confirm</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= GLOBAL IN-PAGE RECEIPT MODAL ================= -->
+    <div class="modal fade" id="receiptModal" tabindex="-1" aria-labelledby="receiptModalLabel" aria-hidden="true" style="z-index: 1095;">
+        <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+            <div class="modal-content shadow-lg border-0 rounded-4 overflow-hidden">
+                <div class="modal-header bg-light py-2 px-3 border-bottom">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-saffron rounded-circle p-2 d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;">
+                            <i class="bi bi-printer text-white" style="font-size:0.85rem;"></i>
+                        </span>
+                        <div>
+                            <h6 class="modal-title fw-bold text-dark mb-0" id="receiptModalLabel">Thermal Receipt Slip</h6>
+                            <span class="text-muted" style="font-size:0.7rem;" id="receiptSubtitle">Order Print Preview</span>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-0 bg-light d-flex justify-content-center" style="height: 520px; overflow: hidden;">
+                    <iframe id="receiptIframe" src="about:blank" style="width: 100%; height: 100%; border: none; background: #fff;"></iframe>
+                </div>
+                <div class="modal-footer bg-white border-top py-2 px-3 d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" data-bs-dismiss="modal">
+                        <i class="bi bi-x-lg me-1"></i>Close
+                    </button>
+                    <button type="button" class="btn btn-saffron btn-sm rounded-pill px-4 fw-bold shadow-sm" onclick="printReceiptFromModal()">
+                        <i class="bi bi-printer-fill me-1"></i>Print Now
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
+<script src="~/js/i18n.js" asp-append-version="true"></script>
+<script>
+    function openReceiptModal(orderId) {
+        if (!orderId) return;
+        const iframe = document.getElementById('receiptIframe');
+        const sub = document.getElementById('receiptSubtitle');
+        if (sub) sub.textContent = `Order #${orderId} • Tax Invoice Preview`;
+        if (iframe) {
+            iframe.src = `/Billing/Receipt/${orderId}`;
+        }
+        const modalEl = document.getElementById('receiptModal');
+        if (modalEl) {
+            const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            modal.show();
+        }
+    }
+
+    function printReceiptFromModal() {
+        const iframe = document.getElementById('receiptIframe');
+        if (iframe && iframe.contentWindow) {
+            iframe.contentWindow.focus();
+            iframe.contentWindow.print();
+        }
+    }
+    // Live Clock
+    function updateClock() {
+        const el = document.getElementById('currentTime');
+        if (el) {
+            const n = new Date();
+            el.textContent = n.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+        }
+    }
+    updateClock(); setInterval(updateClock, 1000);
+
+    // Sidebar Toggle (Desktop Collapse + Mobile Drawer)
+    const sidebar = document.getElementById('sidebar');
+    const mainContent = document.getElementById('mainContent');
+    document.getElementById('sidebarToggle')?.addEventListener('click', () => {
+        if (window.innerWidth < 992) {
+            sidebar?.classList.toggle('mobile-open');
+        } else {
+            sidebar?.classList.toggle('collapsed');
+            mainContent?.classList.toggle('expanded');
+            localStorage.setItem('sidebarCollapsed', sidebar?.classList.contains('collapsed'));
+        }
+    });
+    if (window.innerWidth >= 992 && localStorage.getItem('sidebarCollapsed') === 'true') {
+        sidebar?.classList.add('collapsed');
+        mainContent?.classList.add('expanded');
+    }
+
+    // SuperAdmin Topbar Outlet Switcher
+    (function () {
+        const menu = document.getElementById('outletSwitcherMenu');
+        const lbl = document.getElementById('activeOutletLabel');
+        if (!menu || !lbl) return;
+        fetch('/Admin/GetOutletsJson')
+            .then(r => r.ok ? r.json() : null)
+            .then(data => {
+                if (!data || !data.outlets) return;
+                data.outlets.forEach(o => {
+                    if (o.outletId === data.activeOutletId) lbl.textContent = o.outletName;
+                    const li = document.createElement('li');
+                    li.innerHTML = `
+                        <form method="post" action="/Admin/SwitchOutlet" class="m-0">
+                            <input type="hidden" name="outletId" value="${o.outletId}" />
+                            <input type="hidden" name="returnUrl" value="${window.location.pathname + window.location.search}" />
+                            <button type="submit" class="dropdown-item rounded-3 py-2 d-flex align-items-center justify-content-between ${o.outletId === data.activeOutletId ? 'active fw-bold' : ''}">
+                                <span>#${o.outletId} ${o.outletName}</span>
+                                ${o.outletId === data.activeOutletId ? '<i class="bi bi-check2 text-saffron"></i>' : ''}
+                            </button>
+                        </form>`;
+                    menu.appendChild(li);
+                });
+            })
+            .catch(() => { });
+    })();
+
+    // Clean Food Theme Customizer Logic
+    function applyFoodTheme(themeId, primaryHex) {
+        document.documentElement.setAttribute('data-food-theme', themeId);
+        // Clear any manual custom color override so CSS theme variables take full effect
+        document.documentElement.style.removeProperty('--theme-primary');
+        document.documentElement.style.removeProperty('--theme-primary-hover');
+        document.documentElement.style.removeProperty('--theme-primary-rgb');
+        document.documentElement.style.removeProperty('--theme-sidebar-bg');
+        document.documentElement.style.removeProperty('--theme-accent');
+
+        localStorage.setItem('spPaletteVer', 'nordic-default-v5');
+        localStorage.setItem('spFoodTheme', themeId);
+        localStorage.removeItem('spPrimaryColor');
+
+        document.querySelectorAll('.theme-swatch-card').forEach(el => el.classList.remove('active'));
+        document.getElementById(`preset-${themeId}`)?.classList.add('active');
+        if (primaryHex && document.getElementById('customColorPicker')) {
+            document.getElementById('customColorPicker').value = primaryHex;
+            document.getElementById('customColorHex').textContent = primaryHex;
+        }
+    }
+
+    document.getElementById('customColorPicker')?.addEventListener('input', (e) => {
+        const val = e.target.value;
+        document.documentElement.style.setProperty('--theme-primary', val);
+        document.documentElement.style.setProperty('--theme-primary-hover', val);
+        document.documentElement.style.setProperty('--theme-primary-rgb', hexToRgbTuple(val));
+        document.getElementById('customColorHex').textContent = val;
+        localStorage.setItem('spPrimaryColor', val);
+        document.querySelectorAll('.theme-swatch-card').forEach(el => el.classList.remove('active'));
+    });
+
+    function setCornerRadius(radius, btn) {
+        document.documentElement.style.setProperty('--theme-radius', radius);
+        localStorage.setItem('spRadius', radius);
+        btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
+    function resetThemeDefaults() {
+        localStorage.removeItem('spPrimaryColor');
+        localStorage.removeItem('spRadius');
+        applyFoodTheme('nordic', '#0369A1');
+        setCornerRadius('10px', document.getElementById('radius-modern'));
+    }
+
+    // Initialize states on load (Always Light Theme)
+    document.documentElement.setAttribute('data-bs-theme', 'light');
+    localStorage.setItem('spTheme', 'light');
+    const activeFoodTheme = localStorage.getItem('spFoodTheme') || 'nordic';
+    document.getElementById(`preset-${activeFoodTheme}`)?.classList.add('active');
+    const themeHexMap = { basil: '#0F766E', honey: '#B45309', nordic: '#0369A1', sage: '#3F6212' };
+    const savedPrimary = localStorage.getItem('spPrimaryColor') || themeHexMap[activeFoodTheme] || '#0369A1';
+    if (document.getElementById('customColorPicker')) document.getElementById('customColorPicker').value = savedPrimary;
+    if (document.getElementById('customColorHex')) document.getElementById('customColorHex').textContent = savedPrimary;
+    // Persistent Notification Bell Center + Live QR Order Confirmation
+    (function () {
+        const sidebarBadge = document.getElementById('sidebarQrPendingBadge');
+        const bellBadge = document.getElementById('topbarBellBadge');
+        const listEl = document.getElementById('topbarNotificationList');
+        const HIST_KEY = 'qr_notif_history_v1';
+        let latestPending = [];
+
+        function getHistory() {
+            try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); } catch { return []; }
+        }
+        function saveHistory(arr) {
+            try { localStorage.setItem(HIST_KEY, JSON.stringify(arr.slice(0, 30))); } catch { }
+        }
+
+        function playQrChime() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                [880, 1174.66].forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.value = freq;
+                    const t = ctx.currentTime + idx * 0.14;
+                    gain.gain.setValueAtTime(0.001, t);
+                    gain.gain.exponentialRampToValueAtTime(0.18, t + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(t);
+                    osc.stop(t + 0.3);
+                });
+            } catch (e) { }
+        }
+
+        function escHtml(s) {
+            return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        function renderNotifications() {
+            if (!listEl) return;
+            const hist = getHistory();
+            const pendingIds = new Set(latestPending.map(x => x.qrRequestId));
+            const past = hist.filter(h => !pendingIds.has(h.qrRequestId));
+
+            if (bellBadge) {
+                const cnt = latestPending.length;
+                bellBadge.textContent = cnt;
+                bellBadge.classList.toggle('d-none', cnt === 0);
+            }
+
+            if (latestPending.length === 0 && past.length === 0) {
+                listEl.innerHTML = '<div class="text-center text-muted small py-4"><i class="bi bi-bell-slash d-block fs-4 opacity-50 mb-1"></i>No notifications yet.</div>';
+                return;
+            }
+
+            let html = '';
+            latestPending.forEach(req => {
+                const itemsTxt = (req.items || []).map(i => `${i.quantity}x ${escHtml(i.itemName)}`).join(', ');
+                const guestTxt = req.customerName ? `${escHtml(req.customerName)}${req.customerPhone ? ' • ' + escHtml(req.customerPhone) : ''}` : 'QR Guest';
+                const isTakeaway = (req.orderType || '').toLowerCase() === 'takeaway';
+                html += `
+                <div class="p-2 mb-2 rounded-3 border border-warning bg-warning bg-opacity-10">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <div class="d-flex align-items-center gap-1">
+                            <span class="badge bg-saffron text-white rounded-pill">Table ${escHtml(req.tableNumber)}</span>
+                            <span class="badge ${isTakeaway ? 'bg-info text-dark' : 'bg-primary bg-opacity-75 text-white'} rounded-pill">${isTakeaway ? 'Takeaway' : 'Dine In'}</span>
+                        </div>
+                        <span class="badge bg-warning text-dark rounded-pill">Awaiting Confirmation</span>
+                    </div>
+                    <div class="small fw-bold text-body-emphasis">${guestTxt}</div>
+                    <div class="small text-muted text-truncate mb-1" title="${itemsTxt}">${itemsTxt}</div>
+                    <div class="d-flex align-items-center justify-content-between pt-1 border-top">
+                        <strong class="text-success small">₹${Number(req.totalAmount || 0).toFixed(0)}</strong>
+                        <div class="d-flex gap-1">
+                            <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 rounded-pill" style="font-size:0.72rem;" onclick="rejectQrOrderFromBell(${req.qrRequestId})">Reject</button>
+                            <button type="button" class="btn btn-success btn-sm py-0 px-2 rounded-pill fw-bold" style="font-size:0.72rem;" onclick="confirmQrOrderFromBell(${req.qrRequestId})">
+                                <i class="bi bi-check2-circle me-1"></i>Confirm &amp; Proceed
+                            </button>
+                        </div>
+                    </div>
+                </div>`;
+            });
+
+            past.forEach(h => {
+                const isOk = h.status === 'Confirmed';
+                html += `
+                <div class="p-2 mb-1 rounded-3 border bg-body-tertiary small">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <strong>Table ${escHtml(h.tableNumber)} • ${escHtml(h.customerName || 'Guest')}</strong>
+                        <span class="badge ${isOk ? 'bg-success bg-opacity-15 text-success' : 'bg-danger bg-opacity-15 text-danger'} rounded-pill" style="font-size:0.65rem;">${escHtml(h.statusLabel || h.status)}</span>
+                    </div>
+                    <div class="text-muted d-flex justify-content-between" style="font-size:0.72rem;">
+                        <span>₹${Number(h.totalAmount || 0).toFixed(0)}</span>
+                        <span>${escHtml(h.time || '')}</span>
+                    </div>
+                </div>`;
+            });
+
+            listEl.innerHTML = html;
+        }
+
+        window.clearQrNotifHistory = function () {
+            localStorage.removeItem(HIST_KEY);
+            renderNotifications();
+        };
+
+        window.confirmQrOrderFromBell = async function (id) {
+            const req = latestPending.find(x => x.qrRequestId === id);
+            const res = await fetch('/QrManagement/ConfirmOrder?qrRequestId=' + id, { method: 'POST' });
+            const d = await res.json();
+            if (d.success) {
+                const hist = getHistory().filter(x => x.qrRequestId !== id);
+                if (req) {
+                    hist.unshift({
+                        qrRequestId: id,
+                        tableNumber: req.tableNumber,
+                        customerName: req.customerName,
+                        totalAmount: req.totalAmount,
+                        status: 'Confirmed',
+                        statusLabel: 'Confirmed • KOT Sent',
+                        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                    });
+                    saveHistory(hist);
+                }
+                if (typeof window.showPosToast === 'function') window.showPosToast(d.message || 'Confirmed & sent to Kitchen KOT.', 'success', null, 'Order Confirmed');
+                checkQrPending();
+                if (window.location.pathname.toLowerCase().startsWith('/qrmanagement')) {
+                    setTimeout(() => window.location.reload(), 700);
+                }
+            } else if (typeof window.showPosToast === 'function') {
+                window.showPosToast(d.message || 'Could not confirm order.', 'danger');
+            }
+        };
+
+        window.rejectQrOrderFromBell = async function (id) {
+            const req = latestPending.find(x => x.qrRequestId === id);
+            const res = await fetch('/QrManagement/RejectOrder?qrRequestId=' + id, { method: 'POST' });
+            const d = await res.json();
+            if (d.success) {
+                const hist = getHistory().filter(x => x.qrRequestId !== id);
+                if (req) {
+                    hist.unshift({
+                        qrRequestId: id,
+                        tableNumber: req.tableNumber,
+                        customerName: req.customerName,
+                        totalAmount: req.totalAmount,
+                        status: 'Rejected',
+                        statusLabel: 'Rejected',
+                        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                    });
+                    saveHistory(hist);
+                }
+                checkQrPending();
+                if (window.location.pathname.toLowerCase().startsWith('/qrmanagement')) {
+                    setTimeout(() => window.location.reload(), 700);
+                }
+            }
+        };
+
+        function checkQrPending() {
+            fetch('/QrManagement/PendingRequestsJson')
+                .then(r => r.ok ? r.json() : null)
+                .then(d => {
+                    if (!d || !d.success) return;
+                    latestPending = d.requests || [];
+                    if (sidebarBadge) {
+                        sidebarBadge.textContent = d.count;
+                        sidebarBadge.classList.toggle('d-none', !(d.count > 0));
+                    }
+                    renderNotifications();
+
+                    if (latestPending.length > 0) {
+                        const maxId = Math.max(...latestPending.map(x => x.qrRequestId || 0));
+                        const prevRaw = sessionStorage.getItem('qr_last_seen_id');
+                        const prevId = prevRaw ? parseInt(prevRaw, 10) : 0;
+
+                        if (prevRaw !== null && maxId > prevId) {
+                            playQrChime();
+                            const bellBtn = document.getElementById('qrBellBtn');
+                            if (bellBtn && typeof bootstrap !== 'undefined') {
+                                bootstrap.Dropdown.getOrCreateInstance(bellBtn).show();
+                            }
+                            if (window.location.pathname.toLowerCase().startsWith('/qrmanagement')) {
+                                setTimeout(() => window.location.reload(), 1200);
+                            }
+                        }
+                        if (maxId > prevId) {
+                            sessionStorage.setItem('qr_last_seen_id', String(maxId));
+                        }
+                    } else if (sessionStorage.getItem('qr_last_seen_id') === null) {
+                        sessionStorage.setItem('qr_last_seen_id', '0');
+                    }
+                })
+                .catch(() => { });
+        }
+
+        renderNotifications();
+        checkQrPending();
+        setInterval(checkQrPending, 5000);
+    })();
+</script>
+<partial name="_AIChatbot" />
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

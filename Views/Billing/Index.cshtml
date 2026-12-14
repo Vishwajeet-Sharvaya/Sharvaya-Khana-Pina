@@ -1,0 +1,1844 @@
+@model SharvayaPetPooja.Models.ViewModels.BillingViewModel
+@{ 
+    ViewData["Title"] = "POS Billing"; 
+
+    // Helper for category/item food emoji
+    string GetFoodIcon(string itemName, string catName, bool isVeg)
+    {
+        var n = itemName.ToLower();
+        var c = catName.ToLower();
+
+        if (n.Contains("biryani") || n.Contains("rice")) return isVeg ? "🍚" : "🍗";
+        if (n.Contains("tikka") || n.Contains("kebab") || n.Contains("65") || n.Contains("fry")) return isVeg ? "🍢" : "🍗";
+        if (n.Contains("fish") || n.Contains("prawn")) return "🐟";
+        if (n.Contains("paneer") || n.Contains("palak") || n.Contains("dal") || n.Contains("curry") || n.Contains("masala") || c.Contains("main")) return isVeg ? "🍲" : "🥘";
+        if (n.Contains("roti") || n.Contains("naan") || n.Contains("paratha") || c.Contains("bread")) return "🫓";
+        if (n.Contains("roll") || n.Contains("starter") || c.Contains("starter")) return "🥗";
+        if (n.Contains("chai") || n.Contains("tea") || n.Contains("coffee") || n.Contains("soda") || n.Contains("lassi") || c.Contains("beverage")) return "🥤";
+        if (n.Contains("ice") || n.Contains("jamun") || n.Contains("kheer") || n.Contains("halwa") || c.Contains("dessert")) return "🍨";
+        return isVeg ? "🥦" : "🍖";
+    }
+
+    string GetCategoryIcon(string catName)
+    {
+        var c = catName.ToLower();
+        if (c.Contains("starter") || c.Contains("appetizer") || c.Contains("snack")) return "🥗";
+        if (c.Contains("main") || c.Contains("curry")) return "🍛";
+        if (c.Contains("bread") || c.Contains("roti") || c.Contains("naan")) return "🫓";
+        if (c.Contains("rice") || c.Contains("biryani")) return "🍚";
+        if (c.Contains("beverage") || c.Contains("drink") || c.Contains("juice")) return "🥤";
+        if (c.Contains("dessert") || c.Contains("sweet") || c.Contains("ice")) return "🍨";
+        return "🍽️";
+    }
+
+    string GetDishSpecialTag(string name, decimal price, bool isVeg)
+    {
+        var n = name.ToLower();
+        if (n.Contains("biryani") || n.Contains("butter chicken") || n.Contains("tikka")) return "⭐ BESTSELLER";
+        if (price >= 300) return "🔥 CHEF PICK";
+        if (price <= 90) return "⚡ QUICK BITE";
+        return "✨ POPULAR";
+    }
+}
+
+<div class="billing-layout">
+    <!-- LEFT: Menu Panel -->
+    <div class="menu-panel">
+        <!-- Top Toolbar: Large Search + AI Quick Order + Orders List -->
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div class="input-group shadow-sm" style="border-radius: 12px; overflow: hidden; flex: 1 1 220px; min-width: 200px;">
+                <span class="input-group-text bg-body border-end-0 text-muted px-3 fs-5"><i class="bi bi-search"></i></span>
+                <input type="text" id="menuSearch" class="form-control border-start-0 bg-body py-2" style="font-size: 1rem;" placeholder="Search dishes..." oninput="searchItems(this.value)" />
+            </div>
+
+            <!-- AI Quick Order Button -->
+            <button type="button" class="btn btn-saffron rounded-pill px-3 py-2 shadow-sm d-flex align-items-center gap-2 text-nowrap fw-bold"
+                    data-bs-toggle="modal" data-bs-target="#smartOrderModal" title="Natural Language Order Builder" style="font-size: 0.94rem;">
+                <i class="bi bi-stars fs-5"></i>
+                <span class="d-none d-sm-inline">AI Quick Order</span>
+            </button>
+
+            <!-- Running Open KOTs Button -->
+            <button type="button" class="btn btn-outline-secondary rounded-pill px-3 py-2 shadow-sm d-flex align-items-center gap-2 text-nowrap fw-bold"
+                    onclick="openRunningOrdersDrawer()" title="View Running Open Tables & KOTs" style="font-size: 0.94rem;">
+                <i class="bi bi-fire text-warning fs-5"></i>
+                <span class="d-none d-md-inline">Running</span>
+                <span class="badge bg-warning text-dark rounded-pill px-2" id="openOrdersBadge">@Model.OpenOrders.Count</span>
+            </button>
+
+            <!-- Orders List Button -->
+            <button type="button" class="btn btn-outline-secondary rounded-pill px-3 py-2 shadow-sm d-flex align-items-center gap-2 text-nowrap fw-bold"
+                    onclick="openRecentOrdersDrawer()" title="View All Recent Orders" style="font-size: 0.94rem;">
+                <i class="bi bi-clock-history text-saffron fs-5"></i>
+                <span class="d-none d-md-inline">Orders</span>
+                <span class="badge bg-saffron text-white rounded-pill px-2" id="recentOrdersBadge">...</span>
+            </button>
+        </div>
+
+        <!-- Category Tabs + Veg / Non-Veg / All Filter -->
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div class="category-tabs px-0 flex-grow-1 mb-0">
+                <button class="category-tab active" onclick="filterCat(0, this)">
+                    <span>🍽️</span> All Menu
+                </button>
+                @foreach (var c in Model.Categories)
+                {
+                    <button class="category-tab" onclick="filterCat(@c.CategoryId, this)">
+                        <span>@GetCategoryIcon(c.Name)</span> @c.Name
+                    </button>
+                }
+            </div>
+
+            <div class="btn-group btn-group-sm rounded-pill border bg-body p-1 shadow-sm flex-shrink-0" role="group" aria-label="Dietary Filter">
+                <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold diet-filter-btn active" data-diet-filter="all" onclick="filterDiet('all', this)">
+                    All
+                </button>
+                <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold diet-filter-btn text-success" data-diet-filter="veg" onclick="filterDiet('veg', this)">
+                    <span class="d-inline-block rounded-circle bg-success me-1" style="width:8px;height:8px;"></span>Veg
+                </button>
+                <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold diet-filter-btn text-danger" data-diet-filter="nonveg" onclick="filterDiet('nonveg', this)">
+                    <span class="d-inline-block rounded-circle bg-danger me-1" style="width:8px;height:8px;"></span>Non-Veg
+                </button>
+            </div>
+        </div>
+
+        <!-- Menu Items Grid -->
+        <div class="row g-3 mt-0 pb-4" id="menuGrid">
+            @foreach (var item in Model.MenuItems)
+            {
+                var icon = GetFoodIcon(item.Name, item.CategoryName, item.IsVeg);
+                <div class="col-12 col-sm-6 col-md-6 col-lg-6 col-xl-4 menu-item-wrapper" data-cat="@item.CategoryId" data-diet="@(item.IsVeg ? "veg" : "nonveg")" data-name="@item.Name.ToLower()" data-code="@(item.ShortCode?.ToLower() ?? "")">
+                    <div class="menu-item-card position-relative" id="dish-card-@item.ItemId" onclick="addItem(@item.ItemId, '@item.Name.Replace("'", "\\'")' , @item.Price, @item.TaxRate, '@(item.IsVeg ? "veg" : "nonveg")')">
+                        <!-- Top Row: Clear Dietary Badge & Tag / Cart Chip -->
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-1 mb-2">
+                            @if (item.IsVeg)
+                            {
+                                <span class="diet-badge diet-badge-veg"><span class="diet-dot"></span> PURE VEG</span>
+                            }
+                            else
+                            {
+                                <span class="diet-badge diet-badge-nonveg"><span class="diet-dot"></span> NON-VEG</span>
+                            }
+                            
+                            <div class="d-flex align-items-center gap-1">
+                                <span class="badge cart-item-chip d-none" id="card-qty-@item.ItemId">0 in cart</span>
+                                <span class="special-tag-badge">@GetDishSpecialTag(item.Name, item.Price, item.IsVeg)</span>
+                            </div>
+                        </div>
+
+                        <!-- Middle Row: Dish Graphic / Emoji and Name -->
+                        <div class="d-flex align-items-center gap-3 my-2">
+                            <div class="dish-emoji-container">
+                                @icon
+                            </div>
+                            <div class="min-w-0 flex-grow-1">
+                                <div class="dish-card-title mb-1" title="@item.Name">@item.Name</div>
+                                <div class="dish-card-cat"><i class="bi bi-tag-fill me-1 opacity-50"></i>@item.CategoryName</div>
+                            </div>
+                        </div>
+
+                        <!-- Bottom Row: Price & Tactile + Add Pill -->
+                        <div class="d-flex align-items-center justify-content-between mt-auto pt-2 border-top border-opacity-10">
+                            <div class="item-price">₹@item.Price.ToString("N0")</div>
+                            <span class="btn-card-add-pill" title="Add to Order">
+                                <i class="bi bi-plus-lg fs-6"></i>
+                                <span>ADD</span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- RIGHT: Order Panel -->
+    <div class="order-panel">
+        <!-- Order Header -->
+        <div class="order-header">
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <span class="fw-bold text-body-emphasis text-nowrap" style="font-size: 1.04rem;" id="orderPanelHeading">
+                        <i class="bi bi-cart3 text-saffron me-1"></i>Current Order
+                    </span>
+                    <span class="badge bg-saffron text-white rounded-pill px-2 py-1 fw-bold text-nowrap" style="font-size: 0.78rem;" id="cartItemCountBadge">0 items</span>
+                </div>
+                <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                    <button type="button" id="exitRunningBtn" class="btn btn-outline-secondary btn-sm rounded-pill px-2 fw-bold text-nowrap d-none" onclick="clearOrder()" title="Start a fresh new order">
+                        <i class="bi bi-plus-lg"></i> New
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2 fw-bold text-saffron d-flex align-items-center gap-1 shadow-sm text-nowrap"
+                            onclick="openCustomerModal('pick')" title="Search Existing / Add Customer">
+                        <i class="bi bi-person-plus"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2 fw-bold text-saffron d-flex align-items-center gap-1 shadow-sm text-nowrap"
+                            onclick="openRunningOrdersDrawer()" title="Open Running Tables & KOTs">
+                        <i class="bi bi-fire"></i> Running
+                    </button>
+                </div>
+            </div>
+
+            <!-- Segmented Order Type Selector -->
+            <div class="btn-group w-100 mb-2 bg-body-tertiary rounded-3" role="group">
+                <input type="radio" class="btn-check" name="orderTypeRadio" id="typeDineIn" value="DineIn" checked onchange="setOrderType('DineIn')">
+                <label class="btn btn-outline-secondary border-0 rounded-2 py-1 fw-bold text-nowrap" for="typeDineIn">🍽️ Dine In</label>
+
+                <input type="radio" class="btn-check" name="orderTypeRadio" id="typeTakeaway" value="Takeaway" onchange="setOrderType('Takeaway')">
+                <label class="btn btn-outline-secondary border-0 rounded-2 py-1 fw-bold text-nowrap" for="typeTakeaway">🛍️ Takeaway</label>
+
+                <input type="radio" class="btn-check" name="orderTypeRadio" id="typeDelivery" value="Delivery" onchange="setOrderType('Delivery')">
+                <label class="btn btn-outline-secondary border-0 rounded-2 py-1 fw-bold text-nowrap" for="typeDelivery">🛵 Delivery</label>
+            </div>
+
+            <!-- Table Selector + Attached Customer Pill (Hidden customer fields managed via Customer Modal / Settlement) -->
+            <input type="hidden" id="customerName" />
+            <input type="hidden" id="customerPhone" />
+            <input type="hidden" id="customerEmail" />
+
+            <div class="row g-1">
+                <div class="col-12" id="tableSelectWrapper">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-body-tertiary border-end-0 text-muted px-2"><i class="bi bi-grid-fill"></i></span>
+                        <select id="tableSelect" class="form-select border-start-0 bg-body py-1 fw-semibold" style="font-size: 0.88rem;" onchange="onTableSelected()">
+                            <option value="">🪑 Select Table (Required for Dine-in)</option>
+                            @foreach (var t in Model.Tables)
+                            {
+                                var runningLabel = t.ActiveOrderId.HasValue ? $" • [OPEN #{t.ActiveOrderId} ₹{(t.ActiveOrderTotal ?? 0):N0}]" : "";
+                                <option value="@t.TableId" data-open-order="@(t.ActiveOrderId?.ToString() ?? "")">
+                                    Table @t.TableNumber — @t.AreaName (@t.Capacity pax)@runningLabel
+                                </option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="col-12 d-none" id="selectedCustomerBar">
+                    <div class="d-flex align-items-center justify-content-between px-2 py-1 rounded-2 border bg-body" style="font-size: 0.8rem;">
+                        <span class="text-truncate fw-semibold text-body-emphasis">
+                            <i class="bi bi-person-check-fill text-saffron me-1"></i><span id="selectedCustomerSummary"></span>
+                        </span>
+                        <button type="button" class="btn btn-link btn-sm text-muted p-0 ms-2 text-decoration-none" onclick="clearSelectedCustomer()" title="Remove customer">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <div id="orderValidationError" class="pos-inline-error d-none mt-1"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- KOT / Order Items List -->
+        <div class="order-items-list" id="orderItemsList">
+            <div class="empty-state text-center py-4 text-muted" id="emptyMsg">
+                <i class="bi bi-cart3 fs-1 text-secondary opacity-50 d-block mb-2" style="font-size: 2.5rem !important;"></i>
+                <div class="fw-bold fs-5 text-body-emphasis mb-1">Your Cart is Empty</div>
+                <div class="text-muted" style="font-size:0.92rem;">Tap any dish card from the menu to build the order</div>
+            </div>
+        </div>
+
+        <!-- AI Smart Pairing / Upsell Recommendations -->
+        <div id="aiUpsellSection" class="px-3 py-2 bg-body-tertiary border-top d-none flex-shrink-0">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+                <span class="badge py-1 px-2 fw-bold rounded-pill" style="background: rgba(var(--theme-primary-rgb), 0.12); color: var(--theme-primary); border: 1px solid rgba(var(--theme-primary-rgb), 0.28); font-size:0.78rem;">
+                    <i class="bi bi-stars me-1"></i>AI Smart Pairings
+                </span>
+                <span class="text-muted fw-semibold" style="font-size:0.78rem;">Frequently Ordered Together</span>
+            </div>
+            <div id="aiUpsellPills" class="d-flex flex-wrap gap-1">
+                <!-- Dynamically injected via JS -->
+            </div>
+        </div>
+
+        <!-- Order Total + KOT / Settlement Actions -->
+        <div class="order-footer">
+            <div class="d-flex justify-content-between align-items-center mb-2 text-muted" style="font-size: 0.88rem;">
+                <span>Subtotal <strong id="subtotalEl" class="text-body-emphasis ms-1">₹0.00</strong></span>
+                <span>GST (5%) <strong id="taxEl" class="text-body-emphasis ms-1">₹0.00</strong></span>
+            </div>
+
+            <!-- Big Prominent Total Banner -->
+            <div class="px-3 py-2 rounded-3 mb-2 d-flex align-items-center justify-content-between gap-2" style="background: rgba(var(--theme-primary-rgb), 0.08); border: 1.5px dashed rgba(var(--theme-primary-rgb), 0.35);">
+                <div>
+                    <div class="fw-bold text-body-emphasis" style="font-size: 0.98rem; line-height: 1.15;" id="totalBannerLabel">Estimated Total</div>
+                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-0 fw-bold" style="font-size: 0.68rem;">Incl. 5% GST • Pay at End</span>
+                </div>
+                <span class="text-saffron fw-bold text-nowrap" style="font-size: 1.55rem; line-height: 1.1; letter-spacing: -0.02em;" id="totalEl">₹0.00</span>
+            </div>
+
+            <!-- New Order Buttons: Send KOT First OR Quick Pay -->
+            <div class="d-flex gap-2" id="newOrderActions">
+                <button class="btn btn-saffron flex-grow-1 fw-bold py-2 shadow-sm d-flex align-items-center justify-content-center gap-2 text-nowrap" id="kotBtn" disabled onclick="placeOrder(false, true)" style="font-size: 1.02rem; border-radius: 10px;" title="Send KOT to Kitchen and keep table running for extra items">
+                    <i class="bi bi-fire"></i>Send KOT
+                </button>
+                <button class="btn btn-outline-secondary fw-bold py-2 px-3 shadow-sm d-flex align-items-center justify-content-center gap-1 text-nowrap" id="payNowBtn" disabled onclick="openQuickPayModal()" style="font-size: 0.94rem; border-radius: 10px;" title="Collect payment immediately and close bill">
+                    <i class="bi bi-wallet2 text-saffron"></i>Pay Now
+                </button>
+                <button class="btn btn-outline-danger px-2 rounded-3 shadow-sm flex-shrink-0" onclick="clearOrder()" title="Clear cart" style="min-width: 42px;">
+                    <i class="bi bi-trash3"></i>
+                </button>
+            </div>
+
+            <!-- Running Open Order Buttons: Send Extra KOT & Final Settlement -->
+            <div class="d-flex gap-2 d-none" id="runningOrderActions">
+                <button class="btn btn-outline-secondary fw-bold py-2 px-3 shadow-sm d-flex align-items-center justify-content-center gap-1 text-nowrap" id="extraKotBtn" disabled onclick="sendExtraKot()" style="font-size: 0.95rem; border-radius: 10px;" title="Send newly added extra items as an add-on KOT">
+                    <i class="bi bi-plus-circle-fill text-saffron"></i>Extra KOT
+                </button>
+                <button class="btn btn-saffron flex-grow-1 fw-bold py-2 shadow-sm d-flex align-items-center justify-content-center gap-2 text-nowrap" id="settleOrderBtn" onclick="openSettleRunningOrder()" style="font-size: 1rem; border-radius: 10px;" title="Complete payment at end and print final bill">
+                    <i class="bi bi-check2-circle"></i>Settle &amp; Pay
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ================= RECENT ORDERS SLIDE-OUT DRAWER ================= -->
+<div class="offcanvas offcanvas-end border-0 shadow-lg" tabindex="-1" id="ordersOffcanvas" style="width: 440px; max-width: 95vw;">
+    <div class="offcanvas-header border-bottom py-3 px-3 bg-body-tertiary">
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-saffron rounded-circle p-2 d-inline-flex align-items-center justify-content-center" style="width:30px;height:30px;">
+                <i class="bi bi-clock-history text-white"></i>
+            </span>
+            <div>
+                <h6 class="offcanvas-title fw-bold text-body-emphasis mb-0">Recent Orders & Bills</h6>
+                <div class="text-muted" style="font-size:0.72rem;">Live bill log & in-page reprint</div>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1" onclick="loadRecentOrders()" title="Refresh Orders">
+                <i class="bi bi-arrow-clockwise"></i>
+            </button>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        </div>
+    </div>
+
+    <!-- Drawer Controls & Filters -->
+    <div class="p-3 bg-body border-bottom">
+        <div class="input-group input-group-sm mb-2 shadow-sm">
+            <span class="input-group-text bg-body-tertiary border-end-0 text-muted"><i class="bi bi-search"></i></span>
+            <input type="text" id="drawerSearch" class="form-control bg-body border-start-0" placeholder="Search order #, customer, table..." oninput="filterDrawerOrders()" />
+        </div>
+        <div class="d-flex gap-1 flex-wrap" id="drawerTypeFilters">
+            <button type="button" class="btn btn-sm btn-dark rounded-pill px-2 py-0 fw-semibold drawer-type-btn active" data-type="all" onclick="setDrawerType('all', this)">All</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0 fw-medium drawer-type-btn" data-type="open" onclick="setDrawerType('open', this)">🔥 Running KOT</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0 fw-medium drawer-type-btn" data-type="DineIn" onclick="setDrawerType('DineIn', this)">DineIn</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0 fw-medium drawer-type-btn" data-type="Takeaway" onclick="setDrawerType('Takeaway', this)">Takeaway</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0 fw-medium drawer-type-btn" data-type="Delivery" onclick="setDrawerType('Delivery', this)">Delivery</button>
+        </div>
+    </div>
+
+    <!-- Orders Feed -->
+    <div class="offcanvas-body p-3 overflow-y-auto" id="drawerOrdersList">
+        <div class="text-center py-5 text-muted">
+            <div class="spinner-border spinner-border-sm text-saffron me-2" role="status"></div>
+            <span class="small">Loading orders...</span>
+        </div>
+    </div>
+</div>
+
+<!-- ================= AI QUICK ORDER MODAL ================= -->
+<div class="modal fade" id="smartOrderModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-body-tertiary border-bottom py-3">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge rounded-circle p-2" style="background: linear-gradient(135deg, #75070C 0%, #4F6815 100%); color: #FFEDAB;">
+                        <i class="bi bi-stars"></i>
+                    </span>
+                    <div>
+                        <h6 class="modal-title fw-bold text-body-emphasis mb-0">AI Quick Natural Language Order</h6>
+                        <div class="text-muted small" style="font-size:0.72rem;">Type or paste text: dishes and quantities are detected automatically</div>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold text-body-emphasis">Enter Customer's Order in Plain Text</label>
+                    <textarea id="smartOrderPrompt" class="form-control bg-body" rows="3" placeholder="e.g. 2 butter chicken, 3 butter naan, and 1 cold coffee" required></textarea>
+                </div>
+                <div class="d-flex flex-wrap gap-1 mb-2">
+                    <span class="text-muted small me-1">Try:</span>
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 rounded-pill" style="font-size:0.72rem;" onclick="setSmartOrderPrompt('2 butter chicken, 3 butter naan and 1 cold coffee')">2 butter chicken, 3 naan, 1 cold coffee</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 rounded-pill" style="font-size:0.72rem;" onclick="setSmartOrderPrompt('1 chicken biryani, 1 paneer tikka, 2 lassi')">1 biryani, 1 paneer tikka, 2 lassi</button>
+                </div>
+                <div id="smartOrderResult" class="d-none mt-3"></div>
+            </div>
+            <div class="modal-footer bg-body-tertiary border-top py-2 px-3">
+                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" id="btnParseSmartOrder" class="btn btn-saffron btn-sm rounded-pill px-3 fw-bold" onclick="executeSmartOrderParse()">
+                    <i class="bi bi-lightning-charge-fill me-1"></i> Parse &amp; Add to Cart
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ================= CUSTOMER SEARCH / ADD NEW MODAL ================= -->
+<div class="modal fade" id="customerPromptModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-body-tertiary border-bottom py-3">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-saffron rounded-circle p-2 d-inline-flex align-items-center justify-content-center" style="width:36px;height:36px;">
+                        <i class="bi bi-person-vcard text-white"></i>
+                    </span>
+                    <div>
+                        <h6 class="modal-title fw-bold text-body-emphasis mb-0">Select or Add Customer</h6>
+                        <div class="text-muted small">Search existing guests or add a new customer for E-Bill &amp; loyalty</div>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <!-- Search Existing Customer -->
+                <div class="mb-3 p-3 rounded-3 bg-body-tertiary border">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <label class="form-label small fw-bold text-body-emphasis mb-0">
+                            <i class="bi bi-search text-saffron me-1"></i>Search Existing Customer
+                        </label>
+                        <span class="badge rounded-pill d-none" id="modalSelectedCustomerChip" style="background: rgba(var(--theme-primary-rgb),0.14); color: var(--theme-primary); border: 1px solid rgba(var(--theme-primary-rgb),0.3); font-size:0.72rem;">
+                            <i class="bi bi-check-circle-fill me-1"></i>Existing Guest Selected
+                        </span>
+                    </div>
+                    <div class="input-group input-group-sm mb-2">
+                        <span class="input-group-text bg-body border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                        <input type="text" id="modalCustomerSearch" class="form-control bg-body border-start-0" placeholder="Search by name, 10-digit mobile, or email..." autocomplete="off" oninput="searchModalCustomers(this.value)" />
+                        <button type="button" class="btn btn-outline-secondary" onclick="resetModalCustomerSelection()" title="Clear search / add new">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
+                    <div id="modalCustomerResults" class="list-group shadow-sm rounded-3 overflow-auto" style="max-height: 155px;">
+                        <!-- Dynamically populated existing guests -->
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <span class="small fw-bold text-uppercase text-muted" style="letter-spacing: 0.04em; font-size: 0.74rem;" id="modalCustomerFormModeLabel">New / Selected Customer Details</span>
+                    <hr class="flex-grow-1 my-0 opacity-25" />
+                </div>
+
+                <div class="row g-2">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold text-body-emphasis mb-1">Customer Name</label>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-body-tertiary"><i class="bi bi-person"></i></span>
+                            <input type="text" id="modalCustomerName" class="form-control bg-body" placeholder="e.g. Rahul Sharma" />
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold text-body-emphasis mb-1">Mobile Number</label>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-body-tertiary"><i class="bi bi-telephone"></i></span>
+                            <input type="tel" id="modalCustomerPhone" maxlength="10" class="form-control bg-body" placeholder="10-digit mobile" />
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-bold text-body-emphasis mb-1">Email Address <span class="text-muted fw-normal">(for Email E-Bill)</span></label>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-body-tertiary"><i class="bi bi-envelope"></i></span>
+                            <input type="email" id="modalCustomerEmail" class="form-control bg-body" placeholder="e.g. guest@gmail.com" />
+                        </div>
+                    </div>
+                </div>
+                <div id="customerPromptError" class="pos-inline-error d-none mt-3"></div>
+            </div>
+            <div class="modal-footer bg-body-tertiary border-top py-2 px-3 d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-3" id="skipCustomerBtn" onclick="skipCustomerAndOrder()">
+                    Skip (Walk-in Guest)
+                </button>
+                <button type="button" class="btn btn-saffron rounded-pill px-4 fw-bold shadow-sm" id="saveCustomerContinueBtn" onclick="confirmCustomerAndOrder()">
+                    <i class="bi bi-check2-circle me-1"></i>Save &amp; Continue
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ================= FINAL BILL SETTLEMENT MODAL (PAY AT END) ================= -->
+<div class="modal fade" id="settleBillModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 460px;">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-body-tertiary border-bottom py-3">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-saffron rounded-circle p-2 d-inline-flex align-items-center justify-content-center" style="width:36px;height:36px;">
+                        <i class="bi bi-receipt-cutoff text-white"></i>
+                    </span>
+                    <div>
+                        <h6 class="modal-title fw-bold text-body-emphasis mb-0" id="settleModalTitle">Final Bill Settlement</h6>
+                        <div class="text-muted small" id="settleModalSubtitle">Complete payment &amp; close table order</div>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="p-3 rounded-3 bg-body-tertiary border mb-3">
+                    <div class="d-flex justify-content-between small text-muted mb-1">
+                        <span>Subtotal</span><strong id="settleSubEl" class="text-body-emphasis">₹0.00</strong>
+                    </div>
+                    <div class="d-flex justify-content-between small text-muted mb-2">
+                        <span>GST (5%)</span><strong id="settleTaxEl" class="text-body-emphasis">₹0.00</strong>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="small text-muted fw-semibold mb-0">Discount (₹)</label>
+                        <input type="number" id="settleDiscountInput" min="0" step="1" value="0" class="form-control form-control-sm text-end bg-body" style="max-width: 110px;" oninput="recalcSettleNetPayable()" />
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                        <span class="fw-bold text-body-emphasis">Final Payable</span>
+                        <span class="fw-bold text-saffron fs-4" id="settleFinalEl">₹0.00</span>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold text-body-emphasis mb-1">Payment Mode</label>
+                    <select id="settlePaymentMode" class="form-select fw-semibold bg-body">
+                        <option value="Cash">💵 Cash Payment</option>
+                        <option value="UPI">📱 UPI / QR Code</option>
+                        <option value="Card">💳 Credit / Debit Card</option>
+                        <option value="Wallet">👛 Customer Wallet</option>
+                    </select>
+                </div>
+
+                <div class="row g-2 mb-1">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold mb-1">Guest Name</label>
+                        <input type="text" id="settleCustomerName" class="form-control form-control-sm bg-body" placeholder="Optional" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold mb-1">Mobile No</label>
+                        <input type="tel" id="settleCustomerPhone" maxlength="10" class="form-control form-control-sm bg-body" placeholder="10-digit mobile" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold mb-1">Email (for E-Bill Receipt)</label>
+                        <input type="email" id="settleCustomerEmail" class="form-control form-control-sm bg-body" placeholder="guest@gmail.com" />
+                    </div>
+                </div>
+
+                <div id="settleModalError" class="pos-inline-error d-none mt-3"></div>
+            </div>
+            <div class="modal-footer bg-body-tertiary border-top py-2 px-3 d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-saffron rounded-pill px-4 fw-bold shadow-sm" id="confirmSettleBtn" onclick="executeSettlement()">
+                    <i class="bi bi-check2-circle me-1"></i>Complete Payment &amp; Print
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ================= ORDER SUCCESS MODAL ================= -->
+<div class="modal fade" id="successModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 430px;">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-body text-center p-4">
+                <div class="mb-3">
+                    <span class="badge bg-success bg-opacity-10 text-success rounded-circle p-3 d-inline-flex align-items-center justify-content-center" style="width:68px;height:68px;" id="successIconWrap">
+                        <i class="bi bi-check2-circle fs-1" id="successIcon"></i>
+                    </span>
+                </div>
+                <h5 class="fw-bold text-body-emphasis mb-1" id="successModalHeading">Order Placed Successfully!</h5>
+                <p class="text-muted small mb-3" id="successModalDesc">Kitchen Order Ticket (KOT) dispatched.</p>
+
+                <div class="p-3 bg-body-tertiary rounded-3 mb-3 text-start small">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">Order Reference:</span>
+                        <strong class="text-body-emphasis" id="successOrderId">#0</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">Bill Amount:</span>
+                        <strong class="text-saffron fs-6" id="successTotal">₹0.00</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">Order Status:</span>
+                        <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25" id="successStatusBadge">KOT Dispatched</span>
+                    </div>
+                    <div class="d-flex justify-content-between d-none mt-1 pt-1 border-top" id="successEmailRow">
+                        <span class="text-muted">E-Bill Email:</span>
+                        <strong class="text-success" id="successEmailText">Sent</strong>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-saffron flex-grow-1 fw-semibold py-2 d-none" id="successAddExtraBtn" onclick="reopenRunningFromSuccess()">
+                        <i class="bi bi-plus-circle me-1"></i>Add Extra / Settle Later
+                    </button>
+                    <button type="button" class="btn btn-saffron flex-grow-1 fw-semibold py-2" id="successPrintBtn" onclick="printFromSuccessModal()">
+                        <i class="bi bi-printer me-1"></i>Print Receipt
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary px-3 py-2 fw-medium" data-bs-dismiss="modal" onclick="clearOrderAndRefresh()">
+                        Done
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .diet-filter-btn {
+        border: 0;
+        background: transparent;
+        transition: all 0.15s ease;
+    }
+    .diet-filter-btn.active[data-diet-filter="all"] {
+        background: var(--theme-primary);
+        color: #FFFFFF !important;
+    }
+    .diet-filter-btn.active[data-diet-filter="veg"] {
+        background: #16A34A;
+        color: #FFFFFF !important;
+    }
+    .diet-filter-btn.active[data-diet-filter="veg"] span {
+        background: #FFFFFF !important;
+    }
+    .diet-filter-btn.active[data-diet-filter="nonveg"] {
+        background: #DC2626;
+        color: #FFFFFF !important;
+    }
+    .diet-filter-btn.active[data-diet-filter="nonveg"] span {
+        background: #FFFFFF !important;
+    }
+
+    /* Category Tabs Horizontal Scroll & Tactile Large Pills */
+    .category-tabs {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        overflow-x: auto;
+        padding: 0.35rem 0 0.65rem 0;
+        margin-bottom: 0.5rem;
+        scrollbar-width: thin;
+        -webkit-overflow-scrolling: touch;
+    }
+    .category-tabs::-webkit-scrollbar { height: 5px; }
+    .category-tabs::-webkit-scrollbar-thumb { background: var(--border-subtle); border-radius: 4px; }
+
+    /* KOT / Settle Button Contrast */
+    #kotBtn:disabled, #settleOrderBtn:disabled {
+        background: rgba(var(--theme-primary-rgb), 0.24) !important;
+        color: rgba(255, 255, 255, 0.72) !important;
+        border: 1px solid rgba(var(--theme-primary-rgb), 0.35) !important;
+        cursor: not-allowed;
+        box-shadow: none !important;
+        opacity: 0.85 !important;
+    }
+    #kotBtn:not(:disabled), #settleOrderBtn:not(:disabled) {
+        background: var(--theme-primary) !important;
+        color: #FFFFFF !important;
+        border: 1px solid transparent !important;
+        box-shadow: 0 4px 14px rgba(var(--theme-primary-rgb), 0.35) !important;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    #kotBtn:not(:disabled):hover, #settleOrderBtn:not(:disabled):hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 24px rgba(var(--theme-primary-rgb), 0.55) !important;
+    }
+</style>
+
+@section Scripts {
+<script>
+let orderItems = [];
+let activeOrderType = 'DineIn';
+let activeRunningOrder = null; // Loaded when adding extra items or settling an Open Order
+let pendingActionAfterCustomer = 'kot'; // 'kot' | 'quickPay'
+let settlementMode = 'running'; // 'running' | 'quickPay'
+let cachedRecentOrders = [];
+let currentDrawerType = 'all';
+let lastBilledOrderId = null;
+
+function setOrderType(type) {
+    activeOrderType = type;
+    const tableWrapper = document.getElementById('tableSelectWrapper');
+    if (tableWrapper) {
+        if (type === 'DineIn') {
+            tableWrapper.classList.remove('d-none');
+        } else {
+            tableWrapper.classList.add('d-none');
+            document.getElementById('tableSelect').value = '';
+            clearInlineValidation('orderValidationError', 'tableSelect');
+        }
+    }
+}
+
+async function onTableSelected() {
+    clearInlineValidation('orderValidationError', 'tableSelect');
+    const sel = document.getElementById('tableSelect');
+    const tableId = sel?.value;
+    if (!tableId) {
+        if (activeRunningOrder) clearOrder(true);
+        return;
+    }
+
+    const opt = sel.selectedOptions[0];
+    const openOrderId = opt?.dataset?.openOrder;
+    if (openOrderId) {
+        await loadRunningOrder(parseInt(openOrderId), parseInt(tableId));
+    } else if (activeRunningOrder) {
+        // Switching to a free table clears previous running order context while keeping staged items if user wants
+        activeRunningOrder = null;
+        renderOrder();
+        updateCardBadges();
+    }
+}
+
+let activeMenuCat = 0;
+let activeMenuDiet = 'all';
+let activeMenuQuery = '';
+
+function applyMenuFilters() {
+    document.querySelectorAll('.menu-item-wrapper').forEach(item => {
+        const matchesCat = activeMenuCat === 0 || item.dataset.cat == activeMenuCat;
+        const matchesDiet = activeMenuDiet === 'all' || item.dataset.diet === activeMenuDiet;
+        const name = item.dataset.name || '';
+        const code = item.dataset.code || '';
+        const matchesSearch = !activeMenuQuery || name.includes(activeMenuQuery) || code.includes(activeMenuQuery);
+        item.style.display = (matchesCat && matchesDiet && matchesSearch) ? 'block' : 'none';
+    });
+}
+
+function filterCat(catId, btn) {
+    activeMenuCat = catId;
+    document.querySelectorAll('.category-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    applyMenuFilters();
+}
+
+function filterDiet(diet, btn) {
+    activeMenuDiet = diet;
+    document.querySelectorAll('.diet-filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    applyMenuFilters();
+}
+
+function searchItems(q) {
+    activeMenuQuery = (q || '').trim().toLowerCase();
+    applyMenuFilters();
+}
+
+function addItem(id, name, price, taxRate, type) {
+    const existing = orderItems.find(x => x.id === id);
+    if (existing) {
+        existing.qty++;
+    } else {
+        orderItems.push({ id, name, price, taxRate, type, qty: 1 });
+    }
+    renderOrder();
+    updateCardBadges();
+}
+
+function updateQty(id, delta) {
+    const item = orderItems.find(x => x.id === id);
+    if (!item) return;
+    item.qty += delta;
+    if (item.qty <= 0) {
+        orderItems = orderItems.filter(x => x.id !== id);
+    }
+    renderOrder();
+    updateCardBadges();
+}
+
+function removeItem(id) {
+    orderItems = orderItems.filter(x => x.id !== id);
+    renderOrder();
+    updateCardBadges();
+}
+
+function clearOrder(keepTableSelection = false) {
+    orderItems = [];
+    activeRunningOrder = null;
+    if (!keepTableSelection) {
+        document.getElementById('tableSelect').value = '';
+    }
+    clearSelectedCustomer();
+    clearInlineValidation('orderValidationError', 'tableSelect', 'customerPhone', 'customerEmail');
+    renderOrder();
+    updateCardBadges();
+}
+
+function clearSelectedCustomer() {
+    document.getElementById('customerName').value = '';
+    document.getElementById('customerPhone').value = '';
+    document.getElementById('customerEmail').value = '';
+    updateSelectedCustomerBadge();
+}
+
+function updateSelectedCustomerBadge() {
+    const n = (document.getElementById('customerName')?.value ?? '').trim();
+    const p = (document.getElementById('customerPhone')?.value ?? '').trim();
+    const e = (document.getElementById('customerEmail')?.value ?? '').trim();
+    const bar = document.getElementById('selectedCustomerBar');
+    const summary = document.getElementById('selectedCustomerSummary');
+    if (!bar || !summary) return;
+    if (n || p || e) {
+        summary.textContent = [n, p, e].filter(Boolean).join(' • ');
+        bar.classList.remove('d-none');
+    } else {
+        summary.textContent = '';
+        bar.classList.add('d-none');
+    }
+}
+
+function clearOrderAndRefresh() {
+    clearOrder();
+    window.location.href = '/Billing';
+}
+
+function updateCardBadges() {
+    // Reset all card chips
+    document.querySelectorAll('.cart-item-chip').forEach(el => {
+        el.classList.add('d-none');
+        el.textContent = '0 in cart';
+    });
+    document.querySelectorAll('.menu-item-card').forEach(el => el.classList.remove('is-in-cart'));
+
+    // Highlight items in cart
+    orderItems.forEach(item => {
+        const chip = document.getElementById(`card-qty-${item.id}`);
+        if (chip) {
+            chip.textContent = `${item.qty} in cart`;
+            chip.classList.remove('d-none');
+        }
+        const card = document.getElementById(`dish-card-${item.id}`);
+        if (card) {
+            card.classList.add('is-in-cart');
+        }
+    });
+
+    const countBadge = document.getElementById('cartItemCountBadge');
+    if (countBadge) {
+        const extraQty = orderItems.reduce((acc, curr) => acc + curr.qty, 0);
+        if (activeRunningOrder) {
+            const existingQty = (activeRunningOrder.items || []).reduce((acc, curr) => acc + curr.quantity, 0);
+            countBadge.textContent = extraQty > 0
+                ? `#${activeRunningOrder.orderId} • ${existingQty} + ${extraQty} new`
+                : `Running #${activeRunningOrder.orderId}`;
+            countBadge.className = 'badge bg-warning text-dark rounded-pill px-2 py-1 fw-bold text-nowrap';
+        } else {
+            countBadge.textContent = `${extraQty} item${extraQty === 1 ? '' : 's'}`;
+            countBadge.className = 'badge bg-saffron text-white rounded-pill px-2 py-1 fw-bold text-nowrap';
+        }
+    }
+}
+
+function renderOrder() {
+    const list = document.getElementById('orderItemsList');
+    const kotBtn = document.getElementById('kotBtn');
+    const payNowBtn = document.getElementById('payNowBtn');
+    const extraKotBtn = document.getElementById('extraKotBtn');
+    const newActions = document.getElementById('newOrderActions');
+    const runActions = document.getElementById('runningOrderActions');
+    const exitRunBtn = document.getElementById('exitRunningBtn');
+    const headingEl = document.getElementById('orderPanelHeading');
+    const totalLabelEl = document.getElementById('totalBannerLabel');
+    if (!list) return;
+
+    const isRunning = activeRunningOrder !== null;
+    newActions?.classList.toggle('d-none', isRunning);
+    runActions?.classList.toggle('d-none', !isRunning);
+    exitRunBtn?.classList.toggle('d-none', !isRunning);
+
+    if (headingEl) {
+        headingEl.innerHTML = isRunning
+            ? `<i class="bi bi-fire text-warning me-1"></i>Running Order`
+            : `<i class="bi bi-cart3 text-saffron me-1"></i>Current Order`;
+    }
+    if (totalLabelEl) {
+        totalLabelEl.textContent = isRunning ? 'Running Bill Total' : 'Estimated Total';
+    }
+
+    let html = '';
+
+    // 1. Show Existing Sent KOT Items if Running Order loaded
+    let runSub = 0;
+    let runTax = 0;
+    if (isRunning) {
+        runSub = Number(activeRunningOrder.subTotal || 0);
+        runTax = Number(activeRunningOrder.taxAmount || 0);
+        const existingItems = activeRunningOrder.items || [];
+
+        html += `
+        <div class="p-2 rounded-3 mb-2 border" style="background: var(--bg-surface-secondary);">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+                <span class="fw-bold text-body-emphasis" style="font-size:0.84rem;">
+                    <i class="bi bi-check2-all text-success me-1"></i>Sent to Kitchen (${existingItems.reduce((a,b) => a + b.quantity, 0)} items)
+                </span>
+                <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25" style="font-size:0.7rem;">
+                    ${activeRunningOrder.tableNumber ? 'Table ' + activeRunningOrder.tableNumber : activeRunningOrder.orderType}
+                </span>
+            </div>`;
+
+        existingItems.forEach(ei => {
+            const stCls = ei.kotStatus === 'Ready' || ei.kotStatus === 'Served'
+                ? 'text-success'
+                : ei.kotStatus === 'Preparing' ? 'text-warning-emphasis' : 'text-muted';
+            html += `
+            <div class="d-flex align-items-center justify-content-between py-1 border-top border-opacity-10" style="font-size:0.84rem;">
+                <div class="text-truncate pe-2">
+                    <span class="fw-bold">${ei.quantity}×</span> ${ei.itemName}
+                    <small class="${stCls} ms-1">(${ei.kotStatus})</small>
+                </div>
+                <span class="fw-semibold text-body-emphasis text-nowrap">₹${(ei.quantity * ei.unitPrice).toFixed(0)}</span>
+            </div>`;
+        });
+        html += `</div>`;
+    }
+
+    // 2. Show New / Extra Items staged in cart
+    let extraSub = 0;
+    let extraTax = 0;
+
+    if (orderItems.length === 0) {
+        if (!isRunning) {
+            html = `
+                <div class="empty-state text-center py-4 text-muted" id="emptyMsg">
+                    <i class="bi bi-cart3 fs-1 text-secondary opacity-50 d-block mb-2" style="font-size: 2.5rem !important;"></i>
+                    <div class="fw-bold fs-5 text-body-emphasis mb-1">Your Cart is Empty</div>
+                    <div class="text-muted" style="font-size:0.92rem;">Tap dishes from menu, then Send KOT to Kitchen</div>
+                </div>`;
+        } else {
+            html += `
+                <div class="text-center py-3 px-2 rounded-3 border border-dashed text-muted" style="font-size:0.86rem;">
+                    <i class="bi bi-plus-circle text-saffron me-1"></i>Tap any menu dish to add extra items, or click <strong>Settle &amp; Pay</strong> when guest finishes.
+                </div>`;
+        }
+    } else {
+        if (isRunning) {
+            html += `<div class="small fw-bold text-saffron mb-1"><i class="bi bi-plus-circle-fill me-1"></i>Extra Items (Pending KOT)</div>`;
+        }
+
+        orderItems.forEach(item => {
+            const itemTotal = item.price * item.qty;
+            extraSub += itemTotal;
+            extraTax += itemTotal * (item.taxRate / 100);
+
+            html += `
+            <div class="cart-item-row">
+                <span class="${item.type === 'veg' ? 'diet-badge diet-badge-veg p-1' : 'diet-badge diet-badge-nonveg p-1'} flex-shrink-0" style="border-radius:50%; width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center;">
+                    <span class="diet-dot" style="width:7px; height:7px;"></span>
+                </span>
+                <div class="flex-grow-1 min-w-0">
+                    <div class="fw-bold text-body-emphasis text-truncate" style="font-size: 1rem;" title="${item.name}">${item.name}</div>
+                    <div class="text-muted" style="font-size: 0.82rem;">₹${item.price.toFixed(0)} each</div>
+                </div>
+                <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                    <button type="button" class="qty-btn" onclick="updateQty(${item.id}, -1)">−</button>
+                    <span class="fw-bold px-1" style="font-size: 1rem; min-width: 24px; text-align: center;">${item.qty}</span>
+                    <button type="button" class="qty-btn" onclick="updateQty(${item.id}, 1)">+</button>
+                </div>
+                <div class="fw-bold text-saffron text-end flex-shrink-0" style="font-size: 1.04rem; min-width: 52px;">₹${itemTotal.toFixed(0)}</div>
+                <button type="button" class="btn btn-link text-danger p-1 flex-shrink-0" onclick="removeItem(${item.id})" title="Remove item">
+                    <i class="bi bi-trash3"></i>
+                </button>
+            </div>`;
+        });
+    }
+
+    list.innerHTML = html;
+
+    const totalSub = runSub + extraSub;
+    const totalTax = runTax + extraTax;
+    const grandTotal = totalSub + totalTax;
+
+    document.getElementById('subtotalEl').textContent = `₹${totalSub.toFixed(2)}`;
+    document.getElementById('taxEl').textContent = `₹${totalTax.toFixed(2)}`;
+    document.getElementById('totalEl').textContent = `₹${grandTotal.toFixed(2)}`;
+
+    if (kotBtn) kotBtn.disabled = orderItems.length === 0;
+    if (payNowBtn) payNowBtn.disabled = orderItems.length === 0;
+    if (extraKotBtn) extraKotBtn.disabled = orderItems.length === 0;
+
+    if (orderItems.length > 0) {
+        loadSmartUpsell();
+    } else {
+        document.getElementById('aiUpsellSection')?.classList.add('d-none');
+    }
+    updateCardBadges();
+}
+
+let upsellDebounceTimer = null;
+function loadSmartUpsell() {
+    clearTimeout(upsellDebounceTimer);
+    upsellDebounceTimer = setTimeout(async () => {
+        const section = document.getElementById('aiUpsellSection');
+        const container = document.getElementById('aiUpsellPills');
+        if (!section || !container || orderItems.length === 0) return;
+
+        try {
+            const itemIds = orderItems.map(x => x.id);
+            const resp = await fetch('/AI/GetSmartUpsell', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ cartItemIds: itemIds })
+            });
+            const data = await resp.json();
+            if (data.success && data.items && data.items.length > 0) {
+                let html = '';
+                data.items.forEach(item => {
+                    const vegClass = item.isVeg ? 'veg-indicator' : 'nonveg-indicator';
+                    html += `
+                        <button type="button" class="btn btn-outline-secondary rounded-pill py-1 px-3 d-flex align-items-center gap-2 shadow-sm text-body-emphasis fw-bold"
+                                style="font-size:0.88rem;" onclick="addItem(${item.itemId}, '${item.name.replace(/'/g, "\\'")}', ${item.price}, 5.0, '${item.isVeg ? "veg" : "nonveg"}')"
+                                title="${item.reason}">
+                            <span class="${item.isVeg ? 'diet-badge diet-badge-veg p-0' : 'diet-badge diet-badge-nonveg p-0'}" style="width:10px;height:10px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;"><span class="diet-dot" style="width:6px;height:6px;"></span></span>
+                            <span>+ ${item.name}</span>
+                            <span class="text-saffron fw-bold">₹${item.price.toFixed(0)}</span>
+                        </button>
+                    `;
+                });
+                container.innerHTML = html;
+                section.classList.remove('d-none');
+            } else {
+                section.classList.add('d-none');
+            }
+        } catch (e) {
+            section.classList.add('d-none');
+        }
+    }, 200);
+}
+
+function setSmartOrderPrompt(text) {
+    const el = document.getElementById('smartOrderPrompt');
+    if (el) el.value = text;
+}
+
+async function executeSmartOrderParse() {
+    const promptInput = document.getElementById('smartOrderPrompt');
+    const resultDiv = document.getElementById('smartOrderResult');
+    clearInlineValidation('smartOrderResult', 'smartOrderPrompt');
+    const text = promptInput?.value.trim();
+    if (!text) {
+        showInlineValidation('smartOrderResult', 'Please enter dishes and quantities.', 'smartOrderPrompt');
+        return;
+    }
+
+    const btn = document.getElementById('btnParseSmartOrder');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Detecting items...';
+
+    try {
+        const resp = await fetch('/AI/ParseSmartOrder', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ prompt: text })
+        });
+        const data = await resp.json();
+        if (data.success && data.items && data.items.length > 0) {
+            data.items.forEach(pi => {
+                for (let i = 0; i < pi.quantity; i++) {
+                    addItem(pi.itemId, pi.itemName, pi.unitPrice, pi.taxRate, pi.isVeg ? 'veg' : 'nonveg');
+                }
+            });
+
+            // Close modal
+            const modalEl = document.getElementById('smartOrderModal');
+            const modal = bootstrap.Modal.getInstance(modalEl);
+            if (modal) modal.hide();
+            promptInput.value = '';
+            if (resultDiv) resultDiv.classList.add('d-none');
+        } else {
+            if (resultDiv) {
+                resultDiv.className = 'alert alert-warning small p-2';
+                resultDiv.textContent = data.message || 'Could not recognize dishes in the text.';
+                resultDiv.classList.remove('d-none');
+            }
+        }
+    } catch (err) {
+        if (resultDiv) {
+            resultDiv.className = 'alert alert-danger small p-2';
+            resultDiv.textContent = 'Error parsing order: ' + err.message;
+            resultDiv.classList.remove('d-none');
+        }
+    }
+
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-lightning-charge-fill me-1"></i> Parse &amp; Add to Cart';
+}
+
+function validateCurrentOrderInputs() {
+    clearInlineValidation('orderValidationError', 'tableSelect', 'customerPhone', 'customerEmail');
+    const tableId = document.getElementById('tableSelect').value;
+    const orderType = activeOrderType;
+    const custName = (document.getElementById('customerName')?.value ?? '').trim() || null;
+    const custPhoneRaw = (document.getElementById('customerPhone')?.value ?? '').trim();
+    const custEmailRaw = (document.getElementById('customerEmail')?.value ?? '').trim();
+
+    if (orderType === 'DineIn' && !tableId) {
+        const msg = 'Please select a Table for Dine-In order.';
+        showInlineValidation('orderValidationError', msg, 'tableSelect');
+        showPosToast(msg, 'warning', 'tableSelect', 'Table Required');
+        return null;
+    }
+
+    let custPhone = null;
+    if (custPhoneRaw) {
+        const digits = custPhoneRaw.replace(/\D/g, '');
+        if (!/^[6-9]\d{9}$/.test(digits)) {
+            const msg = 'Please enter a valid 10-digit Indian mobile number.';
+            showInlineValidation('orderValidationError', msg, 'customerPhone');
+            showPosToast(msg, 'danger', 'customerPhone', 'Invalid Mobile Number');
+            return null;
+        }
+        custPhone = digits;
+    }
+
+    let custEmail = null;
+    if (custEmailRaw) {
+        if (!/^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/.test(custEmailRaw)) {
+            const msg = 'Please enter a valid email address.';
+            showInlineValidation('orderValidationError', msg, 'customerEmail');
+            showPosToast(msg, 'danger', 'customerEmail', 'Invalid Email');
+            return null;
+        }
+        custEmail = custEmailRaw;
+    }
+
+    return { tableId, orderType, custName, custPhone, custEmail };
+}
+
+async function placeOrder(skipCustomerPrompt = false, sendKotOnly = true, customPaymentMode = 'Cash') {
+    if (orderItems.length === 0) return;
+
+    const v = validateCurrentOrderInputs();
+    if (!v) return;
+
+    // Ask customer Name, Mobile No, Email before sending KOT / Paying if blank
+    if (!skipCustomerPrompt && !v.custName && !v.custPhone && !v.custEmail) {
+        openCustomerModal(sendKotOnly ? 'kot' : 'quickPay');
+        return;
+    }
+
+    const activeBtn = sendKotOnly ? document.getElementById('kotBtn') : document.getElementById('confirmSettleBtn');
+    const origBtnHtml = activeBtn?.innerHTML;
+    if (activeBtn) {
+        activeBtn.disabled = true;
+        activeBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>${sendKotOnly ? 'Sending KOT...' : 'Completing Payment...'}`;
+    }
+
+    const payload = {
+        tableId: v.tableId ? parseInt(v.tableId) : null,
+        orderType: v.orderType,
+        sendKotOnly: sendKotOnly,
+        customerName: v.custName,
+        customerPhone: v.custPhone,
+        customerEmail: v.custEmail,
+        paymentMode: sendKotOnly ? 'Pending' : customPaymentMode,
+        items: orderItems.map(x => ({
+            itemId: x.id,
+            itemName: x.name,
+            quantity: x.qty,
+            unitPrice: x.price
+        }))
+    };
+
+    try {
+        const resp = await fetch('/Billing/PlaceOrder', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'RequestVerificationToken': document.querySelector('[name="__RequestVerificationToken"]')?.value ?? ''
+            },
+            body: JSON.stringify(payload)
+        });
+        const result = await resp.json();
+        if (result.success) {
+            if (!sendKotOnly) {
+                bootstrap.Modal.getInstance(document.getElementById('settleBillModal'))?.hide();
+                showOrderSuccessModal(result);
+                loadRecentOrders();
+            } else {
+                if (v.tableId) {
+                    markTableOptionOpen(v.tableId, result.orderId, result.total);
+                }
+                clearOrder();
+                loadRecentOrders();
+                showPosToast(`KOT ${result.orderNumber || ('#' + result.orderId)} sent to kitchen! Cart cleared for next order.`, 'success', null, 'KOT Sent to Kitchen');
+            }
+        } else {
+            const errMsg = result.message || 'Could not place order.';
+            showInlineValidation('orderValidationError', errMsg);
+            showPosToast(errMsg, 'danger', null, 'Order Error');
+        }
+    } catch (e) {
+        const netMsg = 'Network error: ' + e.message;
+        showInlineValidation('orderValidationError', netMsg);
+        showPosToast(netMsg, 'danger', null, 'Connection Error');
+    }
+
+    if (activeBtn) {
+        activeBtn.innerHTML = origBtnHtml;
+        activeBtn.disabled = orderItems.length === 0;
+    }
+}
+
+function showOrderSuccessModal(result) {
+    lastBilledOrderId = result.orderId;
+    const isKot = Boolean(result.isKotOnly);
+
+    document.getElementById('successOrderId').textContent = result.orderNumber || `Order #${result.orderId}`;
+    document.getElementById('successTotal').textContent = `₹${result.total}`;
+
+    const heading = document.getElementById('successModalHeading');
+    const desc = document.getElementById('successModalDesc');
+    const badge = document.getElementById('successStatusBadge');
+    const iconWrap = document.getElementById('successIconWrap');
+    const iconEl = document.getElementById('successIcon');
+    const addExtraBtn = document.getElementById('successAddExtraBtn');
+    const printBtn = document.getElementById('successPrintBtn');
+
+    if (isKot) {
+        heading.textContent = 'KOT Sent to Kitchen!';
+        desc.textContent = 'Table order is running. You can add extra items anytime and take payment at the end.';
+        badge.textContent = 'Open / Running KOT';
+        badge.className = 'badge bg-warning bg-opacity-15 text-warning-emphasis border border-warning border-opacity-25';
+        iconWrap.className = 'badge bg-warning bg-opacity-15 text-warning-emphasis rounded-circle p-3 d-inline-flex align-items-center justify-content-center';
+        iconEl.className = 'bi bi-fire fs-1';
+        addExtraBtn?.classList.remove('d-none');
+        printBtn?.classList.add('d-none');
+    } else {
+        heading.textContent = 'Payment Complete & Bill Settled!';
+        desc.textContent = 'Payment recorded, table freed, and invoice ready to print.';
+        badge.textContent = 'Paid & Closed';
+        badge.className = 'badge bg-success bg-opacity-10 text-success border border-success border-opacity-25';
+        iconWrap.className = 'badge bg-success bg-opacity-10 text-success rounded-circle p-3 d-inline-flex align-items-center justify-content-center';
+        iconEl.className = 'bi bi-check2-circle fs-1';
+        addExtraBtn?.classList.add('d-none');
+        printBtn?.classList.remove('d-none');
+    }
+
+    const emailRow = document.getElementById('successEmailRow');
+    const emailText = document.getElementById('successEmailText');
+    if (emailRow && emailText) {
+        if (!isKot && result.customerEmail) {
+            emailText.textContent = `Dispatched to ${result.customerEmail}`;
+            emailRow.classList.remove('d-none');
+        } else {
+            emailRow.classList.add('d-none');
+        }
+    }
+
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('successModal')).show();
+}
+
+async function reopenRunningFromSuccess() {
+    bootstrap.Modal.getInstance(document.getElementById('successModal'))?.hide();
+    if (lastBilledOrderId) {
+        orderItems = [];
+        await loadRunningOrder(lastBilledOrderId, null);
+    }
+}
+
+async function loadRunningOrder(orderId, tableId) {
+    try {
+        const qs = orderId ? `orderId=${orderId}` : `tableId=${tableId}`;
+        const res = await fetch(`/Billing/GetOpenOrder?${qs}`);
+        const data = await res.json();
+        if (data.success && data.order) {
+            activeRunningOrder = data.order;
+            orderItems = [];
+
+            // Sync order header fields with running order
+            if (activeRunningOrder.orderType) {
+                activeOrderType = activeRunningOrder.orderType;
+                const radio = document.querySelector(`input[name="orderTypeRadio"][value="${activeOrderType}"]`);
+                if (radio) radio.checked = true;
+                setOrderType(activeOrderType);
+            }
+            if (activeRunningOrder.tableId) {
+                document.getElementById('tableSelect').value = activeRunningOrder.tableId;
+            }
+            document.getElementById('customerName').value = activeRunningOrder.customerName || '';
+            document.getElementById('customerPhone').value = activeRunningOrder.customerPhone || '';
+            updateSelectedCustomerBadge();
+
+            renderOrder();
+            updateCardBadges();
+        } else {
+            showPosToast(data.message || 'Running order not found.', 'warning');
+        }
+    } catch (e) {
+        showPosToast('Could not load running order: ' + e.message, 'danger');
+    }
+}
+
+function markTableOptionOpen(tableId, orderId, total) {
+    if (!tableId) return;
+    const opt = document.querySelector(`#tableSelect option[value="${tableId}"]`);
+    if (!opt) return;
+    const baseText = opt.textContent.replace(/\s*•\s*\[OPEN\s*#.*?\]\s*$/i, '').trim();
+    const formattedTotal = Math.round(Number(total || 0)).toLocaleString('en-IN');
+    opt.textContent = `${baseText} • [OPEN #${orderId} ₹${formattedTotal}]`;
+    opt.setAttribute('data-open-order', String(orderId));
+}
+
+async function sendExtraKot(silentForSettle = false) {
+    if (!activeRunningOrder || orderItems.length === 0) return false;
+
+    const btn = document.getElementById('extraKotBtn');
+    if (btn && !silentForSettle) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Sending...';
+    }
+
+    const payload = {
+        orderId: activeRunningOrder.orderId,
+        items: orderItems.map(x => ({
+            itemId: x.id,
+            itemName: x.name,
+            quantity: x.qty,
+            unitPrice: x.price
+        }))
+    };
+
+    try {
+        const resp = await fetch('/Billing/AddItemsToOrder', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'RequestVerificationToken': document.querySelector('[name="__RequestVerificationToken"]')?.value ?? ''
+            },
+            body: JSON.stringify(payload)
+        });
+        const data = await resp.json();
+        if (data.success && data.order) {
+            const updatedOrder = data.order;
+            if (silentForSettle) {
+                activeRunningOrder = updatedOrder;
+                orderItems = [];
+                renderOrder();
+                updateCardBadges();
+                loadRecentOrders();
+            } else {
+                if (updatedOrder.tableId) {
+                    markTableOptionOpen(updatedOrder.tableId, updatedOrder.orderId, updatedOrder.totalAmount);
+                }
+                clearOrder();
+                loadRecentOrders();
+                showPosToast(`Extra KOT sent for Order #${updatedOrder.orderId}! Cart cleared for next order.`, 'success', null, 'Extra KOT Sent');
+            }
+            if (btn) btn.innerHTML = '<i class="bi bi-plus-circle-fill text-saffron"></i>Extra KOT';
+            return true;
+        } else {
+            showPosToast(data.message || 'Could not add extra items.', 'danger');
+        }
+    } catch (e) {
+        showPosToast('Network error: ' + e.message, 'danger');
+    }
+
+    if (btn) {
+        btn.innerHTML = '<i class="bi bi-plus-circle-fill text-saffron"></i>Extra KOT';
+        btn.disabled = orderItems.length === 0;
+    }
+    return false;
+}
+
+function openQuickPayModal() {
+    if (orderItems.length === 0) return;
+    const v = validateCurrentOrderInputs();
+    if (!v) return;
+
+    settlementMode = 'quickPay';
+    let sub = 0, tax = 0;
+    orderItems.forEach(i => {
+        const lt = i.price * i.qty;
+        sub += lt;
+        tax += lt * (i.taxRate / 100);
+    });
+
+    populateSettleModal(
+        'Quick Payment & Bill',
+        v.orderType === 'DineIn' ? 'Immediate Dine-In Settlement' : `${v.orderType} Counter Bill`,
+        sub,
+        tax,
+        v.custName || '',
+        v.custPhone || '',
+        v.custEmail || ''
+    );
+}
+
+async function openSettleRunningOrder() {
+    if (!activeRunningOrder) return;
+
+    // If cashier staged extra items but clicked Settle & Pay directly, append them to the order first!
+    if (orderItems.length > 0) {
+        const ok = await sendExtraKot(true);
+        if (!ok) return;
+    }
+
+    settlementMode = 'running';
+    const sub = Number(activeRunningOrder.subTotal || 0);
+    const tax = Number(activeRunningOrder.taxAmount || 0);
+    const label = activeRunningOrder.tableNumber ? `Table ${activeRunningOrder.tableNumber}` : activeRunningOrder.orderType;
+
+    populateSettleModal(
+        `Settle Order #${activeRunningOrder.orderId}`,
+        `${label} • Collect payment & free table`,
+        sub,
+        tax,
+        document.getElementById('customerName')?.value?.trim() || activeRunningOrder.customerName || '',
+        document.getElementById('customerPhone')?.value?.trim() || activeRunningOrder.customerPhone || '',
+        document.getElementById('customerEmail')?.value?.trim() || ''
+    );
+}
+
+function populateSettleModal(title, subtitle, sub, tax, name, phone, email) {
+    document.getElementById('settleModalTitle').textContent = title;
+    document.getElementById('settleModalSubtitle').textContent = subtitle;
+    document.getElementById('settleSubEl').dataset.val = sub.toFixed(2);
+    document.getElementById('settleSubEl').textContent = `₹${sub.toFixed(2)}`;
+    document.getElementById('settleTaxEl').dataset.val = tax.toFixed(2);
+    document.getElementById('settleTaxEl').textContent = `₹${tax.toFixed(2)}`;
+    document.getElementById('settleDiscountInput').value = '0';
+    document.getElementById('settleCustomerName').value = name;
+    document.getElementById('settleCustomerPhone').value = phone;
+    document.getElementById('settleCustomerEmail').value = email;
+    clearInlineValidation('settleModalError', 'settleCustomerPhone', 'settleCustomerEmail');
+    recalcSettleNetPayable();
+
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('settleBillModal')).show();
+}
+
+function recalcSettleNetPayable() {
+    const sub = parseFloat(document.getElementById('settleSubEl').dataset.val || '0');
+    const tax = parseFloat(document.getElementById('settleTaxEl').dataset.val || '0');
+    const disc = Math.max(0, parseFloat(document.getElementById('settleDiscountInput').value || '0'));
+    const net = Math.max(0, sub + tax - disc);
+    document.getElementById('settleFinalEl').textContent = `₹${net.toFixed(2)}`;
+}
+
+async function executeSettlement() {
+    clearInlineValidation('settleModalError', 'settleCustomerPhone', 'settleCustomerEmail');
+
+    const nameVal = document.getElementById('settleCustomerName').value.trim() || null;
+    const phoneRaw = document.getElementById('settleCustomerPhone').value.trim();
+    const emailRaw = document.getElementById('settleCustomerEmail').value.trim();
+    const paymentMode = document.getElementById('settlePaymentMode').value;
+    const discount = Math.max(0, parseFloat(document.getElementById('settleDiscountInput').value || '0'));
+
+    let phoneVal = null;
+    if (phoneRaw) {
+        const digits = phoneRaw.replace(/\D/g, '');
+        if (!/^[6-9]\d{9}$/.test(digits)) {
+            showInlineValidation('settleModalError', 'Please enter a valid 10-digit Indian mobile number.', 'settleCustomerPhone');
+            return;
+        }
+        phoneVal = digits;
+    }
+
+    let emailVal = null;
+    if (emailRaw) {
+        if (!/^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/.test(emailRaw)) {
+            showInlineValidation('settleModalError', 'Please enter a valid email address.', 'settleCustomerEmail');
+            return;
+        }
+        emailVal = emailRaw;
+    }
+
+    if (settlementMode === 'quickPay') {
+        if (nameVal) document.getElementById('customerName').value = nameVal;
+        if (phoneVal) document.getElementById('customerPhone').value = phoneVal;
+        if (emailVal) document.getElementById('customerEmail').value = emailVal;
+        await placeOrder(true, false, paymentMode);
+        return;
+    }
+
+    const btn = document.getElementById('confirmSettleBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Settling Bill...';
+
+    try {
+        const resp = await fetch('/Billing/SettleOrder', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'RequestVerificationToken': document.querySelector('[name="__RequestVerificationToken"]')?.value ?? ''
+            },
+            body: JSON.stringify({
+                orderId: activeRunningOrder.orderId,
+                paymentMode: paymentMode,
+                discountAmount: discount,
+                customerName: nameVal,
+                customerPhone: phoneVal,
+                customerEmail: emailVal
+            })
+        });
+        const result = await resp.json();
+        if (result.success) {
+            bootstrap.Modal.getInstance(document.getElementById('settleBillModal'))?.hide();
+            activeRunningOrder = null;
+            orderItems = [];
+            result.isKotOnly = false;
+            showOrderSuccessModal(result);
+            renderOrder();
+            loadRecentOrders();
+        } else {
+            showInlineValidation('settleModalError', result.message || 'Settlement failed.');
+        }
+    } catch (e) {
+        showInlineValidation('settleModalError', 'Network error: ' + e.message);
+    }
+
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Complete Payment &amp; Print';
+}
+
+// ================= EXISTING CUSTOMER SEARCH, SELECT & ADD NEW =================
+let cartCustSearchTimer = null;
+let modalCustSearchTimer = null;
+let cachedSearchedCustomers = [];
+
+function openCustomerModal(actionMode = 'pick') {
+    pendingActionAfterCustomer = actionMode; // 'pick' | 'kot' | 'quickPay'
+    document.getElementById('modalCustomerSearch').value = '';
+    document.getElementById('modalCustomerName').value = document.getElementById('customerName')?.value?.trim() || '';
+    document.getElementById('modalCustomerPhone').value = document.getElementById('customerPhone')?.value?.trim() || '';
+    document.getElementById('modalCustomerEmail').value = document.getElementById('customerEmail')?.value?.trim() || '';
+    document.getElementById('modalSelectedCustomerChip').classList.add('d-none');
+    document.getElementById('modalCustomerFormModeLabel').textContent = 'New / Selected Customer Details';
+
+    const skipBtn = document.getElementById('skipCustomerBtn');
+    const saveBtn = document.getElementById('saveCustomerContinueBtn');
+    if (actionMode === 'pick') {
+        skipBtn?.classList.add('d-none');
+        saveBtn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Apply Customer';
+    } else {
+        skipBtn?.classList.remove('d-none');
+        saveBtn.innerHTML = actionMode === 'quickPay'
+            ? '<i class="bi bi-check2-circle me-1"></i>Save &amp; Pay'
+            : '<i class="bi bi-fire me-1"></i>Save &amp; Send KOT';
+    }
+
+    clearInlineValidation('customerPromptError', 'modalCustomerPhone', 'modalCustomerEmail');
+    const promptModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('customerPromptModal'));
+    promptModal.show();
+    searchModalCustomers('');
+    setTimeout(() => document.getElementById('modalCustomerSearch')?.focus(), 220);
+}
+
+function resetModalCustomerSelection() {
+    document.getElementById('modalCustomerSearch').value = '';
+    document.getElementById('modalCustomerName').value = '';
+    document.getElementById('modalCustomerPhone').value = '';
+    document.getElementById('modalCustomerEmail').value = '';
+    document.getElementById('modalSelectedCustomerChip').classList.add('d-none');
+    document.getElementById('modalCustomerFormModeLabel').textContent = 'Add New Customer';
+    searchModalCustomers('');
+    document.getElementById('modalCustomerName')?.focus();
+}
+
+function searchModalCustomers(q) {
+    clearTimeout(modalCustSearchTimer);
+    modalCustSearchTimer = setTimeout(async () => {
+        const container = document.getElementById('modalCustomerResults');
+        if (!container) return;
+
+        try {
+            const resp = await fetch(`/Customer/SearchJson?q=${encodeURIComponent((q || '').trim())}`);
+            const data = await resp.json();
+            cachedSearchedCustomers = data.customers || [];
+
+            if (cachedSearchedCustomers.length === 0) {
+                const safeQ = (q || '').trim();
+                container.innerHTML = `
+                    <div class="list-group-item bg-body border-0 py-2 px-2 text-center">
+                        <div class="text-muted small mb-2">
+                            ${safeQ ? `No existing customer found matching "<strong>${safeQ.replace(/</g, '&lt;')}</strong>".` : 'No customers saved yet.'}
+                        </div>
+                        <button type="button" class="btn btn-sm btn-saffron rounded-pill px-3 fw-semibold" onclick="prepareNewCustomerFromSearch()">
+                            <i class="bi bi-person-plus-fill me-1"></i>Add New Customer
+                        </button>
+                    </div>`;
+                return;
+            }
+
+            let html = '';
+            cachedSearchedCustomers.forEach((c, idx) => {
+                html += `
+                <button type="button" class="list-group-item list-group-item-action bg-body py-2 px-2 d-flex align-items-center justify-content-between gap-2 text-start" onclick="selectModalCustomer(${idx})">
+                    <div class="min-w-0">
+                        <div class="fw-bold text-body-emphasis text-truncate" style="font-size:0.88rem;">${c.name}</div>
+                        <div class="text-muted text-truncate" style="font-size:0.76rem;">
+                            ${c.phone ? `<i class="bi bi-telephone me-1"></i>${c.phone}` : ''}
+                            ${c.email ? `<span class="ms-2"><i class="bi bi-envelope me-1"></i>${c.email}</span>` : ''}
+                        </div>
+                    </div>
+                    <span class="badge bg-body-secondary text-body border rounded-pill flex-shrink-0" style="font-size:0.72rem;">
+                        ${c.totalVisits} visit${c.totalVisits === 1 ? '' : 's'}
+                    </span>
+                </button>`;
+            });
+            container.innerHTML = html;
+        } catch (err) {
+            container.innerHTML = `<div class="p-2 text-danger small">Could not search customers.</div>`;
+        }
+    }, 150);
+}
+
+function selectModalCustomer(idx) {
+    const c = cachedSearchedCustomers[idx];
+    if (!c) return;
+    document.getElementById('modalCustomerName').value = c.name || '';
+    document.getElementById('modalCustomerPhone').value = c.phone || '';
+    document.getElementById('modalCustomerEmail').value = c.email || '';
+    document.getElementById('modalSelectedCustomerChip').classList.remove('d-none');
+    document.getElementById('modalCustomerFormModeLabel').textContent = `Existing Guest (${c.totalVisits} visits • ${Number(c.loyaltyPoints).toFixed(0)} pts)`;
+    clearInlineValidation('customerPromptError', 'modalCustomerPhone', 'modalCustomerEmail');
+}
+
+function prepareNewCustomerFromSearch() {
+    const q = (document.getElementById('modalCustomerSearch')?.value || '').trim();
+    document.getElementById('modalSelectedCustomerChip').classList.add('d-none');
+    document.getElementById('modalCustomerFormModeLabel').textContent = 'Add New Customer';
+
+    if (/^\d{6,10}$/.test(q.replace(/\D/g, '')) && q.replace(/\D/g, '').length <= 10) {
+        document.getElementById('modalCustomerPhone').value = q.replace(/\D/g, '');
+        document.getElementById('modalCustomerName').focus();
+    } else if (q.includes('@@')) {
+        document.getElementById('modalCustomerEmail').value = q;
+        document.getElementById('modalCustomerName').focus();
+    } else {
+        document.getElementById('modalCustomerName').value = q;
+        document.getElementById('modalCustomerPhone').focus();
+    }
+}
+
+function skipCustomerAndOrder() {
+    clearInlineValidation('customerPromptError', 'modalCustomerPhone', 'modalCustomerEmail');
+    const modalEl = document.getElementById('customerPromptModal');
+    bootstrap.Modal.getInstance(modalEl)?.hide();
+    if (pendingActionAfterCustomer !== 'pick') {
+        placeOrder(true, pendingActionAfterCustomer !== 'quickPay');
+    }
+}
+
+function confirmCustomerAndOrder() {
+    clearInlineValidation('customerPromptError', 'modalCustomerPhone', 'modalCustomerEmail');
+    const nameVal = document.getElementById('modalCustomerName').value.trim();
+    const phoneVal = document.getElementById('modalCustomerPhone').value.trim();
+    const emailVal = document.getElementById('modalCustomerEmail').value.trim();
+
+    if (phoneVal) {
+        const digits = phoneVal.replace(/\D/g, '');
+        if (!/^[6-9]\d{9}$/.test(digits)) {
+            showInlineValidation('customerPromptError', 'Please enter a valid 10-digit Indian mobile number.', 'modalCustomerPhone');
+            return;
+        }
+        document.getElementById('customerPhone').value = digits;
+    } else {
+        document.getElementById('customerPhone').value = '';
+    }
+
+    if (emailVal) {
+        if (!/^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/.test(emailVal)) {
+            showInlineValidation('customerPromptError', 'Please enter a valid email address.', 'modalCustomerEmail');
+            return;
+        }
+        document.getElementById('customerEmail').value = emailVal;
+    } else {
+        document.getElementById('customerEmail').value = '';
+    }
+
+    document.getElementById('customerName').value = nameVal;
+    updateSelectedCustomerBadge();
+
+    const modalEl = document.getElementById('customerPromptModal');
+    bootstrap.Modal.getInstance(modalEl)?.hide();
+
+    if (pendingActionAfterCustomer === 'pick') {
+        if (nameVal || phoneVal || emailVal) {
+            showPosToast(`Customer "${nameVal || phoneVal || emailVal}" applied to order.`, 'success', null, 'Customer Selected');
+        }
+        return;
+    }
+
+    placeOrder(true, pendingActionAfterCustomer !== 'quickPay');
+}
+
+function printFromSuccessModal() {
+    if (lastBilledOrderId) {
+        openReceiptModal(lastBilledOrderId);
+    }
+}
+
+// ================= RECENT & RUNNING ORDERS DRAWER =================
+function openRecentOrdersDrawer() {
+    loadRecentOrders();
+    const el = document.getElementById('ordersOffcanvas');
+    bootstrap.Offcanvas.getOrCreateInstance(el).show();
+}
+
+function openRunningOrdersDrawer() {
+    loadRecentOrders();
+    const openBtn = document.querySelector('.drawer-type-btn[data-type="open"]');
+    if (openBtn) setDrawerType('open', openBtn);
+    const el = document.getElementById('ordersOffcanvas');
+    bootstrap.Offcanvas.getOrCreateInstance(el).show();
+}
+
+async function selectOrderFromDrawer(orderId) {
+    bootstrap.Offcanvas.getInstance(document.getElementById('ordersOffcanvas'))?.hide();
+    await loadRunningOrder(orderId, null);
+}
+
+async function loadRecentOrders() {
+    const listEl = document.getElementById('drawerOrdersList');
+    try {
+        const res = await fetch('/Billing/GetRecentOrdersJson?limit=30');
+        const data = await res.json();
+        if (data.success && data.orders) {
+            cachedRecentOrders = data.orders;
+            const badge = document.getElementById('recentOrdersBadge');
+            if (badge) badge.textContent = cachedRecentOrders.length;
+            const openCnt = cachedRecentOrders.filter(x => x.status === 'Open').length;
+            const openBadge = document.getElementById('openOrdersBadge');
+            if (openBadge) openBadge.textContent = openCnt;
+            renderDrawerOrders();
+        }
+    } catch (err) {
+        if (listEl) {
+            listEl.innerHTML = `<div class="alert alert-danger small p-2">Failed to load orders: ${err.message}</div>`;
+        }
+    }
+}
+
+function setDrawerType(type, btn) {
+    currentDrawerType = type;
+    document.querySelectorAll('.drawer-type-btn').forEach(b => {
+        b.classList.remove('active', 'btn-dark');
+        b.classList.add('btn-outline-secondary');
+    });
+    btn.classList.add('active', 'btn-dark');
+    btn.classList.remove('btn-outline-secondary');
+    renderDrawerOrders();
+}
+
+function filterDrawerOrders() {
+    renderDrawerOrders();
+}
+
+function renderDrawerOrders() {
+    const listEl = document.getElementById('drawerOrdersList');
+    if (!listEl) return;
+
+    const q = (document.getElementById('drawerSearch')?.value || '').trim().toLowerCase();
+
+    const filtered = cachedRecentOrders.filter(o => {
+        const matchesType = currentDrawerType === 'all'
+            || (currentDrawerType === 'open' && o.status === 'Open')
+            || (o.orderType.toLowerCase() === currentDrawerType.toLowerCase());
+        const searchBlob = `${o.orderNumber || ''} ${o.orderId} ${o.customerName} ${o.tableNumber} ${o.orderType} ${o.itemsSummary}`.toLowerCase();
+        const matchesSearch = !q || searchBlob.includes(q);
+        return matchesType && matchesSearch;
+    });
+
+    if (filtered.length === 0) {
+        listEl.innerHTML = `
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary opacity-50"></i>
+                <div class="fw-semibold small text-body-emphasis">No orders found</div>
+                <div style="font-size:0.75rem;">Orders placed today will show up here.</div>
+            </div>`;
+        return;
+    }
+
+    let html = '';
+    filtered.forEach(o => {
+        const isOpen = o.status === 'Open';
+        const typeBadge = o.orderType === 'DineIn' ? 'bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25' :
+                          o.orderType === 'Takeaway' ? 'bg-warning bg-opacity-15 text-warning-emphasis border border-warning border-opacity-25' :
+                          'bg-info bg-opacity-10 text-info border border-info border-opacity-25';
+
+        html += `
+        <div class="card border shadow-sm rounded-3 mb-2 overflow-hidden">
+            <div class="card-body p-2 px-3">
+                <div class="d-flex align-items-center justify-content-between mb-1">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="fw-bold text-body-emphasis">${o.orderNumber || ('Order #' + o.orderId)}</span>
+                        <span class="badge rounded-pill px-2 py-0 small ${typeBadge}">${o.tableNumber !== '—' ? 'Table ' + o.tableNumber : o.orderType}</span>
+                        ${isOpen ? '<span class="badge bg-warning text-dark rounded-pill px-2 py-0" style="font-size:0.68rem;">Running</span>' : ''}
+                    </div>
+                    <span class="badge bg-body-tertiary text-muted border rounded-pill px-2 py-0" style="font-size:0.7rem;">
+                        <i class="bi bi-clock me-1"></i>${o.timeAgo}
+                    </span>
+                </div>
+
+                <div class="d-flex align-items-center justify-content-between small text-muted mb-1">
+                    <span><i class="bi bi-person me-1"></i>${o.customerName}</span>
+                    <span class="badge bg-body-secondary text-body border px-2 py-0">${isOpen ? 'Unpaid (KOT)' : o.paymentMode}</span>
+                </div>
+
+                ${o.itemsSummary ? `
+                <div class="p-1 px-2 rounded bg-body-secondary small text-truncate text-secondary mb-2" style="font-size:0.75rem;" title="${o.itemsSummary}">
+                    <i class="bi bi-bag-check me-1 text-saffron"></i>${o.itemsSummary}
+                </div>` : ''}
+
+                <div class="d-flex align-items-center justify-content-between pt-1 border-top gap-1">
+                    <div>
+                        <span class="small text-muted me-1">Total:</span>
+                        <strong class="text-saffron">₹${o.totalAmount}</strong>
+                    </div>
+                    <div class="d-flex gap-1">
+                        ${isOpen ? `
+                        <button type="button" onclick="selectOrderFromDrawer(${o.orderId})" class="btn btn-sm btn-saffron py-0 px-2 rounded-pill fw-semibold" style="font-size:0.72rem;">
+                            <i class="bi bi-plus-circle me-1"></i>Extra / Settle
+                        </button>` : ''}
+                        <button type="button" onclick="openReceiptModal(${o.orderId})" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill" style="font-size:0.72rem;">
+                            <i class="bi bi-printer me-1"></i>${isOpen ? 'Bill' : 'Receipt'}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+    });
+
+    listEl.innerHTML = html;
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+    loadRecentOrders();
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const orderIdParam = urlParams.get('orderId');
+    const tableIdParam = urlParams.get('tableId');
+    const settleParam = urlParams.get('settle');
+
+    if (orderIdParam) {
+        await loadRunningOrder(parseInt(orderIdParam), null);
+        if (settleParam === '1') {
+            openSettleRunningOrder();
+        }
+    } else if (tableIdParam) {
+        const tableSelect = document.getElementById('tableSelect');
+        if (tableSelect) {
+            tableSelect.value = tableIdParam;
+            setOrderType('DineIn');
+            await onTableSelected();
+        }
+    }
+});
+
+// POS Cashier Keyboard Shortcuts: F2 = Search, F8 = Send KOT / Extra KOT, F9 = Pay / Settle
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'F2') {
+        e.preventDefault();
+        const s = document.getElementById('menuSearch');
+        if (s) { s.focus(); s.select(); }
+    } else if (e.key === 'F8') {
+        e.preventDefault();
+        if (activeRunningOrder) {
+            const extraBtn = document.getElementById('extraKotBtn');
+            if (extraBtn && !extraBtn.disabled) sendExtraKot(false);
+        } else {
+            const kotBtn = document.getElementById('kotBtn');
+            if (kotBtn && !kotBtn.disabled) placeOrder(false, true);
+        }
+    } else if (e.key === 'F9') {
+        e.preventDefault();
+        if (activeRunningOrder) {
+            openSettleRunningOrder();
+        } else {
+            const payBtn = document.getElementById('payNowBtn');
+            if (payBtn && !payBtn.disabled) openQuickPayModal();
+        }
+    }
+});
+</script>
+@Html.AntiForgeryToken()
+}
