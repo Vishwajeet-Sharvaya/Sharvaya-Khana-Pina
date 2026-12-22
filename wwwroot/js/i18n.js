@@ -129,10 +129,10 @@
     };
 
     const PLACEHOLDERS = {
-        'Search dishes by name (e.g. Biryani, Butter Chicken, Paneer Tikka...)': {
-            hi: 'नाम से डिश खोजें (जैसे बिरयानी, बटर चिकन, पनीर टिक्का...)',
-            gu: 'નામથી ડિશ શોધો (દા.ત. બિરયાની, બટર ચિકન, પનીર ટિક્કા...)',
-            fr: 'Rechercher un plat (ex. Biryani, Butter Chicken, Paneer Tikka...)'
+        'Search dishes by name (e.g. Veg Biryani, Shahi Paneer, Paneer Tikka...)': {
+            hi: 'नाम से डिश खोजें (जैसे वेज बिरयानी, शाही पनीर, पनीर टिक्का...)',
+            gu: 'નામથી ડિશ શોધો (દા.ત. વેજ બિરયાની, શાહી પનીર, પનીર ટિક્કા...)',
+            fr: 'Rechercher un plat (ex. Veg Biryani, Shahi Paneer, Paneer Tikka...)'
         },
         'Search bill #, supplier...': {
             hi: 'बिल #, विक्रेता खोजें...',

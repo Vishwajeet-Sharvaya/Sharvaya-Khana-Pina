@@ -489,6 +489,18 @@
                         <div class="text-muted" style="font-size:0.72rem;">Mint &amp; Olive Herb</div>
                     </button>
                 </div>
+                <div class="col-12">
+                    <button type="button" class="theme-swatch-card" id="preset-sharvaya" onclick="applyFoodTheme('sharvaya', '#303F9F')">
+                        <div class="swatch-dots">
+                            <span class="swatch-dot" style="background:#FFFFFF;"></span>
+                            <span class="swatch-dot" style="background:#F4F5FA;"></span>
+                            <span class="swatch-dot" style="background:#303F9F;"></span>
+                            <span class="swatch-dot" style="background:#7B1FA2;"></span>
+                        </div>
+                        <div class="fw-bold small text-body-emphasis">Sharvaya</div>
+                        <div class="text-muted" style="font-size:0.72rem;">Mangalam Indigo &amp; Royal Purple</div>
+                    </button>
+                </div>
             </div>
 
             <!-- Custom Color Picker -->
@@ -662,9 +674,20 @@ else
     }
     updateClock(); setInterval(updateClock, 1000);
 
-    // Sidebar Toggle (Desktop Collapse + Mobile Drawer)
+    // Sidebar Toggle (Desktop Collapse + Mobile Drawer + Auto-Close on Module Open)
     const sidebar = document.getElementById('sidebar');
     const mainContent = document.getElementById('mainContent');
+
+    function collapseSidebarForModule() {
+        if (window.innerWidth < 992) {
+            sidebar?.classList.remove('mobile-open');
+        } else {
+            sidebar?.classList.add('collapsed');
+            mainContent?.classList.add('expanded');
+            localStorage.setItem('sidebarCollapsed', 'true');
+        }
+    }
+
     document.getElementById('sidebarToggle')?.addEventListener('click', () => {
         if (window.innerWidth < 992) {
             sidebar?.classList.toggle('mobile-open');
@@ -674,9 +697,26 @@ else
             localStorage.setItem('sidebarCollapsed', sidebar?.classList.contains('collapsed'));
         }
     });
-    if (window.innerWidth >= 992 && localStorage.getItem('sidebarCollapsed') === 'true') {
-        sidebar?.classList.add('collapsed');
-        mainContent?.classList.add('expanded');
+
+    // Auto-close sidebar whenever any module link is opened
+    document.querySelectorAll('#sidebar .nav-link, .topbar-quick-nav a').forEach(link => {
+        link.addEventListener('click', () => collapseSidebarForModule());
+    });
+
+    // Close mobile sidebar when tapping outside on main content
+    mainContent?.addEventListener('click', () => {
+        if (window.innerWidth < 992 && sidebar?.classList.contains('mobile-open')) {
+            sidebar.classList.remove('mobile-open');
+        }
+    });
+
+    // Auto-collapse on module load by default (unless user explicitly expands via toggle)
+    if (window.innerWidth >= 992) {
+        const savedState = localStorage.getItem('sidebarCollapsed');
+        if (savedState === null || savedState === 'true') {
+            sidebar?.classList.add('collapsed');
+            mainContent?.classList.add('expanded');
+        }
     }
 
     // SuperAdmin Topbar Outlet Switcher
@@ -741,23 +781,37 @@ else
     function setCornerRadius(radius, btn) {
         document.documentElement.style.setProperty('--theme-radius', radius);
         localStorage.setItem('spRadius', radius);
-        btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
+        if (btn && btn.parentElement) {
+            btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
     }
 
     function resetThemeDefaults() {
         localStorage.removeItem('spPrimaryColor');
         localStorage.removeItem('spRadius');
         applyFoodTheme('nordic', '#0369A1');
-        setCornerRadius('10px', document.getElementById('radius-modern'));
+        setCornerRadius('12px', document.getElementById('radius-modern'));
     }
+
+    // Restore saved corner radius button state
+    (function () {
+        const savedRad = localStorage.getItem('spRadius') || '12px';
+        document.documentElement.style.setProperty('--theme-radius', savedRad);
+        const radMap = { '6px': 'radius-sharp', '12px': 'radius-modern', '18px': 'radius-round' };
+        const radBtn = document.getElementById(radMap[savedRad] || 'radius-modern');
+        if (radBtn && radBtn.parentElement) {
+            radBtn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+            radBtn.classList.add('active');
+        }
+    })();
 
     // Initialize states on load (Always Light Theme)
     document.documentElement.setAttribute('data-bs-theme', 'light');
     localStorage.setItem('spTheme', 'light');
     const activeFoodTheme = localStorage.getItem('spFoodTheme') || 'nordic';
     document.getElementById(`preset-${activeFoodTheme}`)?.classList.add('active');
-    const themeHexMap = { basil: '#0F766E', honey: '#B45309', nordic: '#0369A1', sage: '#3F6212' };
+    const themeHexMap = { basil: '#0F766E', honey: '#B45309', nordic: '#0369A1', sage: '#3F6212', sharvaya: '#303F9F' };
     const savedPrimary = localStorage.getItem('spPrimaryColor') || themeHexMap[activeFoodTheme] || '#0369A1';
     if (document.getElementById('customColorPicker')) document.getElementById('customColorPicker').value = savedPrimary;
     if (document.getElementById('customColorHex')) document.getElementById('customColorHex').textContent = savedPrimary;

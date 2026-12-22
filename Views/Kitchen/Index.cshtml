@@ -93,7 +93,7 @@
     </div>
 
     <!-- Ticket Cards Grid -->
-    <div class="row g-3" id="kdsCardsContainer">
+    <div class="row g-3" id="kdsCardsContainer" data-paginate-grid="6" data-paginate-item=".kds-card-wrapper">
         @if (ticketData.Any())
         {
             @foreach (var item in ticketData)
@@ -158,9 +158,17 @@
                                                          oi.KOTStatus == "Served" ? "bg-secondary text-white" : "bg-dark text-white";
 
                                     <div class="list-group-item d-flex justify-content-between align-items-center py-2 px-3 border-bottom-0 bg-transparent">
-                                        <div class="d-flex align-items-center gap-2">
-                                            <span class="badge rounded-pill px-2 py-1 @itemBadgeClass" style="min-width:26px;">@oi.Quantity</span>
-                                            <span class="small @itemStatusClass">@oi.ItemName</span>
+                                        <div class="d-flex align-items-start gap-2 min-w-0">
+                                            <span class="badge rounded-pill px-2 py-1 @itemBadgeClass flex-shrink-0" style="min-width:26px;">@oi.Quantity</span>
+                                            <div class="min-w-0">
+                                                <div class="small @itemStatusClass">@oi.ItemName</div>
+                                                @if (!string.IsNullOrWhiteSpace(oi.Addons))
+                                                {
+                                                    <div class="text-warning-emphasis bg-warning bg-opacity-10 rounded-2 px-2 py-0 mt-1 d-inline-block" style="font-size:0.72rem;">
+                                                        <i class="bi bi-sticky-fill me-1"></i>@oi.Addons
+                                                    </div>
+                                                }
+                                            </div>
                                         </div>
                                         <div>
                                             <form asp-action="UpdateItemStatus" method="post" class="d-inline">
@@ -202,7 +210,7 @@
 
                         <!-- Card Footer -->
                         <div class="card-footer bg-body-tertiary border-top d-flex justify-content-between align-items-center py-2 px-3">
-                            <button type="button" onclick="openReceiptModal(@order.OrderId)" class="btn btn-sm btn-outline-secondary rounded-pill py-1 px-2" style="font-size:0.78rem;" title="Print KOT Slip">
+                            <button type="button" onclick="openReceiptModal(@order.OrderId)" class="btn btn-sm btn-outline-secondary rounded-3 py-1 px-2" style="font-size:0.78rem;" title="Print KOT Slip">
                                 <i class="bi bi-printer me-1"></i>Slip
                             </button>
                             <div class="d-flex align-items-center gap-1">
@@ -377,11 +385,18 @@
 
             if (matchesStatus && matchesSearch) {
                 card.classList.remove('d-none');
+                card.dataset.filterHidden = '0';
                 visibleCount++;
             } else {
                 card.classList.add('d-none');
+                card.dataset.filterHidden = '1';
             }
         });
+
+        const kdsGrid = document.getElementById('kdsCardsContainer');
+        if (kdsGrid && typeof kdsGrid._spPaginateRefresh === 'function') {
+            kdsGrid._spPaginateRefresh(true);
+        }
 
         const noMatchBox = document.getElementById('kdsFilterNoMatches');
         if (noMatchBox) {

@@ -38,7 +38,7 @@ namespace SharvayaPetPooja.Services.Implementations
             string extId = (p == "Zomato" ? "ZOM-" : "SWIG-") + Random.Shared.Next(100000, 999999);
             string[] customers = { "Vikram Singh", "Pooja Mehta", "Kunal Shah", "Sneha Roy", "Anil Deshmukh" };
             string custName = customers[Random.Shared.Next(customers.Length)];
-            string items = p == "Zomato" ? "1x Butter Chicken, 2x Butter Naan" : "2x Paneer Tikka, 1x Veg Biryani";
+            string items = p == "Zomato" ? "1x Shahi Paneer, 2x Butter Naan" : "2x Paneer Tikka, 1x Veg Biryani";
             decimal amount = p == "Zomato" ? 440m : 500m;
             decimal comm = Math.Round(amount * 0.20m, 2);
 

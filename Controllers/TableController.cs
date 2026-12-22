@@ -18,13 +18,31 @@ namespace SharvayaPetPooja.Controllers
 
         public async Task<IActionResult> Index()
         {
-            var result = await _tableService.GetTablesGroupedAsync(GetOutletId());
+            int outletId = GetOutletId();
+            var result = await _tableService.GetTablesGroupedAsync(outletId);
+            ViewBag.FloorAreas = await _tableService.GetFloorAreasAsync(outletId);
             if (!result.Success)
             {
                 TempData["Error"] = result.Message;
                 return View(new List<(string AreaName, List<RestaurantTable> Tables)>());
             }
             return View(result.Data);
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveTable(int tableId, string tableNumber, int capacity, int? areaId, string? newAreaName)
+        {
+            var res = await _tableService.SaveTableAsync(GetOutletId(), tableId, tableNumber, capacity, areaId, newAreaName);
+            TempData[res.Success ? "Success" : "Error"] = res.Message;
+            return RedirectToAction("Index");
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteTable(int tableId)
+        {
+            var res = await _tableService.DeleteTableAsync(GetOutletId(), tableId);
+            TempData[res.Success ? "Success" : "Error"] = res.Message;
+            return RedirectToAction("Index");
         }
 
         [HttpPost]

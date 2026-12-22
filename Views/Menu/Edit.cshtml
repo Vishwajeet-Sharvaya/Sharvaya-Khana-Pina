@@ -1,24 +1,25 @@
 @model SharvayaPetPooja.Models.MenuItem
-@{ 
-    ViewData["Title"] = "Edit Menu Item"; 
-    var categories = ViewBag.Categories as List<SharvayaPetPooja.Models.Category> ?? new(); 
+@{
+    ViewData["Title"] = "Edit Menu Item";
+    var categories = ViewBag.Categories as List<SharvayaPetPooja.Models.Category> ?? new();
 }
 
 <div class="row justify-content-center">
-    <div class="col-lg-7">
-        <div class="card shadow-sm border-0">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border rounded-3">
             <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-3">
                 <span class="fw-bold d-flex align-items-center gap-2">
-                    <i class="bi bi-pencil-square text-primary"></i> Edit Dish: @Model.Name
+                    <i class="bi bi-pencil-square text-primary"></i> Customize Dish: @Model.Name
                 </span>
-                <a asp-action="Index" class="btn btn-sm btn-outline-secondary">
-                    <i class="bi bi-arrow-left me-1"></i>Back to Menu
+                <a asp-action="Index" class="btn btn-sm btn-outline-secondary rounded-3">
+                    <i class="bi bi-arrow-left me-1"></i>Back to Menu Master
                 </a>
             </div>
             <div class="card-body p-4">
-                <form asp-action="Edit" method="post" id="menuItemEditForm">
+                <form asp-action="Edit" method="post" enctype="multipart/form-data" id="menuItemEditForm">
                     @Html.AntiForgeryToken()
                     <input asp-for="ItemId" type="hidden" />
+                    <input asp-for="IsVeg" type="hidden" value="true" />
                     <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small mb-3"></div>
 
                     <div class="row g-3">
@@ -52,23 +53,24 @@
                             <input asp-for="TaxRate" type="number" step="0.01" min="0" max="28" class="form-control form-control-sm" />
                             <span asp-validation-for="TaxRate" class="text-danger small"></span>
                         </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Change Dish Photo (Upload)</label>
+                            <input type="file" name="imageFile" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp,image/*" onchange="previewEditImg(this)" />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="ImageUrl" class="form-label fw-semibold small">Or Image URL</label>
+                            <input asp-for="ImageUrl" class="form-control form-control-sm" oninput="previewEditUrl(this.value)" />
+                        </div>
+                        <div class="col-12 @(string.IsNullOrWhiteSpace(Model.ImageUrl) ? "d-none" : "")" id="editImgPreviewWrap">
+                            <img id="editImgPreview" src="@Model.ImageUrl" alt="@Model.Name" class="rounded-3 border" style="height:130px;width:200px;object-fit:cover;" />
+                        </div>
                         <div class="col-12">
                             <label asp-for="Description" class="form-label fw-semibold small">Description</label>
                             <textarea asp-for="Description" class="form-control form-control-sm" rows="2"></textarea>
                             <span asp-validation-for="Description" class="text-danger small"></span>
                         </div>
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold small">Dietary Type *</label>
-                            <div class="d-flex gap-3 mt-1">
-                                <div class="form-check">
-                                    <input asp-for="IsVeg" type="radio" value="True" class="form-check-input" id="vegY" />
-                                    <label class="form-check-label small" for="vegY"><span class="badge-veg">VEG</span> Vegetarian</label>
-                                </div>
-                                <div class="form-check">
-                                    <input asp-for="IsVeg" type="radio" value="False" class="form-check-input" id="vegN" />
-                                    <label class="form-check-label small" for="vegN"><span class="badge-nonveg">NON-VEG</span> Non-Veg</label>
-                                </div>
-                            </div>
+                        <div class="col-md-6 d-flex align-items-center">
+                            <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-3 py-2 rounded-2">🌿 100% Pure Vegetarian</span>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-semibold small">Availability</label>
@@ -80,8 +82,8 @@
                     </div>
 
                     <div class="mt-4 pt-3 border-top d-flex justify-content-end gap-2">
-                        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Cancel</a>
-                        <button type="submit" class="btn btn-saffron btn-sm shadow-sm">
+                        <a asp-action="Index" class="btn btn-outline-secondary btn-sm rounded-3">Cancel</a>
+                        <button type="submit" class="btn btn-saffron btn-sm shadow-sm rounded-3 px-3">
                             <i class="bi bi-check-circle me-1"></i>Update Menu Item
                         </button>
                     </div>
@@ -93,4 +95,22 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        function previewEditImg(input) {
+            if (input.files && input.files[0]) {
+                const r = new FileReader();
+                r.onload = e => {
+                    document.getElementById('editImgPreview').src = e.target.result;
+                    document.getElementById('editImgPreviewWrap').classList.remove('d-none');
+                };
+                r.readAsDataURL(input.files[0]);
+            }
+        }
+        function previewEditUrl(url) {
+            if (url && url.trim()) {
+                document.getElementById('editImgPreview').src = url.trim();
+                document.getElementById('editImgPreviewWrap').classList.remove('d-none');
+            }
+        }
+    </script>
 }

@@ -34,7 +34,7 @@
     string GetDishSpecialTag(string name, decimal price, bool isVeg)
     {
         var n = name.ToLower();
-        if (n.Contains("biryani") || n.Contains("butter chicken") || n.Contains("tikka")) return "⭐ BESTSELLER";
+        if (n.Contains("biryani") || n.Contains("shahi paneer") || n.Contains("tikka")) return "⭐ BESTSELLER";
         if (price >= 300) return "🔥 CHEF PICK";
         if (price <= 90) return "⚡ QUICK BITE";
         return "✨ POPULAR";
@@ -89,16 +89,9 @@
                 }
             </div>
 
-            <div class="btn-group btn-group-sm rounded-pill border bg-body p-1 shadow-sm flex-shrink-0" role="group" aria-label="Dietary Filter">
-                <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold diet-filter-btn active" data-diet-filter="all" onclick="filterDiet('all', this)">
-                    All
-                </button>
-                <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold diet-filter-btn text-success" data-diet-filter="veg" onclick="filterDiet('veg', this)">
-                    <span class="d-inline-block rounded-circle bg-success me-1" style="width:8px;height:8px;"></span>Veg
-                </button>
-                <button type="button" class="btn btn-sm rounded-pill px-3 fw-bold diet-filter-btn text-danger" data-diet-filter="nonveg" onclick="filterDiet('nonveg', this)">
-                    <span class="d-inline-block rounded-circle bg-danger me-1" style="width:8px;height:8px;"></span>Non-Veg
-                </button>
+            <div class="d-inline-flex align-items-center gap-2 rounded-3 border bg-body px-3 py-1 shadow-sm flex-shrink-0" style="font-size:.82rem;">
+                <span class="d-inline-block rounded-circle bg-success" style="width:8px;height:8px;"></span>
+                <span class="fw-bold text-success">100% Pure Veg Menu</span>
             </div>
         </div>
 
@@ -108,33 +101,28 @@
             {
                 var icon = GetFoodIcon(item.Name, item.CategoryName, item.IsVeg);
                 <div class="col-12 col-sm-6 col-md-6 col-lg-6 col-xl-4 menu-item-wrapper" data-cat="@item.CategoryId" data-diet="@(item.IsVeg ? "veg" : "nonveg")" data-name="@item.Name.ToLower()" data-code="@(item.ShortCode?.ToLower() ?? "")">
-                    <div class="menu-item-card position-relative" id="dish-card-@item.ItemId" onclick="addItem(@item.ItemId, '@item.Name.Replace("'", "\\'")' , @item.Price, @item.TaxRate, '@(item.IsVeg ? "veg" : "nonveg")')">
-                        <!-- Top Row: Clear Dietary Badge & Tag / Cart Chip -->
-                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-1 mb-2">
-                            @if (item.IsVeg)
+                    <div class="menu-item-card menu-item-card-photo position-relative" id="dish-card-@item.ItemId" onclick="addItem(@item.ItemId, '@item.Name.Replace("'", "\\'")' , @item.Price, @item.TaxRate, 'veg')">
+                        <!-- Dish Realistic Photo Banner -->
+                        <div class="dish-photo-wrap position-relative mb-2">
+                            @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
                             {
-                                <span class="diet-badge diet-badge-veg"><span class="diet-dot"></span> PURE VEG</span>
+                                <img src="@item.ImageUrl" alt="@item.Name" class="dish-photo-img" loading="lazy" />
                             }
                             else
                             {
-                                <span class="diet-badge diet-badge-nonveg"><span class="diet-dot"></span> NON-VEG</span>
+                                <div class="dish-photo-fallback">@icon</div>
                             }
-                            
-                            <div class="d-flex align-items-center gap-1">
-                                <span class="badge cart-item-chip d-none" id="card-qty-@item.ItemId">0 in cart</span>
-                                <span class="special-tag-badge">@GetDishSpecialTag(item.Name, item.Price, item.IsVeg)</span>
-                            </div>
+                            <span class="diet-badge diet-badge-veg dish-photo-badge-left"><span class="diet-dot"></span> PURE VEG</span>
+                            <span class="badge cart-item-chip dish-photo-badge-right d-none" id="card-qty-@item.ItemId">0 in cart</span>
                         </div>
 
-                        <!-- Middle Row: Dish Graphic / Emoji and Name -->
-                        <div class="d-flex align-items-center gap-3 my-2">
-                            <div class="dish-emoji-container">
-                                @icon
-                            </div>
+                        <!-- Dish Name, Category & Tag -->
+                        <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
                             <div class="min-w-0 flex-grow-1">
                                 <div class="dish-card-title mb-1" title="@item.Name">@item.Name</div>
                                 <div class="dish-card-cat"><i class="bi bi-tag-fill me-1 opacity-50"></i>@item.CategoryName</div>
                             </div>
+                            <span class="special-tag-badge flex-shrink-0">@GetDishSpecialTag(item.Name, item.Price, item.IsVeg)</span>
                         </div>
 
                         <!-- Bottom Row: Price & Tactile + Add Pill -->
@@ -353,12 +341,12 @@
             <div class="modal-body p-4">
                 <div class="mb-3">
                     <label class="form-label small fw-semibold text-body-emphasis">Enter Customer's Order in Plain Text</label>
-                    <textarea id="smartOrderPrompt" class="form-control bg-body" rows="3" placeholder="e.g. 2 butter chicken, 3 butter naan, and 1 cold coffee" required></textarea>
+                    <textarea id="smartOrderPrompt" class="form-control bg-body" rows="3" placeholder="e.g. 2 shahi paneer, 3 butter naan, and 1 cold coffee" required></textarea>
                 </div>
                 <div class="d-flex flex-wrap gap-1 mb-2">
                     <span class="text-muted small me-1">Try:</span>
-                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 rounded-pill" style="font-size:0.72rem;" onclick="setSmartOrderPrompt('2 butter chicken, 3 butter naan and 1 cold coffee')">2 butter chicken, 3 naan, 1 cold coffee</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 rounded-pill" style="font-size:0.72rem;" onclick="setSmartOrderPrompt('1 chicken biryani, 1 paneer tikka, 2 lassi')">1 biryani, 1 paneer tikka, 2 lassi</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 rounded-pill" style="font-size:0.72rem;" onclick="setSmartOrderPrompt('2 shahi paneer, 3 butter naan and 1 cold coffee')">2 shahi paneer, 3 naan, 1 cold coffee</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 rounded-pill" style="font-size:0.72rem;" onclick="setSmartOrderPrompt('1 veg biryani, 1 paneer tikka, 2 lassi')">1 veg biryani, 1 paneer tikka, 2 lassi</button>
                 </div>
                 <div id="smartOrderResult" class="d-none mt-3"></div>
             </div>
@@ -908,25 +896,50 @@ function renderOrder() {
             const itemTotal = item.price * item.qty;
             extraSub += itemTotal;
             extraTax += itemTotal * (item.taxRate / 100);
+            const hasNote = !!(item.note && item.note.trim());
+            const safeNote = (item.note || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
             html += `
-            <div class="cart-item-row">
-                <span class="${item.type === 'veg' ? 'diet-badge diet-badge-veg p-1' : 'diet-badge diet-badge-nonveg p-1'} flex-shrink-0" style="border-radius:50%; width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center;">
-                    <span class="diet-dot" style="width:7px; height:7px;"></span>
-                </span>
-                <div class="flex-grow-1 min-w-0">
-                    <div class="fw-bold text-body-emphasis text-truncate" style="font-size: 1rem;" title="${item.name}">${item.name}</div>
-                    <div class="text-muted" style="font-size: 0.82rem;">₹${item.price.toFixed(0)} each</div>
+            <div class="cart-item-block border-bottom pb-2 mb-2" style="border-color: var(--border-subtle) !important;">
+                <div class="cart-item-row border-0 pb-0 mb-0">
+                    <span class="${item.type === 'veg' ? 'diet-badge diet-badge-veg p-1' : 'diet-badge diet-badge-nonveg p-1'} flex-shrink-0" style="border-radius:50%; width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center;">
+                        <span class="diet-dot" style="width:7px; height:7px;"></span>
+                    </span>
+                    <div class="flex-grow-1 min-w-0">
+                        <div class="fw-bold text-body-emphasis text-truncate" style="font-size: 0.98rem;" title="${item.name}">${item.name}</div>
+                        <div class="text-muted" style="font-size: 0.8rem;">₹${item.price.toFixed(0)} each</div>
+                        ${hasNote ? `<div class="text-warning-emphasis bg-warning bg-opacity-10 rounded-2 px-2 py-0 mt-1 d-inline-block" style="font-size:0.74rem;"><i class="bi bi-sticky-fill me-1"></i>${safeNote}</div>` : ''}
+                    </div>
+                    <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                        <button type="button" class="qty-btn" onclick="updateQty(${item.id}, -1)">−</button>
+                        <span class="fw-bold px-1" style="font-size: 0.98rem; min-width: 24px; text-align: center;">${item.qty}</span>
+                        <button type="button" class="qty-btn" onclick="updateQty(${item.id}, 1)">+</button>
+                    </div>
+                    <div class="fw-bold text-saffron text-end flex-shrink-0" style="font-size: 1rem; min-width: 48px;">₹${itemTotal.toFixed(0)}</div>
+                    <button type="button" class="btn btn-link p-1 flex-shrink-0 ${hasNote ? 'text-warning' : 'text-muted'}" onclick="toggleItemNoteBox(${item.id})" title="${hasNote ? 'Edit item note' : 'Add cooking note for this item'}">
+                        <i class="bi ${hasNote ? 'bi-sticky-fill' : 'bi-sticky'}"></i>
+                    </button>
+                    <button type="button" class="btn btn-link text-danger p-1 flex-shrink-0" onclick="removeItem(${item.id})" title="Remove item">
+                        <i class="bi bi-trash3"></i>
+                    </button>
                 </div>
-                <div class="d-flex align-items-center gap-1 flex-shrink-0">
-                    <button type="button" class="qty-btn" onclick="updateQty(${item.id}, -1)">−</button>
-                    <span class="fw-bold px-1" style="font-size: 1rem; min-width: 24px; text-align: center;">${item.qty}</span>
-                    <button type="button" class="qty-btn" onclick="updateQty(${item.id}, 1)">+</button>
+                <div id="itemNoteBox-${item.id}" class="mt-2 px-1 ${item.noteOpen ? '' : 'd-none'}">
+                    <div class="input-group input-group-sm mb-1">
+                        <span class="input-group-text bg-body-tertiary text-warning"><i class="bi bi-sticky"></i></span>
+                        <input type="text" class="form-control form-control-sm bg-body" value="${safeNote}"
+                               placeholder="Note for ${item.name} (e.g. Less spicy, Extra butter)..."
+                               oninput="setItemNote(${item.id}, this.value)" maxlength="250" />
+                        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="toggleItemNoteBox(${item.id})" title="Done">
+                            <i class="bi bi-check2"></i>
+                        </button>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1">
+                        <button type="button" class="btn btn-outline-secondary py-0 px-2" style="font-size:.68rem;" onclick="appendItemNote(${item.id}, 'Less Spicy')">Less Spicy</button>
+                        <button type="button" class="btn btn-outline-secondary py-0 px-2" style="font-size:.68rem;" onclick="appendItemNote(${item.id}, 'Extra Butter')">Extra Butter</button>
+                        <button type="button" class="btn btn-outline-secondary py-0 px-2" style="font-size:.68rem;" onclick="appendItemNote(${item.id}, 'No Onion/Garlic')">No Onion/Garlic</button>
+                        <button type="button" class="btn btn-outline-secondary py-0 px-2" style="font-size:.68rem;" onclick="appendItemNote(${item.id}, 'Jain')">Jain</button>
+                    </div>
                 </div>
-                <div class="fw-bold text-saffron text-end flex-shrink-0" style="font-size: 1.04rem; min-width: 52px;">₹${itemTotal.toFixed(0)}</div>
-                <button type="button" class="btn btn-link text-danger p-1 flex-shrink-0" onclick="removeItem(${item.id})" title="Remove item">
-                    <i class="bi bi-trash3"></i>
-                </button>
             </div>`;
         });
     }
@@ -951,6 +964,32 @@ function renderOrder() {
         document.getElementById('aiUpsellSection')?.classList.add('d-none');
     }
     updateCardBadges();
+}
+
+function toggleItemNoteBox(itemId) {
+    const it = orderItems.find(x => x.id === itemId);
+    if (!it) return;
+    it.noteOpen = !it.noteOpen;
+    renderOrder();
+    if (it.noteOpen) {
+        setTimeout(() => document.querySelector(`#itemNoteBox-${itemId} input`)?.focus(), 40);
+    }
+}
+
+function setItemNote(itemId, value) {
+    const it = orderItems.find(x => x.id === itemId);
+    if (!it) return;
+    it.note = value;
+}
+
+function appendItemNote(itemId, chip) {
+    const it = orderItems.find(x => x.id === itemId);
+    if (!it) return;
+    const cur = (it.note || '').trim();
+    if (!cur) it.note = chip;
+    else if (!cur.toLowerCase().includes(chip.toLowerCase())) it.note = `${cur}, ${chip}`;
+    renderOrder();
+    setTimeout(() => document.querySelector(`#itemNoteBox-${itemId} input`)?.focus(), 40);
 }
 
 let upsellDebounceTimer = null;
@@ -1124,7 +1163,8 @@ async function placeOrder(skipCustomerPrompt = false, sendKotOnly = true, custom
             itemId: x.id,
             itemName: x.name,
             quantity: x.qty,
-            unitPrice: x.price
+            unitPrice: x.price,
+            notes: (x.note || '').trim() || null
         }))
     };
 
@@ -1283,7 +1323,8 @@ async function sendExtraKot(silentForSettle = false) {
             itemId: x.id,
             itemName: x.name,
             quantity: x.qty,
-            unitPrice: x.price
+            unitPrice: x.price,
+            notes: (x.note || '').trim() || null
         }))
     };
 

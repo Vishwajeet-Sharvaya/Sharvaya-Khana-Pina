@@ -80,5 +80,8 @@ namespace SharvayaPetPooja.Models.DTOs
 
         [Range(0.00, 100000.00, ErrorMessage = "Unit price must be non-negative.")]
         public decimal UnitPrice { get; set; }
+
+        [StringLength(250, ErrorMessage = "Item note cannot exceed 250 characters.")]
+        public string? Notes { get; set; }
     }
 }

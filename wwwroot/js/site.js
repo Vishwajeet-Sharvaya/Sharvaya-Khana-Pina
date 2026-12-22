@@ -27,101 +27,207 @@
     }
 };
 
-// Reusable Client-Side Table Pagination across all modules
-window.initTablePagination = function (tableEl, defaultPageSize = 10) {
-    if (!tableEl || tableEl.dataset.paginated === '1') return;
-    const tbody = tableEl.querySelector('tbody');
-    if (!tbody) return;
-    const allRows = Array.from(tbody.querySelectorAll('tr'));
-    // Skip empty-state single-row tables or tiny tables
-    if (allRows.length <= 1) return;
+// ================= UNIVERSAL CLIENT-SIDE PAGINATION (TABLES & CARD GRIDS) =================
+(function () {
+    function buildPaginationBar(labelText, sizes, defaultSize) {
+        const wrap = document.createElement('div');
+        wrap.className = 'sp-pagination-bar d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 border-top bg-body-tertiary small rounded-bottom-4';
+        const opts = sizes.map(s => `<option value="${s}" ${s === defaultSize ? 'selected' : ''}>${s}</option>`).join('');
+        wrap.innerHTML = `
+            <div class="d-flex align-items-center gap-2 text-muted sp-page-controls">
+                <span>${labelText}:</span>
+                <select class="form-select form-select-sm bg-body sp-page-size" style="width:auto;min-width:64px;">${opts}</select>
+                <span class="sp-page-info text-nowrap"></span>
+            </div>
+            <nav aria-label="Module pagination">
+                <ul class="pagination pagination-sm mb-0 sp-page-links"></ul>
+            </nav>
+        `;
+        return wrap;
+    }
 
-    tableEl.dataset.paginated = '1';
-    let currentPage = 1;
-    let pageSize = defaultPageSize;
-
-    const wrap = document.createElement('div');
-    wrap.className = 'sp-pagination-bar d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 border-top bg-body-tertiary small';
-    wrap.innerHTML = `
-        <div class="d-flex align-items-center gap-2 text-muted">
-            <span>Rows:</span>
-            <select class="form-select form-select-sm bg-body sp-page-size" style="width: auto;">
-                <option value="10" selected>10</option>
-                <option value="25">25</option>
-                <option value="50">50</option>
-                <option value="100">100</option>
-            </select>
-            <span class="sp-page-info"></span>
-        </div>
-        <nav aria-label="Table pagination">
-            <ul class="pagination pagination-sm mb-0 sp-page-links"></ul>
-        </nav>
-    `;
-
-    const container = tableEl.closest('.table-responsive') || tableEl.parentElement;
-    container.insertAdjacentElement('afterend', wrap);
-
-    const sizeSel = wrap.querySelector('.sp-page-size');
-    const infoEl = wrap.querySelector('.sp-page-info');
-    const linksEl = wrap.querySelector('.sp-page-links');
-
-    function renderPage() {
-        const total = allRows.length;
-        const totalPages = Math.max(1, Math.ceil(total / pageSize));
-        if (currentPage > totalPages) currentPage = totalPages;
-
-        const start = (currentPage - 1) * pageSize;
-        const end = Math.min(start + pageSize, total);
-
-        allRows.forEach((tr, idx) => {
-            tr.style.display = (idx >= start && idx < end) ? '' : 'none';
-        });
-
-        infoEl.textContent = `Showing ${start + 1}–${end} of ${total}`;
-
-        let html = `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
-            <button type="button" class="page-link" data-page="${currentPage - 1}">&laquo;</button></li>`;
-
-        const maxButtons = 5;
-        let pStart = Math.max(1, currentPage - 2);
+    function renderPagerButtons(linksEl, currentPage, totalPages, onNavigate) {
+        const maxButtons = window.innerWidth < 576 ? 3 : 5;
+        let pStart = Math.max(1, currentPage - Math.floor(maxButtons / 2));
         let pEnd = Math.min(totalPages, pStart + maxButtons - 1);
         if (pEnd - pStart < maxButtons - 1) pStart = Math.max(1, pEnd - maxButtons + 1);
 
-        for (let p = pStart; p <= pEnd; p++) {
-            html += `<li class="page-item ${p === currentPage ? 'active' : ''}">
-                <button type="button" class="page-link" data-page="${p}">${p}</button></li>`;
+        let html = `
+            <li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+                <button type="button" class="page-link" data-page="${currentPage - 1}" aria-label="Previous">&laquo;</button>
+            </li>`;
+
+        if (pStart > 1) {
+            html += `<li class="page-item"><button type="button" class="page-link" data-page="1">1</button></li>`;
+            if (pStart > 2) html += `<li class="page-item disabled"><span class="page-link">&hellip;</span></li>`;
         }
 
-        html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
-            <button type="button" class="page-link" data-page="${currentPage + 1}">&raquo;</button></li>`;
+        for (let p = pStart; p <= pEnd; p++) {
+            html += `<li class="page-item ${p === currentPage ? 'active' : ''}">
+                <button type="button" class="page-link" data-page="${p}">${p}</button>
+            </li>`;
+        }
+
+        if (pEnd < totalPages) {
+            if (pEnd < totalPages - 1) html += `<li class="page-item disabled"><span class="page-link">&hellip;</span></li>`;
+            html += `<li class="page-item"><button type="button" class="page-link" data-page="${totalPages}">${totalPages}</button></li>`;
+        }
+
+        html += `
+            <li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+                <button type="button" class="page-link" data-page="${currentPage + 1}" aria-label="Next">&raquo;</button>
+            </li>`;
 
         linksEl.innerHTML = html;
         linksEl.querySelectorAll('button.page-link').forEach(btn => {
             btn.addEventListener('click', () => {
-                const target = parseInt(btn.getAttribute('data-page'));
+                const target = parseInt(btn.getAttribute('data-page'), 10);
                 if (!isNaN(target) && target >= 1 && target <= totalPages && target !== currentPage) {
-                    currentPage = target;
-                    renderPage();
+                    onNavigate(target);
                 }
             });
         });
     }
 
-    sizeSel.addEventListener('change', () => {
-        pageSize = parseInt(sizeSel.value) || 10;
-        currentPage = 1;
+    // Reusable Table Pagination across all modules
+    window.initTablePagination = function (tableEl, defaultPageSize = 10) {
+        if (!tableEl || tableEl.dataset.paginated === '1' || tableEl.dataset.noPagination === 'true') return;
+        const tbody = tableEl.querySelector('tbody');
+        if (!tbody) return;
+        const allRows = Array.from(tbody.querySelectorAll(':scope > tr'));
+        if (allRows.length <= 1) return;
+
+        // Ensure every table is mobile-scrollable inside .table-responsive
+        let container = tableEl.closest('.table-responsive');
+        if (!container) {
+            container = document.createElement('div');
+            container.className = 'table-responsive';
+            tableEl.parentNode.insertBefore(container, tableEl);
+            container.appendChild(tableEl);
+        }
+
+        tableEl.dataset.paginated = '1';
+        let currentPage = 1;
+        let pageSize = parseInt(tableEl.dataset.pageSize || defaultPageSize, 10) || 10;
+
+        const wrap = buildPaginationBar('Rows', [5, 10, 25, 50, 100], pageSize);
+        container.insertAdjacentElement('afterend', wrap);
+
+        const sizeSel = wrap.querySelector('.sp-page-size');
+        const infoEl = wrap.querySelector('.sp-page-info');
+        const linksEl = wrap.querySelector('.sp-page-links');
+
+        function renderPage() {
+            const activeRows = Array.from(tbody.querySelectorAll(':scope > tr')).filter(tr => !tr.classList.contains('d-none') && tr.dataset.filterHidden !== '1');
+            const total = activeRows.length;
+            const totalPages = Math.max(1, Math.ceil(total / pageSize));
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            const start = (currentPage - 1) * pageSize;
+            const end = Math.min(start + pageSize, total);
+
+            activeRows.forEach((tr, idx) => {
+                tr.style.display = (idx >= start && idx < end) ? '' : 'none';
+            });
+
+            infoEl.textContent = total === 0 ? 'Showing 0 of 0' : `Showing ${start + 1}–${end} of ${total}`;
+            renderPagerButtons(linksEl, currentPage, totalPages, target => {
+                currentPage = target;
+                renderPage();
+            });
+        }
+
+        sizeSel.addEventListener('change', () => {
+            pageSize = parseInt(sizeSel.value, 10) || 10;
+            currentPage = 1;
+            renderPage();
+        });
+
+        tableEl._spPaginateRefresh = (resetToFirst = false) => {
+            if (resetToFirst) currentPage = 1;
+            renderPage();
+        };
+
         renderPage();
-    });
+    };
 
-    renderPage();
-};
+    // Reusable Card-Grid Pagination (KDS, Running KOTs, Live Reviews, etc.)
+    window.initGridPagination = function (gridEl, defaultPageSize = 6) {
+        if (!gridEl || gridEl.dataset.paginated === '1') return;
+        const itemSelector = gridEl.dataset.paginateItem || ':scope > [class*="col-"]';
+        const items = Array.from(gridEl.querySelectorAll(itemSelector)).filter(el => el.id !== 'kdsFilterNoMatches' && el.id !== 'kdsEmptyState');
+        if (items.length <= 1) return;
 
-document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('.table-responsive table.table').forEach(tbl => {
-        if (tbl.id === 'itemsTable' || tbl.closest('.modal')) return;
-        window.initTablePagination(tbl, 10);
+        gridEl.dataset.paginated = '1';
+        let currentPage = 1;
+        let pageSize = parseInt(gridEl.dataset.paginateGrid || defaultPageSize, 10) || 6;
+
+        const wrap = buildPaginationBar('Items', [6, 12, 24, 48], pageSize);
+        wrap.classList.add('border', 'rounded-4', 'mt-3', 'shadow-sm');
+        wrap.classList.remove('rounded-bottom-4');
+        gridEl.insertAdjacentElement('afterend', wrap);
+
+        const sizeSel = wrap.querySelector('.sp-page-size');
+        const infoEl = wrap.querySelector('.sp-page-info');
+        const linksEl = wrap.querySelector('.sp-page-links');
+
+        function renderPage() {
+            const allCards = Array.from(gridEl.querySelectorAll(itemSelector))
+                .filter(el => el.id !== 'kdsFilterNoMatches' && el.id !== 'kdsEmptyState');
+            const activeCards = allCards.filter(el => el.dataset.filterHidden !== '1');
+
+            const total = activeCards.length;
+            const totalPages = Math.max(1, Math.ceil(total / pageSize));
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            const start = (currentPage - 1) * pageSize;
+            const end = Math.min(start + pageSize, total);
+
+            allCards.forEach(el => {
+                if (el.dataset.filterHidden === '1') {
+                    el.style.display = 'none';
+                }
+            });
+
+            activeCards.forEach((el, idx) => {
+                el.style.display = (idx >= start && idx < end) ? '' : 'none';
+            });
+
+            wrap.classList.toggle('d-none', total === 0);
+            infoEl.textContent = total === 0 ? 'Showing 0 of 0' : `Showing ${start + 1}–${end} of ${total}`;
+            renderPagerButtons(linksEl, currentPage, totalPages, target => {
+                currentPage = target;
+                renderPage();
+                gridEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            });
+        }
+
+        sizeSel.addEventListener('change', () => {
+            pageSize = parseInt(sizeSel.value, 10) || 6;
+            currentPage = 1;
+            renderPage();
+        });
+
+        gridEl._spPaginateRefresh = (resetToFirst = false) => {
+            if (resetToFirst) currentPage = 1;
+            renderPage();
+        };
+
+        renderPage();
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('table.table').forEach(tbl => {
+            if (tbl.id === 'itemsTable' || tbl.closest('.modal') || tbl.classList.contains('table-borderless')) return;
+            window.initTablePagination(tbl, 10);
+        });
+
+        document.querySelectorAll('[data-paginate-grid]').forEach(grid => {
+            const sz = parseInt(grid.getAttribute('data-paginate-grid'), 10) || 6;
+            window.initGridPagination(grid, sz);
+        });
     });
-});
+})();
 
 (function () {
     const meta = {

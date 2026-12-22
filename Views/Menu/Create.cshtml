@@ -1,23 +1,24 @@
 @model SharvayaPetPooja.Models.MenuItem
-@{ 
-    ViewData["Title"] = "Add Menu Item"; 
-    var categories = ViewBag.Categories as List<SharvayaPetPooja.Models.Category> ?? new(); 
+@{
+    ViewData["Title"] = "Add Menu Item";
+    var categories = ViewBag.Categories as List<SharvayaPetPooja.Models.Category> ?? new();
 }
 
 <div class="row justify-content-center">
-    <div class="col-lg-7">
-        <div class="card shadow-sm border-0">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border rounded-3">
             <div class="card-header bg-transparent d-flex align-items-center justify-content-between py-3">
                 <span class="fw-bold d-flex align-items-center gap-2">
                     <i class="bi bi-plus-circle-fill text-saffron"></i> Create New Menu Item
                 </span>
-                <a asp-action="Index" class="btn btn-sm btn-outline-secondary">
-                    <i class="bi bi-arrow-left me-1"></i>Back to Menu
+                <a asp-action="Index" class="btn btn-sm btn-outline-secondary rounded-3">
+                    <i class="bi bi-arrow-left me-1"></i>Back to Menu Master
                 </a>
             </div>
             <div class="card-body p-4">
-                <form asp-action="Create" method="post" id="menuItemForm">
+                <form asp-action="Create" method="post" enctype="multipart/form-data" id="menuItemForm">
                     @Html.AntiForgeryToken()
+                    <input asp-for="IsVeg" type="hidden" value="true" />
                     <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small mb-3"></div>
 
                     <div class="row g-3">
@@ -52,23 +53,24 @@
                             <input asp-for="TaxRate" type="number" step="0.01" min="0" max="28" class="form-control form-control-sm" />
                             <span asp-validation-for="TaxRate" class="text-danger small"></span>
                         </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Upload Dish Photo</label>
+                            <input type="file" name="imageFile" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp,image/*" onchange="previewCreateImg(this)" />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="ImageUrl" class="form-label fw-semibold small">Or Paste Image URL</label>
+                            <input asp-for="ImageUrl" class="form-control form-control-sm" placeholder="https://... or /images/menu/..." oninput="previewCreateUrl(this.value)" />
+                        </div>
+                        <div class="col-12 d-none" id="createImgPreviewWrap">
+                            <img id="createImgPreview" src="" alt="Preview" class="rounded-3 border" style="height:130px;width:200px;object-fit:cover;" />
+                        </div>
                         <div class="col-12">
                             <label asp-for="Description" class="form-label fw-semibold small">Description</label>
                             <textarea asp-for="Description" class="form-control form-control-sm" rows="2" placeholder="Ingredients, preparation details, flavor profile..."></textarea>
                             <span asp-validation-for="Description" class="text-danger small"></span>
                         </div>
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold small">Dietary Type *</label>
-                            <div class="d-flex gap-3 mt-1">
-                                <div class="form-check">
-                                    <input asp-for="IsVeg" type="radio" value="True" class="form-check-input" id="vegY" checked />
-                                    <label class="form-check-label small" for="vegY"><span class="badge-veg">VEG</span> Vegetarian</label>
-                                </div>
-                                <div class="form-check">
-                                    <input asp-for="IsVeg" type="radio" value="False" class="form-check-input" id="vegN" />
-                                    <label class="form-check-label small" for="vegN"><span class="badge-nonveg">NON-VEG</span> Non-Veg</label>
-                                </div>
-                            </div>
+                        <div class="col-md-6 d-flex align-items-center">
+                            <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-3 py-2 rounded-2">🌿 100% Pure Vegetarian</span>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-semibold small">Initial Status</label>
@@ -80,8 +82,8 @@
                     </div>
 
                     <div class="mt-4 pt-3 border-top d-flex justify-content-end gap-2">
-                        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Cancel</a>
-                        <button type="submit" class="btn btn-saffron btn-sm shadow-sm">
+                        <a asp-action="Index" class="btn btn-outline-secondary btn-sm rounded-3">Cancel</a>
+                        <button type="submit" class="btn btn-saffron btn-sm shadow-sm rounded-3 px-3">
                             <i class="bi bi-check-circle me-1"></i>Save Menu Item
                         </button>
                     </div>
@@ -93,4 +95,22 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        function previewCreateImg(input) {
+            if (input.files && input.files[0]) {
+                const r = new FileReader();
+                r.onload = e => {
+                    document.getElementById('createImgPreview').src = e.target.result;
+                    document.getElementById('createImgPreviewWrap').classList.remove('d-none');
+                };
+                r.readAsDataURL(input.files[0]);
+            }
+        }
+        function previewCreateUrl(url) {
+            if (url && url.trim()) {
+                document.getElementById('createImgPreview').src = url.trim();
+                document.getElementById('createImgPreviewWrap').classList.remove('d-none');
+            }
+        }
+    </script>
 }

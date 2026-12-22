@@ -234,7 +234,6 @@ namespace SharvayaPetPooja.Services.Implementations
                     decimal dailyBurn = name.ToLower() switch
                     {
                         var n when n.Contains("paneer") => 5.5m,
-                        var n when n.Contains("chicken") => 8.2m,
                         var n when n.Contains("butter") => 2.4m,
                         var n when n.Contains("rice") => 6.5m,
                         var n when n.Contains("oil") => 4.0m,
@@ -258,7 +257,6 @@ namespace SharvayaPetPooja.Services.Implementations
                     string supplier = name.ToLower() switch
                     {
                         var n when n.Contains("paneer") || n.Contains("butter") || n.Contains("milk") => "Amul Dairy Federation",
-                        var n when n.Contains("chicken") => "Godrej Real Good Poultry",
                         var n when n.Contains("rice") || n.Contains("oil") || n.Contains("flour") => "Metro Wholesale India",
                         _ => "Central Wholesale Store"
                     };
@@ -334,8 +332,7 @@ namespace SharvayaPetPooja.Services.Implementations
                         var n when n.Contains("cold coffee") || n.Contains("chai") || n.Contains("soda") => 0.18m,
                         var n when n.Contains("naan") || n.Contains("roti") => 0.22m,
                         var n when n.Contains("paneer") || n.Contains("dal") => 0.32m,
-                        var n when n.Contains("chicken") => 0.36m,
-                        var n when n.Contains("mutton") || n.Contains("fish") => 0.44m,
+                        var n when n.Contains("biryani") => 0.34m,
                         _ => 0.30m
                     };
 
@@ -446,19 +443,19 @@ namespace SharvayaPetPooja.Services.Implementations
                 // Market Basket Rules
                 var suggestions = new List<(string searchMatch, int affinity, string reason)>();
 
-                bool hasButterChicken = currentCartItemIds.Any(id => allItems.Any(m => m.id == id && m.name.ToLower().Contains("butter chicken")));
+                bool hasShahiPaneer = currentCartItemIds.Any(id => allItems.Any(m => m.id == id && m.name.ToLower().Contains("shahi paneer")));
                 bool hasBiryani = currentCartItemIds.Any(id => allItems.Any(m => m.id == id && m.name.ToLower().Contains("biryani")));
                 bool hasPaneer = currentCartItemIds.Any(id => allItems.Any(m => m.id == id && m.name.ToLower().Contains("paneer")));
                 bool hasBread = currentCartItemIds.Any(id => allItems.Any(m => m.id == id && (m.name.ToLower().Contains("naan") || m.name.ToLower().Contains("roti"))));
                 bool hasBeverage = currentCartItemIds.Any(id => allItems.Any(m => m.id == id && m.cat.ToLower().Contains("beverage")));
 
-                if (hasButterChicken && !hasBread)
+                if (hasShahiPaneer && !hasBread)
                 {
-                    suggestions.Add(("butter naan", 88, "88% of guests pair Butter Chicken with Butter Naan"));
+                    suggestions.Add(("butter naan", 88, "88% of guests pair Shahi Paneer with Butter Naan"));
                     suggestions.Add(("tandoori roti", 72, "Popular healthy tandoori pairing"));
                 }
 
-                if ((hasButterChicken || hasBiryani || hasPaneer) && !hasBeverage)
+                if ((hasShahiPaneer || hasBiryani || hasPaneer) && !hasBeverage)
                 {
                     suggestions.Add(("cold coffee", 76, "Top-rated beverage pairing with spicy mains"));
                     suggestions.Add(("fresh lime soda", 65, "Refreshing palate cleanser"));
@@ -469,7 +466,7 @@ namespace SharvayaPetPooja.Services.Implementations
                     suggestions.Add(("gulab jamun", 70, "Classic sweet finish with royal biryani"));
                 }
 
-                if (!hasBread && (hasPaneer || hasButterChicken))
+                if (!hasBread && (hasPaneer || hasShahiPaneer))
                 {
                     suggestions.Add(("laccha paratha", 74, "Crispy multi-layered pairing"));
                 }
@@ -520,7 +517,7 @@ namespace SharvayaPetPooja.Services.Implementations
             if (string.IsNullOrWhiteSpace(prompt))
             {
                 res.Success = false;
-                res.Message = "Please provide an order description (e.g. '2 butter chicken, 3 butter naan, 1 cold coffee').";
+                res.Message = "Please provide an order description (e.g. '2 shahi paneer, 3 butter naan, 1 cold coffee').";
                 return ServiceResponse<SmartOrderResponse>.Ok(res);
             }
 
@@ -565,7 +562,7 @@ namespace SharvayaPetPooja.Services.Implementations
                     int qty = 1;
                     string dishText = seg;
 
-                    // Match digits at the beginning e.g. "2 Butter Chicken"
+                    // Match digits at the beginning e.g. "2 Shahi Paneer"
                     var numMatch = Regex.Match(seg, @"^(\d+)\s*(.*)", RegexOptions.IgnoreCase);
                     if (numMatch.Success)
                     {
@@ -630,7 +627,7 @@ namespace SharvayaPetPooja.Services.Implementations
                 if (!res.Items.Any())
                 {
                     res.Success = false;
-                    res.Message = "Could not identify any dishes from your input. Please specify dish names e.g. '2 butter chicken, 3 naan'.";
+                    res.Message = "Could not identify any dishes from your input. Please specify dish names e.g. '2 shahi paneer, 3 naan'.";
                 }
                 else
                 {
@@ -1940,7 +1937,7 @@ $@"### 📈 Prévisions des Ventes & de la Demande
         {
             var peak = vm.TodayRushHeatmap.FirstOrDefault(x => x.IsPeakRush)?.TimeLabel ?? "08:00 PM";
             var urgentMat = vm.UrgentStockouts.FirstOrDefault()?.MaterialName ?? "Paneer";
-            var starDish = vm.TopStars.FirstOrDefault()?.Name ?? "Butter Chicken";
+            var starDish = vm.TopStars.FirstOrDefault()?.Name ?? "Shahi Paneer";
 
             return $"Sharvaya AI Executive Brief: Tomorrow's revenue is trending strong at ₹{vm.TomorrowPredictedRevenue:N0} (~{vm.TomorrowPredictedOrders} orders). " +
                    $"Primary evening rush is forecasted at {peak}. '{starDish}' remains your #1 margin and volume driver. " +

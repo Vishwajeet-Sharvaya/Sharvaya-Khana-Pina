@@ -59,6 +59,7 @@ namespace SharvayaPetPooja.Services.Implementations
                                 ItemName = r["ItemName"].ToString()!,
                                 Quantity = (int)r["Quantity"],
                                 UnitPrice = (decimal)r["UnitPrice"],
+                                Addons = r["Addons"] == DBNull.Value ? null : r["Addons"].ToString(),
                                 KOTStatus = r["KOTStatus"].ToString()!
                             });
                         }

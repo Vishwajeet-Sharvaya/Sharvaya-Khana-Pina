@@ -151,7 +151,7 @@ namespace SharvayaPetPooja.Services.Implementations
                 }
 
                 using (var cmd = new SqlCommand(
-                    @"SELECT m.ItemId, m.CategoryId, c.Name AS CatName, m.Name, m.Price, m.TaxRate, m.IsVeg, m.ShortCode
+                    @"SELECT m.ItemId, m.CategoryId, c.Name AS CatName, m.Name, m.Price, m.TaxRate, m.IsVeg, m.ShortCode, m.ImageUrl
                       FROM MST_MenuItem m INNER JOIN MST_Category c ON m.CategoryId = c.CategoryId
                       WHERE c.OutletId = @OId AND m.IsAvailable = 1 ORDER BY m.Name", conn))
                 {
@@ -166,7 +166,8 @@ namespace SharvayaPetPooja.Services.Implementations
                             Price = (decimal)r["Price"], 
                             TaxRate = (decimal)r["TaxRate"], 
                             IsVeg = (bool)r["IsVeg"],
-                            ShortCode = r["ShortCode"] == DBNull.Value ? null : r["ShortCode"].ToString()
+                            ShortCode = r["ShortCode"] == DBNull.Value ? null : r["ShortCode"].ToString(),
+                            ImageUrl = r["ImageUrl"] == DBNull.Value ? null : r["ImageUrl"].ToString()
                         });
                 }
 
@@ -302,16 +303,18 @@ namespace SharvayaPetPooja.Services.Implementations
                 foreach (var item in request.Items)
                 {
                     using var cmd = new SqlCommand(
-                        "INSERT INTO OrderItems(OrderId,ItemId,Quantity,UnitPrice,KOTStatus) VALUES(@OId,@IId,@Q,@UP,'Sent')", conn, tx);
+                        "INSERT INTO OrderItems(OrderId,ItemId,Quantity,UnitPrice,Addons,KOTStatus) VALUES(@OId,@IId,@Q,@UP,@Addons,'Sent')", conn, tx);
                     cmd.Parameters.AddWithValue("@OId", orderId);
                     cmd.Parameters.AddWithValue("@IId", item.ItemId);
                     cmd.Parameters.AddWithValue("@Q", item.Quantity);
                     cmd.Parameters.AddWithValue("@UP", item.UnitPrice);
+                    cmd.Parameters.AddWithValue("@Addons", string.IsNullOrWhiteSpace(item.Notes) ? DBNull.Value : item.Notes.Trim());
                     await cmd.ExecuteNonQueryAsync();
                 }
 
                 // Log KOT slip for Kitchen
-                var kotSummary = string.Join(", ", request.Items.Select(i => $"{i.Quantity}x {i.ItemName ?? ("Item #" + i.ItemId)}"));
+                var kotSummary = string.Join(", ", request.Items.Select(i =>
+                    $"{i.Quantity}x {i.ItemName ?? ("Item #" + i.ItemId)}" + (string.IsNullOrWhiteSpace(i.Notes) ? "" : $" [{i.Notes.Trim()}]")));
                 using (var kotCmd = new SqlCommand("INSERT INTO KOTs(OrderId, PrintedAt, Items) VALUES(@OId, GETDATE(), @Items)", conn, tx))
                 {
                     kotCmd.Parameters.AddWithValue("@OId", orderId);
@@ -576,16 +579,18 @@ namespace SharvayaPetPooja.Services.Implementations
             foreach (var item in items)
             {
                 using var cmd = new SqlCommand(
-                    "INSERT INTO OrderItems(OrderId,ItemId,Quantity,UnitPrice,KOTStatus) VALUES(@OId,@IId,@Q,@UP,'Sent')", conn, tx);
+                    "INSERT INTO OrderItems(OrderId,ItemId,Quantity,UnitPrice,Addons,KOTStatus) VALUES(@OId,@IId,@Q,@UP,@Addons,'Sent')", conn, tx);
                 cmd.Parameters.AddWithValue("@OId", orderId);
                 cmd.Parameters.AddWithValue("@IId", item.ItemId);
                 cmd.Parameters.AddWithValue("@Q", item.Quantity);
                 cmd.Parameters.AddWithValue("@UP", item.UnitPrice);
+                cmd.Parameters.AddWithValue("@Addons", string.IsNullOrWhiteSpace(item.Notes) ? DBNull.Value : item.Notes.Trim());
                 await cmd.ExecuteNonQueryAsync();
             }
 
             var prefix = isExtra ? "[EXTRA KOT] " : "";
-            var kotSummary = prefix + string.Join(", ", items.Select(i => $"{i.Quantity}x {i.ItemName ?? ("Item #" + i.ItemId)}"));
+            var kotSummary = prefix + string.Join(", ", items.Select(i =>
+                $"{i.Quantity}x {i.ItemName ?? ("Item #" + i.ItemId)}" + (string.IsNullOrWhiteSpace(i.Notes) ? "" : $" [{i.Notes.Trim()}]")));
             using (var kotCmd = new SqlCommand("INSERT INTO KOTs(OrderId, PrintedAt, Items) VALUES(@OId, GETDATE(), @Items)", conn, tx))
             {
                 kotCmd.Parameters.AddWithValue("@OId", orderId);

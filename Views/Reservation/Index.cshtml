@@ -6,12 +6,12 @@
 .resv-status-bar { display:flex; gap:.5rem; flex-wrap:wrap; margin-bottom:1rem; }
 .resv-stat-pill {
     display:flex; align-items:center; gap:.5rem;
-    padding:.5rem 1.1rem; border-radius:12px; cursor:pointer;
+    padding:.5rem 1rem; border-radius:var(--theme-radius, 10px); cursor:pointer;
     border:1.5px solid var(--border-subtle); background:var(--bg-surface);
-    font-size:.8rem; font-weight:600; transition:.18s; text-decoration:none; color:inherit;
+    font-size:.82rem; font-weight:600; transition:.18s; text-decoration:none; color:inherit;
 }
-.resv-stat-pill:hover { transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,.1); }
-.resv-stat-pill.active-pill { border-color:var(--theme-primary); background:rgba(117,7,12,.1); color:var(--theme-primary); }
+.resv-stat-pill:hover { transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,.08); }
+.resv-stat-pill.active-pill { border-color:var(--theme-primary); background:rgba(var(--theme-primary-rgb), 0.1); color:var(--theme-primary); }
 .rsv-row td { padding:.6rem .75rem; vertical-align:middle; font-size:.82rem; }
 .rsv-row:hover td { background:var(--bg-surface-secondary); }
 </style>
@@ -23,7 +23,7 @@
         <h5 class="fw-bold mb-0 text-body-emphasis"><i class="bi bi-calendar2-check-fill text-saffron me-2"></i>Table Reservations</h5>
         <small class="text-muted">Manage guest bookings, seating times, and special requests</small>
     </div>
-    <a asp-action="Create" class="btn btn-saffron btn-sm shadow-sm rounded-pill px-3">
+    <a asp-action="Create" class="btn btn-saffron btn-sm shadow-sm rounded-3 px-3">
         <i class="bi bi-plus-circle me-1"></i>New Booking
     </a>
 </div>
@@ -53,20 +53,20 @@
         var completedCount = Model.Count(x => x.Status == "Completed");
         var cancelledCount = Model.Count(x => x.Status == "Cancelled");
     }
-    <div class="resv-stat-pill active-pill">
-        <i class="bi bi-calendar2-check"></i> All <span class="badge bg-saffron text-white rounded-pill ms-1">@allCount</span>
+    <div class="resv-stat-pill @(string.IsNullOrEmpty(ViewBag.SelectedStatus as string) ? "active-pill" : "")" onclick="filterStatus('')">
+        <i class="bi bi-calendar2-check"></i> All <span class="badge bg-saffron text-white rounded-2 ms-1">@allCount</span>
     </div>
-    <div class="resv-stat-pill" onclick="filterStatus('Confirmed')">
-        <i class="bi bi-check-circle text-success"></i> Confirmed <span class="badge bg-success rounded-pill ms-1">@confirmedCount</span>
+    <div class="resv-stat-pill @(ViewBag.SelectedStatus == "Confirmed" ? "active-pill" : "")" onclick="filterStatus('Confirmed')">
+        <i class="bi bi-check-circle text-success"></i> Confirmed <span class="badge bg-success rounded-2 ms-1">@confirmedCount</span>
     </div>
-    <div class="resv-stat-pill" onclick="filterStatus('Arrived')">
-        <i class="bi bi-person-check text-info"></i> Seated <span class="badge bg-info rounded-pill ms-1">@arrivedCount</span>
+    <div class="resv-stat-pill @(ViewBag.SelectedStatus == "Arrived" ? "active-pill" : "")" onclick="filterStatus('Arrived')">
+        <i class="bi bi-person-check text-info"></i> Seated <span class="badge bg-info rounded-2 ms-1">@arrivedCount</span>
     </div>
-    <div class="resv-stat-pill" onclick="filterStatus('Completed')">
-        <i class="bi bi-check2-all text-secondary"></i> Completed <span class="badge bg-secondary rounded-pill ms-1">@completedCount</span>
+    <div class="resv-stat-pill @(ViewBag.SelectedStatus == "Completed" ? "active-pill" : "")" onclick="filterStatus('Completed')">
+        <i class="bi bi-check2-all text-secondary"></i> Completed <span class="badge bg-secondary rounded-2 ms-1">@completedCount</span>
     </div>
-    <div class="resv-stat-pill" onclick="filterStatus('Cancelled')">
-        <i class="bi bi-x-circle text-danger"></i> Cancelled <span class="badge bg-danger rounded-pill ms-1">@cancelledCount</span>
+    <div class="resv-stat-pill @(ViewBag.SelectedStatus == "Cancelled" ? "active-pill" : "")" onclick="filterStatus('Cancelled')">
+        <i class="bi bi-x-circle text-danger"></i> Cancelled <span class="badge bg-danger rounded-2 ms-1">@cancelledCount</span>
     </div>
 </div>
 
@@ -93,10 +93,10 @@
                 <input type="date" name="date" value="@ViewBag.SelectedDate" class="form-control form-control-sm bg-body" />
             </div>
             <div class="col-md-2 d-flex gap-1">
-                <button type="submit" class="btn btn-sm btn-outline-secondary w-100 rounded-pill">
+                <button type="submit" class="btn btn-sm btn-outline-secondary w-100 rounded-3">
                     <i class="bi bi-funnel me-1"></i>Filter
                 </button>
-                <a asp-action="Index" class="btn btn-sm btn-outline-danger rounded-pill px-2" title="Clear"><i class="bi bi-x-lg"></i></a>
+                <a asp-action="Index" class="btn btn-sm btn-outline-danger rounded-3 px-2" title="Clear"><i class="bi bi-x-lg"></i></a>
             </div>
         </form>
     </div>
@@ -142,29 +142,29 @@
                                     <div class="text-muted" style="font-size:.72rem;">@DateTime.Today.Add(r.ResvTime).ToString("hh:mm tt")</div>
                                 </td>
                                 <td>
-                                    <span class="badge rounded-pill bg-body-tertiary text-body border px-2 py-1">
+                                    <span class="badge rounded-2 bg-body-tertiary text-body border px-2 py-1">
                                         <i class="bi bi-people me-1"></i>@r.GuestCount
                                     </span>
                                 </td>
                                 <td>
                                     @if (!string.IsNullOrEmpty(r.TableNumber))
                                     {
-                                        <span class="badge bg-primary bg-opacity-15 text-primary border border-primary border-opacity-25 rounded-pill px-2">@r.TableNumber</span>
+                                        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-2 px-2 py-1 fw-semibold">@r.TableNumber</span>
                                     }
                                     else
                                     {
-                                        <span class="badge bg-secondary bg-opacity-10 text-muted border rounded-pill px-2">Unassigned</span>
+                                        <span class="badge bg-secondary bg-opacity-10 text-muted border rounded-2 px-2 py-1">Unassigned</span>
                                     }
                                 </td>
                                 <td>
-                                    <span class="badge rounded-pill border @statusClass px-2 py-1">● @r.Status</span>
+                                    <span class="badge rounded-2 border @statusClass px-2 py-1">● @r.Status</span>
                                 </td>
-                                <td class="text-muted" style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="@r.Notes">
+                                <td class="text-muted" style="max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="@r.Notes">
                                     @(string.IsNullOrEmpty(r.Notes) ? "—" : r.Notes)
                                 </td>
                                 <td class="text-end">
                                     <div class="dropdown d-inline">
-                                        <button class="btn btn-sm btn-outline-secondary rounded-pill dropdown-toggle py-0 px-2" data-bs-toggle="dropdown" style="font-size:.75rem;">
+                                        <button class="btn btn-sm btn-outline-secondary rounded-3 dropdown-toggle py-1 px-2" data-bs-toggle="dropdown" style="font-size:.76rem;">
                                             Update <i class="bi bi-chevron-down ms-1" style="font-size:.6rem;"></i>
                                         </button>
                                         <ul class="dropdown-menu dropdown-menu-end shadow border rounded-3 py-1">
@@ -214,7 +214,7 @@
                     </tbody>
                 </table>
             </div>
-            <div class="card-footer bg-transparent border-top d-flex justify-content-between align-items-center text-muted py-2 px-3" style="font-size:.78rem;">
+            <div class="card-footer bg-transparent border-top d-flex flex-wrap justify-content-between align-items-center gap-2 text-muted py-2 px-3 pe-5" style="font-size:.78rem;">
                 <span>Total: <strong>@Model.Count</strong> bookings</span>
                 <span>
                     Confirmed: <strong class="text-success">@confirmedCount</strong> &nbsp;|&nbsp;

@@ -23,7 +23,7 @@ namespace SharvayaPetPooja.Services.Implementations
                 using var conn = _db.GetConnection();
                 await conn.OpenAsync();
                 using var cmd = new SqlCommand(
-                    @"SELECT t.TableId, t.TableNumber, t.Capacity, t.Status, a.AreaName,
+                    @"SELECT t.TableId, t.AreaId, t.TableNumber, t.Capacity, t.Status, a.AreaName,
                              o.OrderId AS ActiveOrderId, o.TotalAmount AS ActiveOrderTotal, o.CustomerName AS ActiveCustomerName
                       FROM MST_Table t 
                       INNER JOIN MST_FloorArea a ON t.AreaId = a.AreaId
@@ -40,6 +40,7 @@ namespace SharvayaPetPooja.Services.Implementations
                         allTables.Add(new RestaurantTable
                         {
                             TableId = (int)r["TableId"],
+                            AreaId = (int)r["AreaId"],
                             TableNumber = r["TableNumber"].ToString()!,
                             Capacity = (int)r["Capacity"],
                             Status = r["Status"].ToString()!,
@@ -57,6 +58,182 @@ namespace SharvayaPetPooja.Services.Implementations
             catch (Exception ex)
             {
                 return ServiceResponse<List<(string AreaName, List<RestaurantTable> Tables)>>.Fail($"Failed to load tables: {ex.Message}");
+            }
+        }
+
+        public async Task<List<(int AreaId, string AreaName)>> GetFloorAreasAsync(int outletId)
+        {
+            var list = new List<(int, string)>();
+            using var conn = _db.GetConnection();
+            await conn.OpenAsync();
+            using var cmd = new SqlCommand("SELECT AreaId, AreaName FROM MST_FloorArea WHERE OutletId = @OId ORDER BY AreaName", conn);
+            cmd.Parameters.AddWithValue("@OId", outletId);
+            using var r = await cmd.ExecuteReaderAsync();
+            while (await r.ReadAsync())
+            {
+                list.Add(((int)r["AreaId"], r["AreaName"].ToString()!));
+            }
+            return list;
+        }
+
+        public async Task<ServiceResponse<bool>> SaveTableAsync(int outletId, int tableId, string tableNumber, int capacity, int? areaId, string? newAreaName)
+        {
+            tableNumber = (tableNumber ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(tableNumber))
+                return ServiceResponse<bool>.Fail("Table name / number is required.");
+
+            capacity = Math.Clamp(capacity <= 0 ? 4 : capacity, 1, 50);
+
+            using var conn = _db.GetConnection();
+            await conn.OpenAsync();
+            using var tx = conn.BeginTransaction();
+
+            try
+            {
+                int resolvedAreaId = areaId ?? 0;
+
+                // Create or reuse floor area if user typed a new area name
+                if (!string.IsNullOrWhiteSpace(newAreaName))
+                {
+                    string cleanArea = newAreaName.Trim();
+                    using (var findCmd = new SqlCommand("SELECT TOP 1 AreaId FROM MST_FloorArea WHERE OutletId = @OId AND LOWER(AreaName) = LOWER(@Nm)", conn, tx))
+                    {
+                        findCmd.Parameters.AddWithValue("@OId", outletId);
+                        findCmd.Parameters.AddWithValue("@Nm", cleanArea);
+                        var existing = await findCmd.ExecuteScalarAsync();
+                        if (existing != null && existing != DBNull.Value)
+                        {
+                            resolvedAreaId = Convert.ToInt32(existing);
+                        }
+                        else
+                        {
+                            using var insArea = new SqlCommand("INSERT INTO MST_FloorArea (OutletId, AreaName) VALUES (@OId, @Nm); SELECT SCOPE_IDENTITY();", conn, tx);
+                            insArea.Parameters.AddWithValue("@OId", outletId);
+                            insArea.Parameters.AddWithValue("@Nm", cleanArea);
+                            resolvedAreaId = Convert.ToInt32(await insArea.ExecuteScalarAsync());
+                        }
+                    }
+                }
+
+                if (resolvedAreaId <= 0)
+                {
+                    using var defArea = new SqlCommand("SELECT TOP 1 AreaId FROM MST_FloorArea WHERE OutletId = @OId ORDER BY AreaId ASC", conn, tx);
+                    defArea.Parameters.AddWithValue("@OId", outletId);
+                    var found = await defArea.ExecuteScalarAsync();
+                    if (found != null && found != DBNull.Value)
+                    {
+                        resolvedAreaId = Convert.ToInt32(found);
+                    }
+                    else
+                    {
+                        using var insDef = new SqlCommand("INSERT INTO MST_FloorArea (OutletId, AreaName) VALUES (@OId, N'Main Hall'); SELECT SCOPE_IDENTITY();", conn, tx);
+                        insDef.Parameters.AddWithValue("@OId", outletId);
+                        resolvedAreaId = Convert.ToInt32(await insDef.ExecuteScalarAsync());
+                    }
+                }
+
+                // Prevent duplicate table numbers in the same outlet
+                using (var dupCmd = new SqlCommand(@"
+                    SELECT COUNT(*) FROM MST_Table t
+                    INNER JOIN MST_FloorArea a ON t.AreaId = a.AreaId
+                    WHERE a.OutletId = @OId AND LOWER(t.TableNumber) = LOWER(@Num) AND t.TableId <> @TId", conn, tx))
+                {
+                    dupCmd.Parameters.AddWithValue("@OId", outletId);
+                    dupCmd.Parameters.AddWithValue("@Num", tableNumber);
+                    dupCmd.Parameters.AddWithValue("@TId", tableId);
+                    if (Convert.ToInt32(await dupCmd.ExecuteScalarAsync()) > 0)
+                    {
+                        await tx.RollbackAsync();
+                        return ServiceResponse<bool>.Fail($"Table '{tableNumber}' already exists in this outlet.");
+                    }
+                }
+
+                if (tableId <= 0)
+                {
+                    using var ins = new SqlCommand("INSERT INTO MST_Table (AreaId, TableNumber, Capacity, Status) VALUES (@AId, @Num, @Cap, 'Free')", conn, tx);
+                    ins.Parameters.AddWithValue("@AId", resolvedAreaId);
+                    ins.Parameters.AddWithValue("@Num", tableNumber);
+                    ins.Parameters.AddWithValue("@Cap", capacity);
+                    await ins.ExecuteNonQueryAsync();
+                    await tx.CommitAsync();
+                    return ServiceResponse<bool>.Ok(true, $"Table '{tableNumber}' added successfully!");
+                }
+                else
+                {
+                    using var upd = new SqlCommand(@"
+                        UPDATE t
+                        SET t.TableNumber = @Num, t.Capacity = @Cap, t.AreaId = @AId
+                        FROM MST_Table t
+                        INNER JOIN MST_FloorArea a ON t.AreaId = a.AreaId
+                        WHERE t.TableId = @TId AND a.OutletId = @OId", conn, tx);
+                    upd.Parameters.AddWithValue("@Num", tableNumber);
+                    upd.Parameters.AddWithValue("@Cap", capacity);
+                    upd.Parameters.AddWithValue("@AId", resolvedAreaId);
+                    upd.Parameters.AddWithValue("@TId", tableId);
+                    upd.Parameters.AddWithValue("@OId", outletId);
+                    await upd.ExecuteNonQueryAsync();
+                    await tx.CommitAsync();
+                    return ServiceResponse<bool>.Ok(true, $"Table '{tableNumber}' updated successfully!");
+                }
+            }
+            catch (Exception ex)
+            {
+                await tx.RollbackAsync();
+                return ServiceResponse<bool>.Fail($"Failed to save table: {ex.Message}");
+            }
+        }
+
+        public async Task<ServiceResponse<bool>> DeleteTableAsync(int outletId, int tableId)
+        {
+            using var conn = _db.GetConnection();
+            await conn.OpenAsync();
+            using var tx = conn.BeginTransaction();
+
+            try
+            {
+                using (var chk = new SqlCommand("SELECT COUNT(*) FROM Orders WHERE TableId = @TId AND OutletId = @OId AND Status = 'Open'", conn, tx))
+                {
+                    chk.Parameters.AddWithValue("@TId", tableId);
+                    chk.Parameters.AddWithValue("@OId", outletId);
+                    if (Convert.ToInt32(await chk.ExecuteScalarAsync()) > 0)
+                    {
+                        await tx.RollbackAsync();
+                        return ServiceResponse<bool>.Fail("Cannot delete a table with an active Open order. Settle or cancel the bill first.");
+                    }
+                }
+
+                // Detach historical closed orders/reservations & remove table QR tokens before deleting table
+                foreach (var sql in new[]
+                {
+                    "UPDATE Orders SET TableId = NULL WHERE TableId = @TId",
+                    "UPDATE Reservations SET TableId = NULL WHERE TableId = @TId",
+                    "UPDATE QR_OrderRequest SET TableId = NULL WHERE TableId = @TId",
+                    "DELETE FROM QR_TableToken WHERE TableId = @TId",
+                    "DELETE FROM QR_TableDesignSetting WHERE TableId = @TId"
+                })
+                {
+                    using var c = new SqlCommand(sql, conn, tx);
+                    c.Parameters.AddWithValue("@TId", tableId);
+                    await c.ExecuteNonQueryAsync();
+                }
+
+                using (var del = new SqlCommand(@"
+                    DELETE t FROM MST_Table t
+                    INNER JOIN MST_FloorArea a ON t.AreaId = a.AreaId
+                    WHERE t.TableId = @TId AND a.OutletId = @OId", conn, tx))
+                {
+                    del.Parameters.AddWithValue("@TId", tableId);
+                    del.Parameters.AddWithValue("@OId", outletId);
+                    await del.ExecuteNonQueryAsync();
+                }
+
+                await tx.CommitAsync();
+                return ServiceResponse<bool>.Ok(true, "Table deleted successfully.");
+            }
+            catch (Exception ex)
+            {
+                await tx.RollbackAsync();
+                return ServiceResponse<bool>.Fail($"Failed to delete table: {ex.Message}");
             }
         }
 

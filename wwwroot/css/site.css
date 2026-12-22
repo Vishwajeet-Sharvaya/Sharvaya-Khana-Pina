@@ -145,6 +145,46 @@
     --theme-sidebar-active-text: #3F6212;
 }
 
+/* THEME 5: Sharvaya (Mangalam Dashboard Signature — Indigo & Royal Purple) */
+[data-food-theme="sharvaya"] {
+    --theme-primary: #303F9F;
+    --theme-primary-hover: #283593;
+    --theme-primary-rgb: 48, 63, 159;
+    --theme-accent: #EDE9FE;
+    --theme-secondary-brand: #7B1FA2;
+    --theme-dark-accent: #E9D5FF;
+
+    --bg-canvas: #F4F5FA;
+    --bg-surface: #FFFFFF;
+    --bg-surface-secondary: #EEF0F8;
+    --bg-surface-tertiary: #E2E5F3;
+    --border-subtle: #DCE0F0;
+    --border-strong: #C5CAE9;
+    --text-primary: #1E1B4B;
+    --text-secondary: #3730A3;
+    --text-muted: #64748B;
+
+    --theme-sidebar-bg: #FFFFFF;
+    --theme-sidebar-text: #475569;
+    --theme-sidebar-active-bg: rgba(48, 63, 159, 0.12);
+    --theme-sidebar-active-text: #303F9F;
+}
+[data-food-theme="sharvaya"] .brand-mark,
+[data-food-theme="sharvaya"] .btn-saffron,
+[data-food-theme="sharvaya"] #chatbotToggleBtn {
+    background: linear-gradient(45deg, #303F9F, #7B1FA2) !important;
+    border-color: #303F9F !important;
+}
+[data-food-theme="sharvaya"] .btn-saffron:hover {
+    background: linear-gradient(45deg, #283593, #6A1B9A) !important;
+}
+[data-bs-theme="dark"][data-food-theme="sharvaya"] {
+    --bg-canvas: #0F1021;
+    --bg-surface: #171932;
+    --bg-surface-secondary: #202344;
+    --bg-surface-tertiary: #2A2E58;
+}
+
 /* ==========================================================================
    DARK MODE — CLEAN HOSPITALITY CONTRAST FOR ALL 4 THEMES
    ========================================================================== */
@@ -1134,6 +1174,51 @@ p, span, label {
     color: var(--text-secondary);
 }
 
+/* Dish Photo Banner in POS Card */
+.menu-item-card-photo {
+    padding: 0.75rem 0.85rem 0.9rem;
+    min-height: 245px;
+}
+.dish-photo-wrap {
+    width: 100%;
+    height: 125px;
+    border-radius: calc(var(--theme-radius, 12px) * 0.75);
+    overflow: hidden;
+    background: var(--bg-surface-secondary);
+    border: 1px solid var(--border-subtle);
+}
+.dish-photo-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.35s ease;
+}
+.menu-item-card:hover .dish-photo-img {
+    transform: scale(1.06);
+}
+.dish-photo-fallback {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.4rem;
+}
+.dish-photo-badge-left {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+}
+.dish-photo-badge-right {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
 /* Dish Emoji Graphic Container */
 .dish-emoji-container {
     width: 54px;
@@ -1389,16 +1474,52 @@ p, span, label {
 ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.55); }
 
+/* ================= UNIVERSAL PAGINATION & RESPONSIVE SYSTEM (DESKTOP / TABLET / MOBILE) ================= */
+html, body {
+    overflow-x: clip;
+}
+
+.table-responsive {
+    -webkit-overflow-scrolling: touch;
+}
+
+.sp-pagination-bar .page-link {
+    min-width: 32px;
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px !important;
+    margin: 0 2px;
+    font-weight: 600;
+    color: var(--text-primary);
+    background-color: var(--bg-surface);
+    border-color: var(--border-subtle);
+}
+.sp-pagination-bar .page-item.active .page-link {
+    background-color: var(--theme-primary) !important;
+    border-color: var(--theme-primary) !important;
+    color: #FFFFFF !important;
+}
+.sp-pagination-bar .page-link:hover:not(:disabled) {
+    background-color: var(--bg-surface-secondary);
+    color: var(--theme-primary);
+}
+
+/* Tablet & Small Desktop (<= 1199px) */
 @media (max-width: 1199.98px) {
+    .topbar-quick-nav { display: none !important; }
     .page-content:has(.billing-layout) { height: auto; overflow: visible; padding: 1rem 1rem 5rem 1rem; display: block; }
     .billing-layout { grid-template-columns: 1fr; height: auto; overflow: visible; }
     .menu-panel, #menuGrid, .order-panel { height: auto; overflow: visible; }
     .order-panel { margin-top: 1rem; margin-bottom: 4.5rem; }
 }
 
+/* Tablet Portrait & Mobile Landscape (<= 991px) */
 @media (max-width: 991.98px) {
+    html { font-size: 15.5px; }
     .sidebar { transform: translateX(-100%); z-index: 1050; }
-    .sidebar.mobile-open { transform: translateX(0); box-shadow: 0 0 30px rgba(0, 0, 0, 0.25); }
+    .sidebar.mobile-open { transform: translateX(0); box-shadow: 0 0 30px rgba(0, 0, 0, 0.28); }
     .main-content,
     .main-content.expanded {
         margin-left: 0 !important;
@@ -1406,32 +1527,107 @@ p, span, label {
         max-width: 100% !important;
     }
     .page-content {
-        padding: 1rem 1rem 4.5rem 1rem;
+        padding: 1rem 0.95rem 4.75rem 0.95rem;
     }
     .card-header.d-flex {
         flex-wrap: wrap;
         gap: 0.5rem;
     }
+    .nav-pills {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        max-width: 100%;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+    }
+    .nav-pills::-webkit-scrollbar { display: none; }
+    .nav-pills .nav-link { white-space: nowrap; }
+    .stat-card, .kpi-card {
+        padding: 0.85rem 0.9rem;
+        gap: 0.65rem;
+    }
+    .stat-value, .kpi-value {
+        font-size: 1.45rem;
+    }
+    .kds-card-grid {
+        grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    }
 }
 
+/* Mobile Devices (<= 575px) */
 @media (max-width: 575.98px) {
+    html { font-size: 14.5px; }
     .topbar {
-        padding: 0 0.65rem;
+        padding: 0 0.6rem;
         gap: 0.35rem;
     }
     .topbar-title {
-        font-size: 0.95rem;
-        min-width: 70px;
+        font-size: 0.92rem;
+        min-width: 60px;
+        max-width: 150px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
     #activeOutletLabel,
     #currentLangLabel {
         display: none !important;
     }
     .page-content {
-        padding: 0.85rem 0.75rem 4.5rem 0.75rem;
+        padding: 0.75rem 0.65rem 5rem 0.65rem;
+    }
+    .card-body {
+        padding: 0.85rem;
+    }
+    .table > :not(caption) > * > * {
+        padding: 0.5rem 0.55rem;
+        font-size: 0.86rem;
     }
     .btn-group-sm > .btn, .btn-sm {
         font-size: 0.78rem;
+    }
+    .stat-card, .kpi-card {
+        padding: 0.75rem 0.8rem;
+    }
+    .stat-icon, .kpi-icon {
+        width: 38px;
+        height: 38px;
+        font-size: 1.15rem;
+    }
+    .stat-value, .kpi-value {
+        font-size: 1.28rem;
+    }
+    .sp-pagination-bar {
+        flex-direction: column;
+        align-items: center !important;
+        justify-content: center !important;
+        text-align: center;
+        padding: 0.65rem 0.75rem !important;
+    }
+    .sp-pagination-bar .sp-page-controls {
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+    .sp-pagination-bar .page-link {
+        min-width: 34px;
+        min-height: 34px;
+    }
+    #chatbotWindow {
+        left: 10px !important;
+        right: 10px !important;
+        width: auto !important;
+        max-width: none !important;
+        bottom: 72px !important;
+        height: 72vh !important;
+    }
+    #chatbotToggleBtn {
+        bottom: 14px !important;
+        right: 14px !important;
+        width: 46px !important;
+        height: 46px !important;
+    }
+    .modal-dialog {
+        margin: 0.5rem;
     }
 }
 
@@ -1455,8 +1651,35 @@ p, span, label {
     border:1.5px solid var(--border-subtle);
 }
 
-/* Opacity helper */
+/* ==========================================================================
+   GLOBAL CORNER-RADIUS SYNC (Sharp 6px / Modern 12px / Round 18px)
+   ========================================================================== */
+.card,
+.cmd-panel,
+.bento-kpi,
+.stat-card,
+.kpi-card,
+.modal-content,
+.dropdown-menu {
+    border-radius: var(--theme-radius, 12px) !important;
+}
+.form-control,
+.form-select,
+.input-group-text,
+.cmd-tile,
+.pulse-link,
+.theme-swatch-card {
+    border-radius: calc(var(--theme-radius, 12px) * 0.78) !important;
+}
+.btn:not(.rounded-circle),
+.badge:not(.rounded-circle) {
+    border-radius: calc(var(--theme-radius, 12px) * 0.72) !important;
+}
+
+/* Opacity helpers (including Bootstrap 5 missing 15% & 35% steps) */
 .opacity-60 { opacity:.6; }
+.bg-opacity-15 { --bs-bg-opacity: 0.15; }
+.bg-opacity-35 { --bs-bg-opacity: 0.35; }
 
 /* KDS / Kitchen  */
 .kds-card-grid {

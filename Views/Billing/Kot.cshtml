@@ -92,7 +92,7 @@
     <div class="tab-pane fade show active" id="tabActiveKots">
         @if (openKots.Any())
         {
-            <div class="row g-3" id="activeKotGrid">
+            <div class="row g-3" id="activeKotGrid" data-paginate-grid="6">
                 @foreach (var o in openKots)
                 {
                     var mins = (int)(DateTime.Now - o.CreatedAt).TotalMinutes;
