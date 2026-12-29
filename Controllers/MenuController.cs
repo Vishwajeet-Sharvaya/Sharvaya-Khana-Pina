@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
@@ -13,7 +14,7 @@ using SharvayaPetPooja.Services.Interfaces;
 
 namespace SharvayaPetPooja.Controllers
 {
-    [Authorize]
+    [Authorize(Roles = "SuperAdmin,Admin,Manager")]
     public class MenuController : Controller
     {
         private static readonly string[] AllowedImageExtensions = { ".jpg", ".jpeg", ".png", ".webp" };
@@ -56,8 +57,6 @@ namespace SharvayaPetPooja.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(MenuItem model, IFormFile? imageFile)
         {
-            model.IsVeg = true;
-
             if (!ModelState.IsValid)
             {
                 await PopulateCategoriesAsync();
@@ -100,8 +99,6 @@ namespace SharvayaPetPooja.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(MenuItem model, IFormFile? imageFile)
         {
-            model.IsVeg = true;
-
             if (!ModelState.IsValid)
             {
                 await PopulateCategoriesAsync();
@@ -134,7 +131,6 @@ namespace SharvayaPetPooja.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> QuickSave(MenuItem model, IFormFile? imageFile)
         {
-            model.IsVeg = true;
             if (string.IsNullOrWhiteSpace(model.Name) || model.CategoryId <= 0 || model.Price <= 0)
             {
                 TempData["Error"] = "Please provide a valid Dish Name, Category, and Price.";
@@ -183,7 +179,33 @@ namespace SharvayaPetPooja.Controllers
             if (!updateRes.Success)
                 return Json(new { success = false, message = updateRes.Message });
 
+            // Clean up old custom timestamped upload if replaced
+            TryDeleteOldCustomImage(existing.Data.ImageUrl, imgResult.Url);
+
             return Json(new { success = true, imageUrl = imgResult.Url, message = $"Photo updated for {existing.Data.Name}!" });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdatePrice(int itemId, decimal price)
+        {
+            var res = await _menuService.UpdateMenuItemPriceAsync(GetOutletId(), itemId, price);
+            return Json(new { success = res.Success, price, message = res.Message });
+        }
+
+        private void TryDeleteOldCustomImage(string? oldUrl, string? newUrl)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(oldUrl) || string.Equals(oldUrl, newUrl, StringComparison.OrdinalIgnoreCase)) return;
+                if (!oldUrl.StartsWith("/images/menu/", StringComparison.OrdinalIgnoreCase)) return;
+                var fileName = Path.GetFileName(oldUrl);
+                // Only remove user-uploaded timestamped files (ending with -<13digits>.ext), never seed photos
+                if (!Regex.IsMatch(fileName, @"-\d{13}\.(jpg|jpeg|png|webp)$", RegexOptions.IgnoreCase)) return;
+                var fullPath = Path.Combine(_env.WebRootPath, "images", "menu", fileName);
+                if (System.IO.File.Exists(fullPath)) System.IO.File.Delete(fullPath);
+            }
+            catch { }
         }
 
         [HttpPost]
@@ -253,12 +275,48 @@ namespace SharvayaPetPooja.Controllers
             if (!string.IsNullOrWhiteSpace(externalUrl))
             {
                 var trimmed = externalUrl.Trim();
-                if (trimmed.StartsWith("/images/", StringComparison.OrdinalIgnoreCase) ||
-                    Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+                if (trimmed.StartsWith("/images/menu/", StringComparison.OrdinalIgnoreCase))
                 {
                     return (true, trimmed, null);
                 }
-                return (false, null, "Image URL must start with http://, https://, or /images/.");
+
+                if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) &&
+                    (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+                {
+                    // Download external image and store properly in wwwroot/images/menu/
+                    try
+                    {
+                        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+                        http.DefaultRequestHeaders.UserAgent.ParseAdd("SharvyaKhanaPina/1.0");
+                        using var resp = await http.GetAsync(uri);
+                        if (!resp.IsSuccessStatusCode)
+                            return (false, null, "Could not download image from that URL.");
+
+                        var bytes = await resp.Content.ReadAsByteArrayAsync();
+                        if (bytes.Length == 0 || bytes.Length > MaxImageBytes)
+                            return (false, null, "Downloaded image is empty or exceeds 5 MB.");
+
+                        var ct = resp.Content.Headers.ContentType?.MediaType?.ToLowerInvariant() ?? "";
+                        var ext = ct.Contains("png") ? ".png" : ct.Contains("webp") ? ".webp" : ".jpg";
+
+                        var slug = Regex.Replace((dishName ?? "dish").ToLowerInvariant(), @"[^a-z0-9]+", "-").Trim('-');
+                        if (string.IsNullOrEmpty(slug)) slug = "dish";
+
+                        var folder = Path.Combine(_env.WebRootPath, "images", "menu");
+                        Directory.CreateDirectory(folder);
+
+                        var fileName = $"{slug}-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}{ext}";
+                        var fullPath = Path.Combine(folder, fileName);
+                        await System.IO.File.WriteAllBytesAsync(fullPath, bytes);
+
+                        return (true, $"/images/menu/{fileName}", null);
+                    }
+                    catch
+                    {
+                        return (false, null, "Failed to save image from URL into local menu folder.");
+                    }
+                }
+                return (false, null, "Image URL must start with http://, https://, or /images/menu/.");
             }
 
             return (true, null, null);

@@ -254,7 +254,7 @@ namespace SharvayaPetPooja.Controllers
             return RedirectToAction(nameof(Branches));
         }
 
-        [HttpPost]
+        [HttpPost, ValidateAntiForgeryToken]
         [Authorize(Roles = "SuperAdmin")]
         public IActionResult SwitchOutlet(int outletId, string? returnUrl = null)
         {

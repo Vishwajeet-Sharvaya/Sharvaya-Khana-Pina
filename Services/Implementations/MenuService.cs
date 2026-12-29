@@ -31,7 +31,7 @@ namespace SharvayaPetPooja.Services.Implementations
                 if (type == "veg") query += " AND m.IsVeg = 1";
                 else if (type == "nonveg") query += " AND m.IsVeg = 0";
 
-                query += " ORDER BY c.DisplayOrder, m.Name";
+                query += " ORDER BY m.ItemId DESC";
 
                 using (var cmd = new SqlCommand(query, conn))
                 {
@@ -98,7 +98,7 @@ namespace SharvayaPetPooja.Services.Implementations
                 int itemId;
                 using (var cmd = new SqlCommand(
                     @"INSERT INTO MST_MenuItem(CategoryId, Name, Description, Price, TaxRate, IsVeg, IsAvailable, ShortCode, ImageUrl)
-                      VALUES(@CatId, @Name, @Desc, @Price, @TaxRate, 1, @IsAvail, @ShortCode, @ImageUrl);
+                      VALUES(@CatId, @Name, @Desc, @Price, @TaxRate, @IsVeg, @IsAvail, @ShortCode, @ImageUrl);
                       SELECT SCOPE_IDENTITY();", conn))
                 {
                     cmd.Parameters.AddWithValue("@CatId", item.CategoryId);
@@ -106,6 +106,7 @@ namespace SharvayaPetPooja.Services.Implementations
                     cmd.Parameters.AddWithValue("@Desc", (object?)item.Description ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@Price", item.Price);
                     cmd.Parameters.AddWithValue("@TaxRate", item.TaxRate);
+                    cmd.Parameters.AddWithValue("@IsVeg", item.IsVeg);
                     cmd.Parameters.AddWithValue("@IsAvail", item.IsAvailable);
                     cmd.Parameters.AddWithValue("@ShortCode", (object?)item.ShortCode ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@ImageUrl", (object?)item.ImageUrl ?? DBNull.Value);
@@ -128,7 +129,7 @@ namespace SharvayaPetPooja.Services.Implementations
                 using (var cmd = new SqlCommand(
                     @"UPDATE MST_MenuItem
                       SET CategoryId = @CatId, Name = @Name, Description = @Desc, Price = @Price,
-                          TaxRate = @TaxRate, IsVeg = 1, IsAvailable = @IsAvail, ShortCode = @ShortCode,
+                          TaxRate = @TaxRate, IsVeg = @IsVeg, IsAvailable = @IsAvail, ShortCode = @ShortCode,
                           ImageUrl = COALESCE(@ImageUrl, ImageUrl)
                       WHERE ItemId = @ItemId", conn))
                 {
@@ -138,6 +139,7 @@ namespace SharvayaPetPooja.Services.Implementations
                     cmd.Parameters.AddWithValue("@Desc", (object?)item.Description ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@Price", item.Price);
                     cmd.Parameters.AddWithValue("@TaxRate", item.TaxRate);
+                    cmd.Parameters.AddWithValue("@IsVeg", item.IsVeg);
                     cmd.Parameters.AddWithValue("@IsAvail", item.IsAvailable);
                     cmd.Parameters.AddWithValue("@ShortCode", (object?)item.ShortCode ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@ImageUrl", (object?)item.ImageUrl ?? DBNull.Value);
@@ -240,6 +242,33 @@ namespace SharvayaPetPooja.Services.Implementations
             catch (Exception ex)
             {
                 return ServiceResponse<bool>.Fail($"Failed to update image: {ex.Message}");
+            }
+        }
+
+        public async Task<ServiceResponse<bool>> UpdateMenuItemPriceAsync(int outletId, int itemId, decimal price)
+        {
+            if (price <= 0 || price > 100000)
+                return ServiceResponse<bool>.Fail("Price must be between ₹0.01 and ₹1,00,000.");
+
+            try
+            {
+                using var conn = _db.GetConnection();
+                await conn.OpenAsync();
+                using var cmd = new SqlCommand(
+                    @"UPDATE m SET m.Price = @Price
+                      FROM MST_MenuItem m
+                      INNER JOIN MST_Category c ON m.CategoryId = c.CategoryId
+                      WHERE m.ItemId = @ItemId AND c.OutletId = @OId", conn);
+                cmd.Parameters.AddWithValue("@ItemId", itemId);
+                cmd.Parameters.AddWithValue("@OId", outletId);
+                cmd.Parameters.AddWithValue("@Price", price);
+                var rows = await cmd.ExecuteNonQueryAsync();
+                if (rows == 0) return ServiceResponse<bool>.Fail("Menu item not found.");
+                return ServiceResponse<bool>.Ok(true, $"Price updated to ₹{price:N2}.");
+            }
+            catch (Exception ex)
+            {
+                return ServiceResponse<bool>.Fail($"Failed to update price: {ex.Message}");
             }
         }
 

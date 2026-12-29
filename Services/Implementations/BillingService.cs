@@ -153,7 +153,7 @@ namespace SharvayaPetPooja.Services.Implementations
                 using (var cmd = new SqlCommand(
                     @"SELECT m.ItemId, m.CategoryId, c.Name AS CatName, m.Name, m.Price, m.TaxRate, m.IsVeg, m.ShortCode, m.ImageUrl
                       FROM MST_MenuItem m INNER JOIN MST_Category c ON m.CategoryId = c.CategoryId
-                      WHERE c.OutletId = @OId AND m.IsAvailable = 1 ORDER BY m.Name", conn))
+                      WHERE c.OutletId = @OId AND m.IsAvailable = 1 ORDER BY m.ItemId DESC", conn))
                 {
                     cmd.Parameters.AddWithValue("@OId", outletId);
                     using var r = await cmd.ExecuteReaderAsync();
@@ -249,20 +249,50 @@ namespace SharvayaPetPooja.Services.Implementations
                 int companyId = await GetCompanyIdForOutletAsync(conn, outletId, tx);
                 string finYear = FinYearHelper.GetFinYear(now);
 
-                // If Dine-In table already has a Running Open order and KOT is submitted, append seamlessly!
-                if (isKotOnly && request.OrderType == "DineIn" && request.TableId.HasValue)
+                // Validate Dine-In table state before placing a new order
+                if (request.OrderType == "DineIn" && request.TableId.HasValue)
                 {
+                    string? tblStatus = null;
+                    using (var tblChk = new SqlCommand(
+                        @"SELECT t.Status
+                          FROM MST_Table t
+                          INNER JOIN MST_FloorArea a ON t.AreaId = a.AreaId
+                          WHERE t.TableId = @TId AND a.OutletId = @OId", conn, tx))
+                    {
+                        tblChk.Parameters.AddWithValue("@TId", request.TableId.Value);
+                        tblChk.Parameters.AddWithValue("@OId", outletId);
+                        var raw = await tblChk.ExecuteScalarAsync();
+                        if (raw == null || raw == DBNull.Value)
+                        {
+                            await tx.RollbackAsync();
+                            return ServiceResponse<int>.Fail("Selected table not found in this outlet.");
+                        }
+                        tblStatus = raw.ToString();
+                    }
+
                     using var openCheck = new SqlCommand(
                         "SELECT TOP 1 OrderId FROM Orders WHERE OutletId = @OId AND TableId = @TId AND Status = 'Open'", conn, tx);
                     openCheck.Parameters.AddWithValue("@OId", outletId);
                     openCheck.Parameters.AddWithValue("@TId", request.TableId.Value);
                     var openObj = await openCheck.ExecuteScalarAsync();
+
                     if (openObj != null && openObj != DBNull.Value)
                     {
-                        int existingOpenOrderId = Convert.ToInt32(openObj);
-                        await AppendItemsInternalAsync(conn, tx, outletId, existingOpenOrderId, request.Items, request.Notes, isExtra: true);
-                        await tx.CommitAsync();
-                        return ServiceResponse<int>.Ok(existingOpenOrderId, $"Extra KOT added to running Order #{existingOpenOrderId}.");
+                        if (isKotOnly)
+                        {
+                            int existingOpenOrderId = Convert.ToInt32(openObj);
+                            await AppendItemsInternalAsync(conn, tx, outletId, existingOpenOrderId, request.Items, request.Notes, isExtra: true);
+                            await tx.CommitAsync();
+                            return ServiceResponse<int>.Ok(existingOpenOrderId, $"Extra KOT added to running Order #{existingOpenOrderId}.");
+                        }
+                        await tx.RollbackAsync();
+                        return ServiceResponse<int>.Fail($"This table already has an active Open order (#{openObj}). Please use Extra / Settle on that order.");
+                    }
+
+                    if (string.Equals(tblStatus, "Cleaning", StringComparison.OrdinalIgnoreCase))
+                    {
+                        await tx.RollbackAsync();
+                        return ServiceResponse<int>.Fail("This table is currently Cleaning. Mark it Ready (Free) before seating guests.");
                     }
                 }
 
@@ -337,10 +367,29 @@ namespace SharvayaPetPooja.Services.Implementations
 
                 if (request.TableId.HasValue && request.OrderType == "DineIn")
                 {
-                    string nextTableStatus = isKotOnly ? "Occupied" : "Free";
-                    using var cmd = new SqlCommand("UPDATE MST_Table SET Status = @TSt WHERE TableId = @TId", conn, tx);
+                    // Check in today's reservation if seating a Reserved table
+                    using (var arrCmd = new SqlCommand(
+                        @"UPDATE Reservations
+                          SET Status = 'Arrived'
+                          WHERE TableId = @TId AND OutletId = @OId
+                            AND CAST(ResvDate AS DATE) = CAST(GETDATE() AS DATE)
+                            AND Status IN ('Confirmed', 'Reserved')", conn, tx))
+                    {
+                        arrCmd.Parameters.AddWithValue("@TId", request.TableId.Value);
+                        arrCmd.Parameters.AddWithValue("@OId", outletId);
+                        await arrCmd.ExecuteNonQueryAsync();
+                    }
+
+                    // Send KOT keeps table Occupied; quick Pay Now moves it to Cleaning
+                    string nextTableStatus = isKotOnly ? "Occupied" : "Cleaning";
+                    using var cmd = new SqlCommand(
+                        @"UPDATE t SET t.Status = @TSt
+                          FROM MST_Table t
+                          INNER JOIN MST_FloorArea a ON t.AreaId = a.AreaId
+                          WHERE t.TableId = @TId AND a.OutletId = @OId", conn, tx);
                     cmd.Parameters.AddWithValue("@TSt", nextTableStatus);
                     cmd.Parameters.AddWithValue("@TId", request.TableId.Value);
+                    cmd.Parameters.AddWithValue("@OId", outletId);
                     await cmd.ExecuteNonQueryAsync();
                 }
 
@@ -557,8 +606,15 @@ namespace SharvayaPetPooja.Services.Implementations
 
                 if (tableId.HasValue)
                 {
-                    using var tblCmd = new SqlCommand("UPDATE MST_Table SET Status = 'Free' WHERE TableId = @TId", conn, tx);
+                    // Move table to Cleaning only when no other Open order remains on it
+                    using var tblCmd = new SqlCommand(
+                        @"UPDATE t SET t.Status = 'Cleaning'
+                          FROM MST_Table t
+                          INNER JOIN MST_FloorArea a ON t.AreaId = a.AreaId
+                          WHERE t.TableId = @TId AND a.OutletId = @OId
+                            AND NOT EXISTS (SELECT 1 FROM Orders o WHERE o.TableId = @TId AND o.OutletId = @OId AND o.Status = 'Open')", conn, tx);
                     tblCmd.Parameters.AddWithValue("@TId", tableId.Value);
+                    tblCmd.Parameters.AddWithValue("@OId", outletId);
                     await tblCmd.ExecuteNonQueryAsync();
                 }
 
@@ -1070,6 +1126,83 @@ namespace SharvayaPetPooja.Services.Implementations
             catch (Exception ex)
             {
                 return ServiceResponse<List<Order>>.Fail($"Error fetching orders list: {ex.Message}");
+            }
+        }
+
+        public async Task<ServiceResponse<bool>> CancelOpenOrderAsync(int outletId, int orderId, string reason)
+        {
+            if (orderId <= 0) return ServiceResponse<bool>.Fail("Invalid order ID.");
+            string cleanReason = string.IsNullOrWhiteSpace(reason) ? "Cancelled by cashier" : reason.Trim();
+
+            using var conn = _db.GetConnection();
+            await conn.OpenAsync();
+            using var tx = conn.BeginTransaction();
+            try
+            {
+                int? tableId = null;
+                using (var chk = new SqlCommand(
+                    "SELECT TableId, Status FROM Orders WHERE OrderId = @OId AND OutletId = @OutId", conn, tx))
+                {
+                    chk.Parameters.AddWithValue("@OId", orderId);
+                    chk.Parameters.AddWithValue("@OutId", outletId);
+                    using var r = await chk.ExecuteReaderAsync();
+                    if (!await r.ReadAsync())
+                        return ServiceResponse<bool>.Fail("Order not found.");
+                    if (!string.Equals(r["Status"]?.ToString(), "Open", StringComparison.OrdinalIgnoreCase))
+                        return ServiceResponse<bool>.Fail("Only open/running KOTs can be cancelled.");
+                    if (r["TableId"] != DBNull.Value) tableId = Convert.ToInt32(r["TableId"]);
+                }
+
+                using (var upd = new SqlCommand(
+                    @"UPDATE Orders
+                      SET Status = 'Cancelled',
+                          ClosedAt = GETDATE(),
+                          Notes = LTRIM(RTRIM(ISNULL(Notes, '') + CASE WHEN ISNULL(Notes, '') = '' THEN '' ELSE ' | ' END + '[VOID: ' + @Reason + ']'))
+                      WHERE OrderId = @OId AND OutletId = @OutId", conn, tx))
+                {
+                    upd.Parameters.AddWithValue("@Reason", cleanReason);
+                    upd.Parameters.AddWithValue("@OId", orderId);
+                    upd.Parameters.AddWithValue("@OutId", outletId);
+                    await upd.ExecuteNonQueryAsync();
+                }
+
+                using (var updItems = new SqlCommand(
+                    "UPDATE OrderItems SET KOTStatus = 'Cancelled' WHERE OrderId = @OId", conn, tx))
+                {
+                    updItems.Parameters.AddWithValue("@OId", orderId);
+                    await updItems.ExecuteNonQueryAsync();
+                }
+
+                if (tableId.HasValue)
+                {
+                    // Only release table if no other Open order exists; revert to Reserved if today's reservation is still active
+                    using var releaseTbl = new SqlCommand(
+                        @"UPDATE t
+                          SET t.Status = CASE
+                              WHEN EXISTS (
+                                  SELECT 1 FROM Reservations r
+                                  WHERE r.TableId = @TId AND r.OutletId = @OId
+                                    AND CAST(r.ResvDate AS DATE) = CAST(GETDATE() AS DATE)
+                                    AND r.Status IN ('Confirmed', 'Reserved')
+                              ) THEN 'Reserved'
+                              ELSE 'Free'
+                          END
+                          FROM MST_Table t
+                          INNER JOIN MST_FloorArea a ON t.AreaId = a.AreaId
+                          WHERE t.TableId = @TId AND a.OutletId = @OId
+                            AND NOT EXISTS (SELECT 1 FROM Orders o WHERE o.TableId = @TId AND o.OutletId = @OId AND o.Status = 'Open')", conn, tx);
+                    releaseTbl.Parameters.AddWithValue("@TId", tableId.Value);
+                    releaseTbl.Parameters.AddWithValue("@OId", outletId);
+                    await releaseTbl.ExecuteNonQueryAsync();
+                }
+
+                await tx.CommitAsync();
+                return ServiceResponse<bool>.Ok(true, $"KOT #{orderId} cancelled and table released.");
+            }
+            catch (Exception ex)
+            {
+                await tx.RollbackAsync();
+                return ServiceResponse<bool>.Fail($"Failed to cancel KOT: {ex.Message}");
             }
         }
     }

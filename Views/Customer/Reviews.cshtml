@@ -251,13 +251,4 @@
 </div>
 
 @section Scripts {
-<script>
-    // Auto-refresh live outlet reviews every 30s when modal is not open
-    setInterval(() => {
-        const modal = document.getElementById('addReviewModal');
-        if (!modal || !modal.classList.contains('show')) {
-            location.reload();
-        }
-    }, 30000);
-</script>
 }

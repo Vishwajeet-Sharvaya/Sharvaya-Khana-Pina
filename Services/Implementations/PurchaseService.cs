@@ -549,6 +549,22 @@ namespace SharvayaPetPooja.Services.Implementations
                 string invoiceNumber = (string.IsNullOrWhiteSpace(rawInv) || rawInv.StartsWith("PB-", StringComparison.OrdinalIgnoreCase))
                     ? await GenerateNextPurchaseInvoiceNumberAsync(conn, companyId, outletId, dto.InvoiceDate, tx)
                     : rawInv;
+
+                // Duplicate invoice guard for same Supplier + Company + Financial Year
+                using (var dupInv = new SqlCommand(
+                    @"SELECT COUNT(1) FROM PurchaseOrders
+                      WHERE CompanyId = @CId AND FinYear = @FY AND SupplierId = @SupId AND LOWER(InvoiceNumber) = LOWER(@InvNo)", conn, tx))
+                {
+                    dupInv.Parameters.AddWithValue("@CId", companyId);
+                    dupInv.Parameters.AddWithValue("@FY", finYear);
+                    dupInv.Parameters.AddWithValue("@SupId", dto.SupplierId);
+                    dupInv.Parameters.AddWithValue("@InvNo", invoiceNumber);
+                    if (Convert.ToInt32(await dupInv.ExecuteScalarAsync()) > 0)
+                    {
+                        await tx.RollbackAsync();
+                        return ServiceResponse<int>.Fail($"Invoice '{invoiceNumber}' already exists for this supplier in FY {finYear}.");
+                    }
+                }
                 dto.InvoiceNumber = invoiceNumber;
 
                 // Calculate item-level totals

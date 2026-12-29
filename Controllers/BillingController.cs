@@ -32,7 +32,7 @@ namespace SharvayaPetPooja.Controllers
             return View(result.Data);
         }
 
-        [HttpPost]
+        [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> PlaceOrder([FromBody] PlaceOrderRequest request)
         {
             if (!ModelState.IsValid)
@@ -87,7 +87,35 @@ namespace SharvayaPetPooja.Controllers
             return Json(new { success = res.Success, order = res.Data, message = res.Message });
         }
 
-        [HttpPost]
+        [HttpGet]
+        public async Task<IActionResult> OverdueKotsJson()
+        {
+            var res = await _billingService.GetOrdersListAsync(GetOutletId(), null, null, "Open", null, null);
+            if (!res.Success || res.Data == null)
+                return Json(new { success = false, count = 0, orders = Array.Empty<object>() });
+
+            var now = DateTime.Now;
+            var overdue = res.Data
+                .Where(o => string.Equals(o.Status, "Open", StringComparison.OrdinalIgnoreCase)
+                            && (now - o.CreatedAt).TotalMinutes >= 60)
+                .OrderByDescending(o => o.OrderId)
+                .Select(o => new
+                {
+                    orderId = o.OrderId,
+                    orderNumber = string.IsNullOrWhiteSpace(o.OrderNumber) ? $"KOT #{o.OrderId}" : o.OrderNumber,
+                    tableNumber = o.TableNumber,
+                    orderType = o.OrderType,
+                    customerName = o.CustomerName,
+                    totalAmount = o.TotalAmount,
+                    elapsedMinutes = Math.Max(60, (int)(now - o.CreatedAt).TotalMinutes),
+                    createdTime = o.CreatedAt.ToString("hh:mm tt")
+                })
+                .ToList();
+
+            return Json(new { success = true, count = overdue.Count, orders = overdue });
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> AddItemsToOrder([FromBody] AddOrderItemsRequest request)
         {
             if (!ModelState.IsValid)
@@ -100,7 +128,7 @@ namespace SharvayaPetPooja.Controllers
             return Json(new { success = res.Success, order = res.Data, message = res.Message });
         }
 
-        [HttpPost]
+        [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> SettleOrder([FromBody] SettleOrderRequest request)
         {
             if (!ModelState.IsValid)
@@ -142,7 +170,14 @@ namespace SharvayaPetPooja.Controllers
             });
         }
 
-        [HttpPost]
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> CancelOrder(int orderId, string reason)
+        {
+            var res = await _billingService.CancelOpenOrderAsync(GetOutletId(), orderId, reason);
+            return Json(new { success = res.Success, message = res.Message });
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> DispatchEBill(int orderId, bool sendSms = true, bool sendWhatsApp = true, bool sendEmail = true)
         {
             var res = await _notificationService.SendOrderEBillAsync(orderId, GetOutletId(), sendSms, sendWhatsApp, sendEmail);

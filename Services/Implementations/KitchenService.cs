@@ -46,6 +46,16 @@ namespace SharvayaPetPooja.Services.Implementations
 
                 if (await r.NextResultAsync())
                 {
+                    bool hasAddonsCol = false;
+                    for (int ci = 0; ci < r.FieldCount; ci++)
+                    {
+                        if (string.Equals(r.GetName(ci), "Addons", StringComparison.OrdinalIgnoreCase))
+                        {
+                            hasAddonsCol = true;
+                            break;
+                        }
+                    }
+
                     while (await r.ReadAsync())
                     {
                         int orderId = (int)r["OrderId"];
@@ -59,7 +69,7 @@ namespace SharvayaPetPooja.Services.Implementations
                                 ItemName = r["ItemName"].ToString()!,
                                 Quantity = (int)r["Quantity"],
                                 UnitPrice = (decimal)r["UnitPrice"],
-                                Addons = r["Addons"] == DBNull.Value ? null : r["Addons"].ToString(),
+                                Addons = hasAddonsCol && r["Addons"] != DBNull.Value ? r["Addons"].ToString() : null,
                                 KOTStatus = r["KOTStatus"].ToString()!
                             });
                         }

@@ -160,7 +160,7 @@ namespace SharvayaPetPooja.Services.Implementations
         public byte[] GenerateQrPng(string url, string? fgHex = null, string? bgHex = null)
         {
             using var qrGenerator = new QRCodeGenerator();
-            using var qrData = qrGenerator.CreateQrCode(url, QRCodeGenerator.ECCLevel.Q);
+            using var qrData = qrGenerator.CreateQrCode(url, QRCodeGenerator.ECCLevel.H);
             var pngQr = new PngByteQRCode(qrData);
             var dark = ParseHexRgba(fgHex, new byte[] { 15, 118, 110, 255 });
             var light = ParseHexRgba(bgHex, new byte[] { 255, 255, 255, 255 });

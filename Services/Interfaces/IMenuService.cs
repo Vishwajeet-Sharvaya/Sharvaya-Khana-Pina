@@ -13,6 +13,7 @@ namespace SharvayaPetPooja.Services.Interfaces
         Task<ServiceResponse<int>> CreateMenuItemAsync(int outletId, MenuItem item);
         Task<ServiceResponse<bool>> UpdateMenuItemAsync(int outletId, MenuItem item);
         Task<ServiceResponse<bool>> UpdateMenuItemImageAsync(int outletId, int itemId, string imageUrl);
+        Task<ServiceResponse<bool>> UpdateMenuItemPriceAsync(int outletId, int itemId, decimal price);
         Task<ServiceResponse<bool>> DeleteMenuItemAsync(int outletId, int itemId);
         Task<ServiceResponse<MenuItem>> GetMenuItemByIdAsync(int outletId, int itemId);
         Task<ServiceResponse<bool>> ToggleAvailabilityAsync(int itemId);

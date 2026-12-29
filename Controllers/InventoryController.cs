@@ -9,7 +9,7 @@ using SharvayaPetPooja.Services.Interfaces;
 
 namespace SharvayaPetPooja.Controllers
 {
-    [Authorize]
+    [Authorize(Roles = "SuperAdmin,Admin,Manager")]
     public class InventoryController : Controller
     {
         private readonly IInventoryService _inventoryService;
@@ -59,6 +59,14 @@ namespace SharvayaPetPooja.Controllers
         {
             var res = await _inventoryService.ToggleProductStatusAsync(GetOutletId(), id);
             return Json(new { success = res.Success, isActive = res.Data, message = res.Message });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteProduct(int id)
+        {
+            var res = await _inventoryService.DeleteProductAsync(GetOutletId(), id);
+            return Json(new { success = res.Success, message = res.Message });
         }
 
         [HttpGet]

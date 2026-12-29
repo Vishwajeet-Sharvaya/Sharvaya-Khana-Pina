@@ -2,7 +2,10 @@
 @{
     ViewData["Title"] = "Running KOTs & Settlement";
     var openKots = Model.Where(o => o.Status == "Open").OrderByDescending(o => o.OrderId).ToList();
+    var overdueKots = openKots.Where(o => (DateTime.Now - o.CreatedAt).TotalMinutes >= 60).ToList();
     var settledToday = Model.Where(o => o.Status == "Closed").OrderByDescending(o => o.ClosedAt ?? o.CreatedAt).ToList();
+    var activeTab = (Context.Request.Query["tab"].ToString() ?? "").ToLowerInvariant();
+    bool isDueTab = activeTab == "due";
     decimal pendingTotal = openKots.Sum(o => o.TotalAmount);
     int dineInRunning = openKots.Count(o => o.OrderType == "DineIn");
 }
@@ -58,15 +61,52 @@
 
 <!-- Filter & Search Bar -->
 <div class="card border-0 shadow-sm mb-3">
+    <style>
+        #settlementDueTabBtn.active {
+            color: #fff !important;
+        }
+        #settlementDueTabBtn.active .due-count-badge {
+            background: rgba(255, 255, 255, 0.22) !important;
+            color: #fff !important;
+        }
+        .due-banner-soft {
+            background: rgba(239, 68, 68, 0.07);
+            border: 1px solid rgba(239, 68, 68, 0.18);
+            border-left: 3px solid rgba(239, 68, 68, 0.55);
+            color: var(--bs-body-color);
+        }
+        .due-kot-card {
+            border-top: 3px solid rgba(239, 68, 68, 0.45) !important;
+        }
+        .due-time-pill {
+            background: rgba(239, 68, 68, 0.10);
+            color: #DC2626;
+            border: 1px solid rgba(239, 68, 68, 0.22);
+        }
+        .kot-table-pill-soft {
+            background: rgba(var(--theme-primary-rgb), 0.12);
+            color: var(--theme-primary);
+            border: 1px solid rgba(var(--theme-primary-rgb), 0.25);
+        }
+        [data-bs-theme="dark"] .due-time-pill {
+            color: #FCA5A5;
+        }
+    </style>
     <div class="card-body p-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-        <ul class="nav nav-pills" role="tablist">
+        <ul class="nav nav-pills gap-1" role="tablist">
             <li class="nav-item" role="presentation">
-                <button class="nav-link active fw-semibold rounded-pill px-3" data-bs-toggle="tab" data-bs-target="#tabActiveKots" type="button">
+                <button class="nav-link @(!isDueTab ? "active" : "") fw-semibold rounded-3 px-3" data-bs-toggle="tab" data-bs-target="#tabActiveKots" type="button">
                     🔥 Running KOTs (@openKots.Count)
                 </button>
             </li>
             <li class="nav-item" role="presentation">
-                <button class="nav-link fw-semibold rounded-pill px-3" data-bs-toggle="tab" data-bs-target="#tabSettledToday" type="button">
+                <button class="nav-link @(isDueTab ? "active" : "") fw-semibold rounded-3 px-3" id="settlementDueTabBtn" data-bs-toggle="tab" data-bs-target="#tabSettlementDue" type="button">
+                    <i class="bi bi-bell-fill me-1 @(overdueKots.Any() ? "text-warning" : "")"></i>Settlement Due
+                    <span class="badge due-count-badge @(overdueKots.Any() ? "bg-danger bg-opacity-10 text-danger" : "bg-secondary bg-opacity-25 text-secondary") rounded-pill ms-1">@overdueKots.Count</span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link fw-semibold rounded-3 px-3" data-bs-toggle="tab" data-bs-target="#tabSettledToday" type="button">
                     ✅ Settled Today (@settledToday.Count)
                 </button>
             </li>
@@ -89,14 +129,19 @@
 
 <div class="tab-content">
     <!-- TAB 1: RUNNING OPEN KOTS -->
-    <div class="tab-pane fade show active" id="tabActiveKots">
+    <div class="tab-pane fade @(!isDueTab ? "show active" : "")" id="tabActiveKots">
         @if (openKots.Any())
         {
             <div class="row g-3" id="activeKotGrid" data-paginate-grid="6">
                 @foreach (var o in openKots)
                 {
-                    var mins = (int)(DateTime.Now - o.CreatedAt).TotalMinutes;
-                    var elapsed = mins < 1 ? "Just now" : mins < 60 ? $"{mins}m" : $"{mins / 60}h {mins % 60}m";
+                    var mins = Math.Max(0, (int)(DateTime.Now - o.CreatedAt).TotalMinutes);
+                    var isOverdue = mins >= 60;
+                    var elapsed = mins < 1
+                        ? "Just now"
+                        : mins < 60
+                            ? $"{mins}m"
+                            : "60m+ • Settlement Due";
                     var itemsText = string.Join(" ", o.Items.Select(i => i.ItemName));
                     var searchBlob = $"{o.OrderNumber} {o.OrderId} {o.TableNumber} {o.OrderType} {o.CustomerName} {o.CustomerPhone} {itemsText}".ToLowerInvariant();
 
@@ -111,8 +156,8 @@
                                     <span class="fw-bold text-body-emphasis">@(string.IsNullOrWhiteSpace(o.OrderNumber) ? $"KOT #{o.OrderId}" : o.OrderNumber)</span>
                                     <div class="text-muted" style="font-size:0.7rem;">Co #@o.CompanyId &bull; FY @o.FinYear</div>
                                 </div>
-                                <span class="badge bg-warning bg-opacity-15 text-warning-emphasis border border-warning border-opacity-25 rounded-pill px-2 py-1">
-                                    <i class="bi bi-clock me-1"></i>@elapsed • Running
+                                <span class="badge @(isOverdue ? "due-time-pill" : "bg-warning bg-opacity-15 text-warning-emphasis border border-warning border-opacity-25") rounded-pill px-2 py-1">
+                                    <i class="bi @(isOverdue ? "bi-bell-fill" : "bi-clock") me-1"></i>@elapsed@(isOverdue ? "" : " • Running")
                                 </span>
                             </div>
 
@@ -157,7 +202,7 @@
                                     <span class="fw-bold text-saffron fs-5">₹@o.TotalAmount.ToString("N2")</span>
                                 </div>
 
-                                <div class="d-flex gap-2 mt-2">
+                                <div class="d-flex flex-wrap gap-2 mt-2">
                                     <a asp-controller="Billing" asp-action="Index" asp-route-orderId="@o.OrderId"
                                        class="btn btn-outline-secondary btn-sm fw-bold rounded-pill px-3 text-nowrap" title="Add Extra Dishes to this KOT">
                                         <i class="bi bi-plus-circle text-saffron me-1"></i>Add Extra
@@ -165,6 +210,10 @@
                                     <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2"
                                             onclick="openReceiptModal(@o.OrderId)" title="Preview Proforma Bill">
                                         <i class="bi bi-printer"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2"
+                                            onclick="cancelKotOrder(@o.OrderId, '@(o.TableNumber ?? o.OrderType)')" title="Void / Cancel KOT">
+                                        <i class="bi bi-x-circle"></i>
                                     </button>
                                     <button type="button" class="btn btn-saffron btn-sm flex-grow-1 fw-bold rounded-pill shadow-sm text-nowrap"
                                             onclick="openKotSettleModal(@o.OrderId, '@(o.TableNumber ?? o.OrderType)', @o.SubTotal, @o.TaxAmount, '@(o.CustomerName?.Replace("'", "\\'") ?? "")', '@(o.CustomerPhone ?? "")')">
@@ -192,7 +241,91 @@
         }
     </div>
 
-    <!-- TAB 2: SETTLED TODAY -->
+    <!-- TAB 2: SETTLEMENT DUE (KOTs > 1 HOUR) -->
+    <div class="tab-pane fade @(isDueTab ? "show active" : "")" id="tabSettlementDue">
+        @if (overdueKots.Any())
+        {
+            <div class="due-banner-soft rounded-3 py-2 px-3 mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <div class="small fw-semibold">
+                    <i class="bi bi-bell-fill text-danger opacity-75 me-2"></i>
+                    <strong>@overdueKots.Count KOT@(overdueKots.Count == 1 ? "" : "s")</strong> exceeded the 1-hour maximum time and require settlement.
+                </div>
+                <span class="fw-bold small text-saffron">Due Total: ₹@overdueKots.Sum(x => x.TotalAmount).ToString("N2")</span>
+            </div>
+            <div class="row g-3" id="overdueKotGrid" data-paginate-grid="6">
+                @foreach (var o in overdueKots)
+                {
+                    var itemsText = string.Join(" ", o.Items.Select(i => i.ItemName));
+                    var searchBlob = $"{o.OrderNumber} {o.OrderId} {o.TableNumber} {o.OrderType} {o.CustomerName} {o.CustomerPhone} {itemsText}".ToLowerInvariant();
+                    <div class="col-12 col-md-6 col-xl-4 kot-card-wrap" data-type="@o.OrderType" data-search="@searchBlob">
+                        <div class="card border-0 shadow-sm h-100 d-flex flex-column due-kot-card">
+                            <div class="card-header d-flex align-items-center justify-content-between py-2 px-3">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge kot-table-pill-soft rounded-pill px-2 py-1 fw-bold">
+                                        @(string.IsNullOrEmpty(o.TableNumber) ? o.OrderType : $"Table {o.TableNumber}")
+                                    </span>
+                                    <span class="fw-bold text-body-emphasis">@(string.IsNullOrWhiteSpace(o.OrderNumber) ? $"KOT #{o.OrderId}" : o.OrderNumber)</span>
+                                </div>
+                                <span class="badge due-time-pill rounded-pill px-2 py-1 fw-semibold">
+                                    <i class="bi bi-bell-fill me-1"></i>60m+ &bull; Due
+                                </span>
+                            </div>
+                            <div class="px-3 py-2 border-bottom bg-body-tertiary d-flex align-items-center justify-content-between small">
+                                <span class="fw-semibold text-body-emphasis text-truncate">
+                                    <i class="bi bi-person-fill text-saffron me-1"></i>@(string.IsNullOrWhiteSpace(o.CustomerName) ? "Walk-in Guest" : o.CustomerName)
+                                </span>
+                                <span class="text-muted text-nowrap ms-2"><i class="bi bi-clock me-1"></i>@o.CreatedAt.ToString("hh:mm tt")</span>
+                            </div>
+                            <div class="card-body p-3 flex-grow-1" style="max-height: 220px; overflow-y: auto;">
+                                <div class="d-flex justify-content-between text-muted small fw-bold text-uppercase mb-2" style="font-size: 0.72rem;">
+                                    <span>Ordered Dishes (@o.Items.Sum(i => i.Quantity))</span>
+                                    <span>Amount</span>
+                                </div>
+                                @foreach (var item in o.Items)
+                                {
+                                    <div class="d-flex align-items-center justify-content-between py-1 border-bottom border-opacity-10">
+                                        <div class="min-w-0 pe-2">
+                                            <span class="fw-bold text-body-emphasis">@item.Quantity&times;</span>
+                                            <span class="fw-semibold">@item.ItemName</span>
+                                        </div>
+                                        <span class="fw-bold text-body-emphasis text-nowrap">₹@((item.Quantity * item.UnitPrice).ToString("N0"))</span>
+                                    </div>
+                                }
+                            </div>
+                            <div class="card-footer p-3 bg-body-tertiary border-top">
+                                <div class="d-flex justify-content-between align-items-center small text-muted mb-2">
+                                    <span>Sub: ₹@o.SubTotal.ToString("N2") &bull; GST: ₹@o.TaxAmount.ToString("N2")</span>
+                                    <span class="fw-bold text-saffron fs-5">₹@o.TotalAmount.ToString("N2")</span>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2"
+                                            onclick="openReceiptModal(@o.OrderId)" title="Preview Proforma Bill">
+                                        <i class="bi bi-printer"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-saffron btn-sm flex-grow-1 fw-bold rounded-pill shadow-sm text-nowrap"
+                                            onclick="openKotSettleModal(@o.OrderId, '@(o.TableNumber ?? o.OrderType)', @o.SubTotal, @o.TaxAmount, '@(o.CustomerName?.Replace("'", "\\'") ?? "")', '@(o.CustomerPhone ?? "")')">
+                                        <i class="bi bi-cash-coin me-1"></i>Settle &amp; Pay ₹@o.TotalAmount.ToString("N0")
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="card border-0 shadow-sm">
+                <div class="empty-state py-5">
+                    <i class="bi bi-check-circle-fill text-success"></i>
+                    <h6 class="fw-bold mt-2 mb-1">No Overdue Settlements</h6>
+                    <p class="text-muted mb-0">All running KOTs are within the 1-hour service window.</p>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- TAB 3: SETTLED TODAY -->
     <div class="tab-pane fade" id="tabSettledToday">
         <div class="card border-0 shadow-sm">
             <div class="card-body p-0">
@@ -284,12 +417,23 @@
 
                 <div class="mb-3">
                     <label class="form-label small fw-bold mb-1">Payment Mode</label>
-                    <select id="ksPaymentMode" class="form-select fw-semibold bg-body">
+                    <select id="ksPaymentMode" class="form-select fw-semibold bg-body" onchange="toggleKotSplitFields()">
                         <option value="Cash">💵 Cash Payment</option>
                         <option value="UPI">📱 UPI / QR Code</option>
                         <option value="Card">💳 Credit / Debit Card</option>
+                        <option value="Split">🔀 Split Payment (Cash + UPI)</option>
                         <option value="Wallet">👛 Customer Wallet</option>
                     </select>
+                </div>
+                <div id="ksSplitWrap" class="row g-2 mb-3 d-none">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold mb-1">Cash Part (₹)</label>
+                        <input type="number" id="ksSplitCash" min="0" step="1" value="0" class="form-control form-control-sm bg-body" oninput="syncKotSplitUpi()" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold mb-1">UPI Part (₹)</label>
+                        <input type="number" id="ksSplitUpi" min="0" step="1" value="0" class="form-control form-control-sm bg-body" readonly />
+                    </div>
                 </div>
 
                 <div class="row g-2">
@@ -345,6 +489,14 @@ function applyKotFilters() {
     });
 }
 
+window.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    const s = document.getElementById('kotSearchInput');
+    if (s) s.value = '';
+    const allBtn = document.querySelector('.kot-type-btn[data-type="all"]');
+    if (allBtn) filterKotType('all', allBtn);
+});
+
 function openKotSettleModal(orderId, label, sub, tax, custName, custPhone) {
     document.getElementById('ksOrderId').value = orderId;
     document.getElementById('ksModalTitle').textContent = `Settle KOT #${orderId}`;
@@ -378,14 +530,55 @@ function recalcKotSettleTotal() {
     const sub = parseFloat(document.getElementById('ksSubEl').dataset.val || '0');
     const tax = parseFloat(document.getElementById('ksTaxEl').dataset.val || '0');
     const disc = Math.max(0, parseFloat(document.getElementById('ksDiscount').value || '0'));
-    document.getElementById('ksFinalEl').textContent = `₹${Math.max(0, sub + tax - disc).toFixed(2)}`;
+    const finalAmt = Math.max(0, sub + tax - disc);
+    document.getElementById('ksFinalEl').textContent = `₹${finalAmt.toFixed(2)}`;
+    document.getElementById('ksFinalEl').dataset.val = finalAmt.toFixed(2);
+    syncKotSplitUpi();
+}
+
+function toggleKotSplitFields() {
+    const isSplit = document.getElementById('ksPaymentMode')?.value === 'Split';
+    document.getElementById('ksSplitWrap')?.classList.toggle('d-none', !isSplit);
+    if (isSplit) {
+        const tot = parseFloat(document.getElementById('ksFinalEl').dataset.val || '0');
+        document.getElementById('ksSplitCash').value = Math.floor(tot / 2);
+        syncKotSplitUpi();
+    }
+}
+
+function syncKotSplitUpi() {
+    const tot = parseFloat(document.getElementById('ksFinalEl').dataset.val || '0');
+    const cash = Math.min(tot, Math.max(0, parseFloat(document.getElementById('ksSplitCash')?.value || '0')));
+    const upi = Math.max(0, tot - cash);
+    if (document.getElementById('ksSplitUpi')) document.getElementById('ksSplitUpi').value = upi.toFixed(2);
+}
+
+async function cancelKotOrder(orderId, label) {
+    const reason = prompt(`Enter reason for cancelling KOT #${orderId} (${label}):`, 'Guest cancelled');
+    if (reason === null) return;
+    const fd = new FormData();
+    fd.append('orderId', orderId);
+    fd.append('reason', reason.trim() || 'Cancelled by cashier');
+    const res = await fetch('/Billing/CancelOrder', { method: 'POST', body: fd });
+    const d = await res.json();
+    if (d.success) {
+        showPosToast(d.message, 'success', null, 'KOT Cancelled');
+        setTimeout(() => location.reload(), 650);
+    } else {
+        showPosToast(d.message || 'Could not cancel KOT.', 'danger');
+    }
 }
 
 async function submitKotSettlement() {
     clearInlineValidation('ksModalError', 'ksCustomerPhone', 'ksCustomerEmail');
 
     const orderId = parseInt(document.getElementById('ksOrderId').value);
-    const paymentMode = document.getElementById('ksPaymentMode').value;
+    let paymentMode = document.getElementById('ksPaymentMode').value;
+    if (paymentMode === 'Split') {
+        const cashPart = parseFloat(document.getElementById('ksSplitCash')?.value || '0').toFixed(0);
+        const upiPart = parseFloat(document.getElementById('ksSplitUpi')?.value || '0').toFixed(0);
+        paymentMode = `Split (Cash ₹${cashPart} + UPI ₹${upiPart})`;
+    }
     const discount = Math.max(0, parseFloat(document.getElementById('ksDiscount').value || '0'));
     const nameVal = document.getElementById('ksCustomerName').value.trim() || null;
     const phoneRaw = document.getElementById('ksCustomerPhone').value.trim();
@@ -433,7 +626,7 @@ async function submitKotSettlement() {
         const result = await resp.json();
         if (result.success) {
             bootstrap.Modal.getInstance(document.getElementById('kotSettleModal'))?.hide();
-            showPosToast(`KOT #${orderId} settled via ${paymentMode}! Table is now Free.`, 'success', null, 'Bill Settled');
+            showPosToast(`KOT #${orderId} settled via ${paymentMode}! Table moved to Cleaning.`, 'success', null, 'Bill Settled');
             openReceiptModal(orderId);
             // Reload after receipt modal closes so settled card moves to Settled Today
             document.getElementById('receiptModal')?.addEventListener('hidden.bs.modal', () => location.reload(), { once: true });

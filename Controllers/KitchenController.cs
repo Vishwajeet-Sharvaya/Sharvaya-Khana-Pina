@@ -24,7 +24,18 @@ namespace SharvayaPetPooja.Controllers
             return View(result.Data);
         }
 
-        [HttpPost]
+        [HttpGet]
+        public async Task<IActionResult> KdsTickJson()
+        {
+            var result = await _kitchenService.GetKdsOrdersAsync(GetOutletId());
+            if (!result.Success || result.Data == null)
+                return Json(new { success = false, count = 0, maxOrderId = 0 });
+
+            int maxId = result.Data.Count > 0 ? result.Data.Max(o => o.OrderId) : 0;
+            return Json(new { success = true, count = result.Data.Count, maxOrderId = maxId });
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateItemStatus(int orderItemId, string status)
         {
             var result = await _kitchenService.UpdateItemStatusAsync(orderItemId, status);
@@ -34,13 +45,13 @@ namespace SharvayaPetPooja.Controllers
             return RedirectToAction("Index");
         }
 
-        [HttpPost]
+        [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> MarkOrderAllReady(int orderId)
         {
             return await UpdateOrderStatus(orderId, "Ready");
         }
 
-        [HttpPost]
+        [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateOrderStatus(int orderId, string status)
         {
             var result = await _kitchenService.UpdateOrderStatusAsync(orderId, status);

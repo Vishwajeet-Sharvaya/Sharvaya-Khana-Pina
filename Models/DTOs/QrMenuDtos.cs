@@ -116,5 +116,6 @@ namespace SharvayaPetPooja.Models.DTOs
         public string CallToAction { get; set; } = "Scan to View Menu & Order";
         public bool ShowCenterBadge { get; set; } = true;
         public string CenterBadgeText { get; set; } = "SKP";
+        public string? LogoImageUrl { get; set; }
     }
 }

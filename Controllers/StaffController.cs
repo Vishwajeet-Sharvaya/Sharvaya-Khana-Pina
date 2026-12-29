@@ -5,7 +5,7 @@ using SharvayaPetPooja.Services.Interfaces;
 
 namespace SharvayaPetPooja.Controllers
 {
-    [Authorize]
+    [Authorize(Roles = "SuperAdmin,Admin,Manager")]
     public class StaffController : Controller
     {
         private readonly IStaffService _staffService;

@@ -27,9 +27,14 @@
         <h5 class="fw-bold mb-0 text-body-emphasis"><i class="bi bi-bar-chart-line-fill text-saffron me-2"></i>Reports &amp; Analytics</h5>
         <small class="text-muted">Track revenue, top items, and performance for any date range</small>
     </div>
-    <a href="/Billing/Orders" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
-        <i class="bi bi-clock-history me-1"></i>Order History
-    </a>
+    <div class="d-flex gap-2 flex-wrap">
+        <a asp-action="ZReport" asp-route-date="@DateTime.Today.ToString("yyyy-MM-dd")" class="btn btn-sm btn-saffron rounded-3 px-3 fw-semibold">
+            <i class="bi bi-printer-fill me-1"></i>Day-End Z-Report &amp; GST
+        </a>
+        <a href="/Billing/Orders" class="btn btn-sm btn-outline-secondary rounded-3 px-3">
+            <i class="bi bi-clock-history me-1"></i>Order History
+        </a>
+    </div>
 </div>
 
 <!-- Date Range Filter -->

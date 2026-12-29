@@ -50,7 +50,7 @@
 
         <!-- Sticky Quick-Ask Chips Bar -->
         <div class="px-2 py-2 border-top bg-body-tertiary flex-shrink-0">
-            <div id="chatQuickChipsBar" class="d-flex gap-1 overflow-x-auto pb-1" style="scrollbar-width: thin;">
+            <div id="chatQuickChipsBar" class="d-flex gap-1 overflow-x-auto pb-0" style="scrollbar-width: none;">
                 <!-- Populated by renderChatbotQuickChips() -->
             </div>
         </div>
@@ -60,7 +60,7 @@
             <form id="chatbotForm" onsubmit="event.preventDefault(); submitChatbotQuery();" class="m-0">
                 <div class="input-group input-group-sm">
                     <input type="text" id="chatbotInput" class="form-control bg-body border-end-0 rounded-start-pill ps-3"
-                           placeholder="Ask about sales, tables, KOT, stock..." autocomplete="off" required />
+                           placeholder="Ask anything naturally..." autocomplete="off" />
                     <button type="submit" id="chatbotSendBtn" class="btn btn-saffron rounded-end-pill px-3 fw-bold" title="Send">
                         <i class="bi bi-send-fill"></i>
                     </button>
@@ -111,6 +111,7 @@
 
 <script>
     let isChatbotOpen = false;
+    let chatHistory = [];
     let chatLang = (typeof window.getAppLanguage === 'function' ? window.getAppLanguage() : localStorage.getItem('sharvayaPosLang')) || 'en';
     if (!['en', 'hi', 'gu', 'fr'].includes(chatLang)) chatLang = 'en';
 
@@ -313,15 +314,30 @@
         container.appendChild(thinkingRow);
         scrollChatbotToBottom();
 
-        // 3. Query Backend with active language
+        // 3. Query Backend with active language + multi-turn conversation history
         try {
             const resp = await fetch('/AI/AskCopilot', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ query: q, language: chatLang })
+                body: JSON.stringify({
+                    query: q,
+                    language: chatLang,
+                    history: chatHistory.slice(-12)
+                })
             });
             const data = await resp.json();
             thinkingRow.remove();
+
+            const subEl = document.getElementById('chatSubtitle');
+            if (subEl) {
+                subEl.textContent = CHAT_I18N[chatLang]?.subtitle || 'Live POS & Kitchen Data';
+            }
+
+            if (data.success && data.answer) {
+                chatHistory.push({ role: 'user', text: q });
+                chatHistory.push({ role: 'model', text: data.answer });
+                if (chatHistory.length > 24) chatHistory = chatHistory.slice(-24);
+            }
 
             let actionHtml = '';
             if (data.actions && data.actions.length > 0) {
@@ -363,6 +379,7 @@
     }
 
     function clearChatbotHistory() {
+        chatHistory = [];
         renderChatbotGreeting(true);
     }
 

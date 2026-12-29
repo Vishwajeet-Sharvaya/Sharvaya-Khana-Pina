@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" data-bs-theme="light">
 <head>
     <meta charset="utf-8" />
@@ -32,6 +32,16 @@
                 document.documentElement.style.setProperty('--theme-primary-rgb', hexToRgbTuple(customPrimary));
             }
             if (radius) document.documentElement.style.setProperty('--theme-radius', radius);
+
+            // Prevent sidebar expand -> collapse jump/flicker on every page load
+            try {
+                if (window.innerWidth >= 992) {
+                    const savedSidebar = localStorage.getItem('sidebarCollapsed');
+                    if (savedSidebar === null || savedSidebar === 'true') {
+                        document.documentElement.classList.add('sidebar-init-collapsed');
+                    }
+                }
+            } catch { }
         })();
     </script>
     @await RenderSectionAsync("Styles", required: false)
@@ -41,7 +51,7 @@
     var curCtrl = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
     var curAct = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
 
-    bool isFrontDeskGroup = curCtrl == "Table" || curCtrl == "Reservation" || curCtrl == "OnlineOrders" || curCtrl == "QrManagement" || (curCtrl == "Billing" && curAct == "Orders");
+    bool isFrontDeskGroup = curCtrl == "Table" || curCtrl == "OnlineOrders" || curCtrl == "QrManagement" || (curCtrl == "Billing" && curAct == "Orders");
     bool isKitchenGroup = curCtrl == "Kitchen" || curCtrl == "Menu";
     bool isInventoryGroup = curCtrl == "Inventory" || curCtrl == "Purchase";
     bool isBusinessGroup = curCtrl == "Customer" || curCtrl == "Staff" || curCtrl == "Reports" || curCtrl == "AI" || curCtrl == "Admin";
@@ -61,8 +71,33 @@
                 </a>
             </div>
             <nav class="sidebar-nav">
+                <!-- Collapsed Icon-Rail Group Triggers (shown only when sidebar is collapsed, Sharvaya ERP hover-flyout style) -->
+                <div class="sidebar-rail-groups" id="sidebarRailGroups">
+                    <button type="button" class="rail-group-btn @(curCtrl == "Dashboard" || (curCtrl == "Billing" && curAct != "Orders") ? "active" : "")"
+                            data-flyout-title="Overview & POS" data-flyout-icon="bi-speedometer2" data-flyout-source="railGroupPos" aria-label="Overview & POS">
+                        <i class="bi bi-speedometer2"></i>
+                    </button>
+                    <button type="button" class="rail-group-btn @(isFrontDeskGroup ? "active" : "")"
+                            data-flyout-title="Front Desk & Orders" data-flyout-icon="bi-grid-3x3-gap-fill" data-flyout-source="navGroupFrontDesk" aria-label="Front Desk & Orders">
+                        <i class="bi bi-grid-3x3-gap-fill"></i>
+                    </button>
+                    <button type="button" class="rail-group-btn @(isKitchenGroup ? "active" : "")"
+                            data-flyout-title="Kitchen & Menu" data-flyout-icon="bi-display" data-flyout-source="navGroupKitchen" aria-label="Kitchen & Menu">
+                        <i class="bi bi-display"></i>
+                    </button>
+                    <button type="button" class="rail-group-btn @(isInventoryGroup ? "active" : "")"
+                            data-flyout-title="Masters & Inventory" data-flyout-icon="bi-boxes" data-flyout-source="navGroupInventory" aria-label="Masters & Inventory">
+                        <i class="bi bi-boxes"></i>
+                    </button>
+                    <button type="button" class="rail-group-btn @(isBusinessGroup ? "active" : "")"
+                            data-flyout-title="Guests, Staff & Reports" data-flyout-icon="bi-people-fill" data-flyout-source="navGroupBusiness" aria-label="Guests, Staff & Reports">
+                        <i class="bi bi-people-fill"></i>
+                    </button>
+                </div>
+
+                <div class="sidebar-full-menu">
                 <div class="sidebar-section-label">Overview &amp; POS</div>
-                <ul class="nav flex-column">
+                <ul class="nav flex-column" id="railGroupPos">
                     <li class="nav-item">
                         <a class="nav-link @(curCtrl == "Dashboard" ? "active" : "")"
                            asp-controller="Dashboard" asp-action="Index" title="Overview">
@@ -100,12 +135,6 @@
                                asp-controller="QrManagement" asp-action="Index" title="Table QR &amp; Guest Orders">
                                 <i class="bi bi-qr-code-scan"></i><span>Table QR Menu</span>
                                 <span class="badge bg-warning text-dark rounded-pill ms-auto d-none" id="sidebarQrPendingBadge" style="font-size: 0.65rem;">0</span>
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link @(curCtrl == "Reservation" ? "active" : "")"
-                               asp-controller="Reservation" asp-action="Index" title="Table Bookings">
-                                <i class="bi bi-calendar2-check-fill"></i><span>Table Bookings</span>
                             </a>
                         </li>
                         <li class="nav-item">
@@ -231,6 +260,7 @@
                         }
                     </ul>
                 </div>
+                </div>
             </nav>
             <div class="sidebar-footer">
                 <div class="user-info">
@@ -268,9 +298,6 @@
                     </a>
                     <a asp-controller="Kitchen" asp-action="Index" class="topbar-nav-pill @(curCtrl == "Kitchen" ? "active" : "")">
                         <i class="bi bi-fire"></i> Kitchen
-                    </a>
-                    <a asp-controller="Reservation" asp-action="Index" class="topbar-nav-pill @(curCtrl == "Reservation" ? "active" : "")">
-                        <i class="bi bi-calendar2-check"></i> Bookings
                     </a>
                     <a asp-controller="Billing" asp-action="Orders" class="topbar-nav-pill @(curCtrl == "Billing" && curAct == "Orders" ? "active" : "")">
                         <i class="bi bi-receipt"></i> Orders
@@ -410,19 +437,23 @@
             <div class="page-content">
                 @if (TempData["Success"] != null)
                 {
-                    <div class="alert alert-success alert-dismissible fade show d-flex gap-2 mb-3 shadow-sm" role="alert">
-                        <i class="bi bi-check-circle-fill fs-5 text-success"></i>
-                        <div>@TempData["Success"]</div>
-                        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert"></button>
-                    </div>
+                    <script>
+                        document.addEventListener('DOMContentLoaded', function () {
+                            if (typeof window.showPosToast === 'function') {
+                                window.showPosToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["Success"]!.ToString())), 'success', null, 'Success');
+                            }
+                        });
+                    </script>
                 }
                 @if (TempData["Error"] != null)
                 {
-                    <div class="alert alert-danger alert-dismissible fade show d-flex gap-2 mb-3 shadow-sm" role="alert">
-                        <i class="bi bi-exclamation-triangle-fill fs-5 text-danger"></i>
-                        <div>@TempData["Error"]</div>
-                        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert"></button>
-                    </div>
+                    <script>
+                        document.addEventListener('DOMContentLoaded', function () {
+                            if (typeof window.showPosToast === 'function') {
+                                window.showPosToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["Error"]!.ToString())), 'danger', null, 'Error');
+                            }
+                        });
+                    </script>
                 }
                 @RenderBody()
             </div>
@@ -548,43 +579,17 @@ else
     </div>
 }
 
-    <!-- ================= MODULE TRANSITION LOADER OVERLAY ================= -->
-    <div id="moduleLoaderOverlay" class="module-loader-overlay d-print-none" aria-hidden="true">
-        <div class="module-loader-card">
-            <div class="module-loader-emblem">
-                <span class="loader-ring loader-ring-outer"></span>
-                <span class="loader-ring loader-ring-inner"></span>
-                <span class="loader-center-badge">
-                    <i class="bi bi-cup-hot-fill"></i>
-                </span>
-            </div>
-            <div class="module-loader-brand">
-                <i class="bi bi-fire text-saffron"></i>
-                <span>Sharvaya <span class="text-saffron">Khana Pina</span></span>
-                <i class="bi bi-fire text-saffron"></i>
-            </div>
-            <div class="module-loader-status" id="moduleLoaderStatus">Loading...</div>
-            <div class="module-loader-track">
-                <span class="module-loader-bar"></span>
-            </div>
-            <div class="module-loader-tagline">ENJOY EVERY BITE</div>
+    <!-- ================= COLLAPSED SIDEBAR HOVER FLYOUT (Sharvaya ERP Style) ================= -->
+    <div id="sidebarFlyout" class="sidebar-flyout d-print-none" aria-hidden="true">
+        <div class="sidebar-flyout-header">
+            <i id="sidebarFlyoutIcon" class="bi bi-grid"></i>
+            <span id="sidebarFlyoutTitle">Menu</span>
         </div>
+        <div id="sidebarFlyoutBody" class="sidebar-flyout-body"></div>
     </div>
-    <script>
-        (function () {
-            try {
-                const mod = sessionStorage.getItem('spSwitchingModule');
-                if (mod) {
-                    const ov = document.getElementById('moduleLoaderOverlay');
-                    const st = document.getElementById('moduleLoaderStatus');
-                    if (st) st.textContent = mod;
-                    if (ov) ov.classList.add('active');
-                }
-            } catch { }
-        })();
-    </script>
 
-    <!-- ================= GLOBAL TOAST VALIDATION & CONFIRMATION MODAL ================= -->
+    <!-- ================= GLOBAL CSRF TOKEN & TOAST VALIDATION & CONFIRMATION MODAL ================= -->
+    <form id="globalCsrfForm" class="d-none">@Html.AntiForgeryToken()</form>
     <div id="posToastContainer" class="pos-toast-container" aria-live="polite"></div>
 
     <div class="modal fade" id="posConfirmModal" tabindex="-1" aria-hidden="true" style="z-index: 1150;">
@@ -710,7 +715,7 @@ else
         }
     });
 
-    // Auto-collapse on module load by default (unless user explicitly expands via toggle)
+    // Apply collapsed state without triggering initial layout transition/flicker
     if (window.innerWidth >= 992) {
         const savedState = localStorage.getItem('sidebarCollapsed');
         if (savedState === null || savedState === 'true') {
@@ -718,6 +723,86 @@ else
             mainContent?.classList.add('expanded');
         }
     }
+    requestAnimationFrame(() => {
+        document.documentElement.classList.remove('sidebar-init-collapsed');
+    });
+
+    // Sharvaya ERP Style Collapsed Rail Hover Flyout Menu
+    (function () {
+        const flyout = document.getElementById('sidebarFlyout');
+        const flyoutTitle = document.getElementById('sidebarFlyoutTitle');
+        const flyoutIcon = document.getElementById('sidebarFlyoutIcon');
+        const flyoutBody = document.getElementById('sidebarFlyoutBody');
+        if (!flyout || !flyoutBody) return;
+
+        let hideTimer = null;
+        let activeBtn = null;
+
+        function hideFlyout() {
+            flyout.classList.remove('show');
+            flyout.setAttribute('aria-hidden', 'true');
+            activeBtn?.classList.remove('flyout-open');
+            activeBtn = null;
+        }
+
+        function scheduleHide() {
+            clearTimeout(hideTimer);
+            hideTimer = setTimeout(hideFlyout, 140);
+        }
+
+        function showFlyoutFor(btn) {
+            if (!sidebar?.classList.contains('collapsed') || window.innerWidth < 992) return;
+            clearTimeout(hideTimer);
+
+            const srcId = btn.getAttribute('data-flyout-source');
+            const srcEl = document.getElementById(srcId);
+            if (!srcEl) return;
+
+            const links = Array.from(srcEl.querySelectorAll('a.nav-link'));
+            if (!links.length) return;
+
+            flyoutTitle.textContent = btn.getAttribute('data-flyout-title') || 'Menu';
+            flyoutIcon.className = 'bi ' + (btn.getAttribute('data-flyout-icon') || 'bi-grid');
+
+            flyoutBody.innerHTML = links.map(a => {
+                const href = a.getAttribute('href') || '#';
+                const iconCls = a.querySelector('i')?.className || 'bi bi-dot';
+                const label = a.querySelector('span')?.textContent?.trim() || a.textContent.trim();
+                const isAct = a.classList.contains('active') ? 'active' : '';
+                return `<a href="${href}" class="sidebar-flyout-item ${isAct}"><i class="${iconCls}"></i><span>${label}</span></a>`;
+            }).join('');
+
+            activeBtn?.classList.remove('flyout-open');
+            activeBtn = btn;
+            btn.classList.add('flyout-open');
+
+            const rect = btn.getBoundingClientRect();
+            flyout.classList.add('show');
+            flyout.setAttribute('aria-hidden', 'false');
+
+            // Clamp vertically so flyout never clips off bottom of viewport
+            const fh = flyout.offsetHeight || 260;
+            const maxTop = Math.max(64, window.innerHeight - fh - 14);
+            const topPos = Math.min(Math.max(rect.top - 4, 60), maxTop);
+            flyout.style.top = topPos + 'px';
+        }
+
+        document.querySelectorAll('#sidebarRailGroups .rail-group-btn').forEach(btn => {
+            btn.addEventListener('mouseenter', () => showFlyoutFor(btn));
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (activeBtn === btn && flyout.classList.contains('show')) hideFlyout();
+                else showFlyoutFor(btn);
+            });
+            btn.addEventListener('mouseleave', scheduleHide);
+        });
+
+        flyout.addEventListener('mouseenter', () => clearTimeout(hideTimer));
+        flyout.addEventListener('mouseleave', scheduleHide);
+        document.addEventListener('click', (e) => {
+            if (!flyout.contains(e.target) && !e.target.closest('#sidebarRailGroups')) hideFlyout();
+        });
+    })();
 
     // SuperAdmin Topbar Outlet Switcher
     (function () {
@@ -822,6 +907,7 @@ else
         const listEl = document.getElementById('topbarNotificationList');
         const HIST_KEY = 'qr_notif_history_v1';
         let latestPending = [];
+        let latestOverdueKots = [];
 
         function getHistory() {
             try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); } catch { return []; }
@@ -863,17 +949,37 @@ else
             const past = hist.filter(h => !pendingIds.has(h.qrRequestId));
 
             if (bellBadge) {
-                const cnt = latestPending.length;
+                const cnt = latestPending.length + latestOverdueKots.length;
                 bellBadge.textContent = cnt;
                 bellBadge.classList.toggle('d-none', cnt === 0);
             }
 
-            if (latestPending.length === 0 && past.length === 0) {
+            if (latestPending.length === 0 && latestOverdueKots.length === 0 && past.length === 0) {
                 listEl.innerHTML = '<div class="text-center text-muted small py-4"><i class="bi bi-bell-slash d-block fs-4 opacity-50 mb-1"></i>No notifications yet.</div>';
                 return;
             }
 
             let html = '';
+            latestOverdueKots.forEach(kot => {
+                const loc = kot.tableNumber ? `Table ${escHtml(kot.tableNumber)}` : escHtml(kot.orderType || 'Counter');
+                const guest = kot.customerName ? ` • ${escHtml(kot.customerName)}` : '';
+                html += `
+                <div class="p-2 mb-2 rounded-3 bg-body border shadow-sm" style="border-left: 3px solid rgba(239, 68, 68, 0.45) !important;">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="badge rounded-pill fw-semibold" style="background: rgba(239, 68, 68, 0.10); color: #DC2626; border: 1px solid rgba(239, 68, 68, 0.22); font-size: 0.68rem;">
+                            <i class="bi bi-clock-history me-1"></i>Settlement Due (1h+)
+                        </span>
+                        <span class="small fw-semibold text-muted">${escHtml(kot.orderNumber)}</span>
+                    </div>
+                    <div class="small fw-bold text-body-emphasis">${loc}${guest}</div>
+                    <div class="d-flex align-items-center justify-content-between pt-1 mt-1 border-top border-opacity-50">
+                        <strong class="text-saffron small">₹${Number(kot.totalAmount || 0).toFixed(0)} <span class="text-muted fw-normal">(${escHtml(kot.createdTime || '')})</span></strong>
+                        <a href="/Billing/Kot?tab=due" class="btn btn-saffron btn-sm py-0 px-2 rounded-pill fw-semibold" style="font-size:0.72rem;">
+                            <i class="bi bi-cash-coin me-1"></i>Settle Now
+                        </a>
+                    </div>
+                </div>`;
+            });
             latestPending.forEach(req => {
                 const itemsTxt = (req.items || []).map(i => `${i.quantity}x ${escHtml(i.itemName)}`).join(', ');
                 const guestTxt = req.customerName ? `${escHtml(req.customerName)}${req.customerPhone ? ' • ' + escHtml(req.customerPhone) : ''}` : 'QR Guest';
@@ -1014,12 +1120,47 @@ else
                 .catch(() => { });
         }
 
+        function checkOverdueKots() {
+            fetch('/Billing/OverdueKotsJson')
+                .then(r => r.ok ? r.json() : null)
+                .then(d => {
+                    if (!d || !d.success) return;
+                    latestOverdueKots = d.orders || [];
+                    renderNotifications();
+
+                    if (latestOverdueKots.length > 0) {
+                        const notifiedKey = 'kot_overdue_notified_ids_v1';
+                        let seen = [];
+                        try { seen = JSON.parse(sessionStorage.getItem(notifiedKey) || '[]'); } catch { seen = []; }
+                        const newlyOverdue = latestOverdueKots.filter(k => !seen.includes(k.orderId));
+                        if (newlyOverdue.length > 0) {
+                            playQrChime();
+                            const first = newlyOverdue[0];
+                            const loc = first.tableNumber ? `Table ${first.tableNumber}` : (first.orderType || 'Counter');
+                            if (typeof window.showPosToast === 'function') {
+                                window.showPosToast(
+                                    `${first.orderNumber} (${loc}) has exceeded 1 hour. Please settle the bill!`,
+                                    'warning',
+                                    null,
+                                    'KOT Settlement Due (1h+)'
+                                );
+                            }
+                            const updatedSeen = Array.from(new Set([...seen, ...newlyOverdue.map(k => k.orderId)]));
+                            try { sessionStorage.setItem(notifiedKey, JSON.stringify(updatedSeen)); } catch { }
+                        }
+                    }
+                })
+                .catch(() => { });
+        }
+
         renderNotifications();
         checkQrPending();
-        setInterval(checkQrPending, 5000);
+        checkOverdueKots();
+        setInterval(() => { checkQrPending(); checkOverdueKots(); }, 15000);
     })();
 </script>
-<partial name="_AIChatbot" />
+
 @await RenderSectionAsync("Scripts", required: false)
+<partial name="_AIChatbot" />
 </body>
 </html>

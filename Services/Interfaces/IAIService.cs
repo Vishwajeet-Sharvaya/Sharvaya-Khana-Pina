@@ -14,6 +14,6 @@ namespace SharvayaPetPooja.Services.Interfaces
         Task<ServiceResponse<MenuMatrixViewModel>> GetMenuMatrixAnalyticsAsync(int outletId);
         Task<ServiceResponse<List<SmartUpsellItemDto>>> GetSmartUpsellAsync(int outletId, List<int> currentCartItemIds);
         Task<ServiceResponse<SmartOrderResponse>> ParseSmartOrderPromptAsync(int outletId, string prompt);
-        Task<ServiceResponse<CopilotQueryResponse>> ProcessCopilotQueryAsync(int outletId, string query, string language = "en", string? userName = null, string? userRole = null);
+        Task<ServiceResponse<CopilotQueryResponse>> ProcessCopilotQueryAsync(int outletId, string query, string language = "en", string? userName = null, string? userRole = null, List<CopilotChatTurn>? history = null);
     }
 }

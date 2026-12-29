@@ -100,8 +100,14 @@
             {
                 var order = item.Order;
                 var status = item.Status;
-                var minutesAgo = (int)(DateTime.Now - order.CreatedAt).TotalMinutes;
-                var timerClass = minutesAgo > 25 ? "timer-urgent" : minutesAgo > 15 ? "timer-warning" : "timer-normal";
+                var minutesAgo = Math.Max(0, (int)(DateTime.Now - order.CreatedAt).TotalMinutes);
+                var isOverdue = minutesAgo >= 60;
+                var elapsedLabel = minutesAgo < 1
+                    ? "Just now"
+                    : minutesAgo < 60
+                        ? $"{minutesAgo}m"
+                        : "60m+ (Settle)";
+                var timerClass = status == "served" ? "timer-normal" : isOverdue ? "timer-urgent" : minutesAgo > 25 ? "timer-urgent" : minutesAgo > 15 ? "timer-warning" : "timer-normal";
                 var borderClass = status == "ready" ? "ticket-border-ready" : status == "preparing" ? "ticket-border-preparing" : status == "served" ? "ticket-border-served" : "ticket-border-pending";
                 var statusLabel = status == "ready" ? "READY" : status == "preparing" ? "PREPARING" : status == "served" ? "SERVED" : "PENDING";
                 var searchBlob = $"{order.OrderId} {order.TableNumber} {order.OrderType} {order.CustomerName} {string.Join(" ", order.Items.Select(i => i.ItemName))}".ToLower();
@@ -120,9 +126,15 @@
                                 <span class="status-pill pill-@status">
                                     <span class="status-dot dot-@status"></span>@statusLabel
                                 </span>
-                                <span class="timer-chip @timerClass" title="Elapsed Time">
-                                    <i class="bi bi-clock me-1"></i>@minutesAgo m
+                                <span class="timer-chip @timerClass" title="Placed at @order.CreatedAt.ToString("dd MMM, hh:mm tt") (Max KOT time: 60m)">
+                                    <i class="bi bi-clock me-1"></i>@order.CreatedAt.ToString("hh:mm tt") &bull; @elapsedLabel
                                 </span>
+                                @if (isOverdue)
+                                {
+                                    <a href="/Billing/Kot?tab=due" class="badge bg-danger text-white text-decoration-none rounded-2 px-2 py-1" style="font-size:0.68rem;" title="KOT exceeded 1 hour — click to settle">
+                                        <i class="bi bi-bell-fill me-1"></i>Settle
+                                    </a>
+                                }
                             </div>
                         </div>
 
@@ -247,6 +259,17 @@
                                         </button>
                                     </form>
                                 }
+                                else if (status == "served")
+                                {
+                                    <form asp-action="UpdateOrderStatus" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="orderId" value="@order.OrderId" />
+                                        <input type="hidden" name="status" value="Preparing" />
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary rounded-3 py-1 px-2 fw-semibold" style="font-size:0.74rem;" title="Undo Served — recall ticket back to Preparing">
+                                            <i class="bi bi-arrow-counterclockwise me-1"></i>Recall
+                                        </button>
+                                    </form>
+                                }
                                 else
                                 {
                                     <span class="text-muted small fw-semibold">
@@ -350,7 +373,6 @@
 
     function setKdsFilter(filter) {
         currentFilter = filter;
-        sessionStorage.setItem('kds_filter', filter);
 
         // Update button active state
         document.querySelectorAll('.kds-filter-btn').forEach(btn => {
@@ -429,9 +451,35 @@
             searchInput.addEventListener('input', () => applyKdsFilters());
         }
 
-        // Restore saved filter from session storage
-        const saved = sessionStorage.getItem('kds_filter') || 'all';
-        setKdsFilter(saved);
+        // Always start at default zero filter ('all') when opening or returning to KDS
+        try { sessionStorage.removeItem('kds_filter'); } catch { }
+        if (searchInput) searchInput.value = '';
+        setKdsFilter('all');
+
+        // Live 10-second KDS polling for new incoming tickets
+        let kdsLastMaxId = @(Model.Any() ? Model.Max(o => o.OrderId) : 0);
+        let kdsLastCount = @Model.Count;
+        setInterval(async () => {
+            try {
+                const res = await fetch('/Kitchen/KdsTickJson');
+                if (!res.ok) return;
+                const d = await res.json();
+                if (d.success && (d.maxOrderId > kdsLastMaxId || d.count !== kdsLastCount)) {
+                    if (d.maxOrderId > kdsLastMaxId && typeof showPosToast === 'function') {
+                        showPosToast('New kitchen ticket arrived! Refreshing KDS...', 'info', null, 'New KOT');
+                    }
+                    setTimeout(() => location.reload(), 900);
+                }
+            } catch { }
+        }, 10000);
+    });
+
+    // Reset filter on browser back/forward cache restore
+    window.addEventListener('pageshow', (e) => {
+        if (!e.persisted) return;
+        const searchInput = document.getElementById('kdsSearchInput');
+        if (searchInput) searchInput.value = '';
+        setKdsFilter('all');
     });
 </script>
 }

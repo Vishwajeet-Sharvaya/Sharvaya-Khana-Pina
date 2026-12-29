@@ -9,7 +9,7 @@ using SharvayaPetPooja.Services.Interfaces;
 
 namespace SharvayaPetPooja.Controllers
 {
-    [Authorize]
+    [Authorize(Roles = "SuperAdmin,Admin,Manager")]
     public class PurchaseController : Controller
     {
         private readonly IPurchaseService _purchaseService;
@@ -23,6 +23,9 @@ namespace SharvayaPetPooja.Controllers
         public async Task<IActionResult> Index(string? search, string? status, DateTime? fromDate, DateTime? toDate, string? finYear)
         {
             var res = await _purchaseService.GetPurchasesIndexAsync(GetOutletId(), search, status, fromDate, toDate, finYear);
+            var createData = await _purchaseService.GetCreatePageDataAsync(GetOutletId());
+            ViewBag.CreateModel = createData.Data ?? new PurchaseOrderCreatePageViewModel();
+
             if (!res.Success)
             {
                 TempData["Error"] = res.Message;
@@ -60,7 +63,7 @@ namespace SharvayaPetPooja.Controllers
             });
         }
 
-        [HttpPost]
+        [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateOrder([FromBody] PurchaseOrderCreateDto dto)
         {
             if (!ModelState.IsValid)
@@ -111,7 +114,7 @@ namespace SharvayaPetPooja.Controllers
             return View(res.Data ?? new());
         }
 
-        [HttpPost]
+        [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> QuickAddSupplier([FromBody] Supplier supplier)
         {
             var res = await _purchaseService.CreateSupplierAsync(GetOutletId(), supplier);

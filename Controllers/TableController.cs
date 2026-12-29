@@ -32,7 +32,12 @@ namespace SharvayaPetPooja.Controllers
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> SaveTable(int tableId, string tableNumber, int capacity, int? areaId, string? newAreaName)
         {
-            var res = await _tableService.SaveTableAsync(GetOutletId(), tableId, tableNumber, capacity, areaId, newAreaName);
+            if (tableId > 0)
+            {
+                TempData["Error"] = "Existing tables cannot be edited.";
+                return RedirectToAction("Index");
+            }
+            var res = await _tableService.SaveTableAsync(GetOutletId(), 0, tableNumber, capacity, areaId, newAreaName);
             TempData[res.Success ? "Success" : "Error"] = res.Message;
             return RedirectToAction("Index");
         }
@@ -45,7 +50,7 @@ namespace SharvayaPetPooja.Controllers
             return RedirectToAction("Index");
         }
 
-        [HttpPost]
+        [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateStatus(int tableId, string status)
         {
             var result = await _tableService.UpdateStatusAsync(GetOutletId(), tableId, status);

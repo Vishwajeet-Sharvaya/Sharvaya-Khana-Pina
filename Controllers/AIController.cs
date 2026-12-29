@@ -62,11 +62,13 @@ namespace SharvayaPetPooja.Controllers
                 request?.Query ?? string.Empty,
                 request?.Language ?? "en",
                 userName,
-                userRole);
+                userRole,
+                request?.History);
             return Json(new { 
                 success = res.Success, 
                 answer = res.Data?.Answer ?? "No response", 
                 category = res.Data?.Category ?? "General",
+                usedLlm = res.Data?.UsedLlm ?? false,
                 actions = res.Data?.QuickActions ?? new()
             });
         }

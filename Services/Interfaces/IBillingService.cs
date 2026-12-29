@@ -15,6 +15,7 @@ namespace SharvayaPetPooja.Services.Interfaces
         Task<ServiceResponse<Order>> GetOpenOrderDetailsAsync(int outletId, int? orderId, int? tableId);
         Task<ServiceResponse<Order>> AddItemsToOrderAsync(int outletId, AddOrderItemsRequest request);
         Task<ServiceResponse<int>> SettleOrderAsync(int outletId, SettleOrderRequest request);
+        Task<ServiceResponse<bool>> CancelOpenOrderAsync(int outletId, int orderId, string reason);
         Task<ServiceResponse<ReceiptViewModel>> GetReceiptAsync(int outletId, int orderId);
         Task<ServiceResponse<List<RecentOrderDto>>> GetRecentOrdersAsync(int outletId, int limit);
         Task<ServiceResponse<List<Order>>> GetOrdersListAsync(int outletId, string? search, string? type, string? status, DateTime? fromDate, DateTime? toDate);

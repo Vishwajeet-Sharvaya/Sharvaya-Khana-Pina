@@ -205,7 +205,7 @@ namespace SharvayaPetPooja.Services.Implementations
 
                 var vm = new ProductMasterViewModel
                 {
-                    Products = filtered.OrderBy(x => x.IsActive ? 0 : 1).ThenBy(x => x.Name).ToList(),
+                    Products = filtered.OrderBy(x => x.IsActive ? 0 : 1).ThenByDescending(x => x.MaterialId).ToList(),
                     Categories = categories,
                     MenuItems = menuOptions,
                     RecipeLinks = recipeLinks,
@@ -291,7 +291,7 @@ namespace SharvayaPetPooja.Services.Implementations
                     {
                         using var stCmd = new SqlCommand(@"
                             INSERT INTO StockTransactions(OutletId, MaterialId, TransactionType, Quantity, Unit, PreviousStock, NewStock, CostPerUnit, ReferenceType, ReferenceId, Notes, CreatedBy, CreatedAt)
-                            VALUES(@OId, @MId, 'STOCK_IN', @Qty, @U, 0, @Qty, @Cost, 'PRODUCT_MASTER', @MId, @Notes, @By, GETDATE())", conn, tx);
+                            VALUES(@OId, @MId, 'OPENING_STOCK', @Qty, @U, 0, @Qty, @Cost, 'PRODUCT_MASTER', @MId, @Notes, @By, GETDATE())", conn, tx);
                         stCmd.Parameters.AddWithValue("@OId", outletId);
                         stCmd.Parameters.AddWithValue("@MId", newId);
                         stCmd.Parameters.AddWithValue("@Qty", dto.OpeningStock);
@@ -379,6 +379,73 @@ namespace SharvayaPetPooja.Services.Implementations
             }
         }
 
+        public async Task<ServiceResponse<bool>> DeleteProductAsync(int outletId, int materialId)
+        {
+            try
+            {
+                await EnsureSchemaAsync();
+                using var conn = _db.GetConnection();
+                await conn.OpenAsync();
+                using var tx = conn.BeginTransaction();
+
+                string prodName;
+                using (var nameCmd = new SqlCommand("SELECT Name FROM MST_Product WHERE MaterialId = @Id AND OutletId = @OId", conn, tx))
+                {
+                    nameCmd.Parameters.AddWithValue("@Id", materialId);
+                    nameCmd.Parameters.AddWithValue("@OId", outletId);
+                    var res = await nameCmd.ExecuteScalarAsync();
+                    if (res == null || res == DBNull.Value)
+                        return ServiceResponse<bool>.Fail("Product not found.");
+                    prodName = res.ToString() ?? "Product";
+                }
+
+                // Check if referenced in PurchaseOrderItems
+                int poRefs = 0;
+                using (var chkPo = new SqlCommand("IF OBJECT_ID('dbo.PurchaseOrderItems','U') IS NOT NULL SELECT COUNT(1) FROM PurchaseOrderItems WHERE MaterialId = @Id ELSE SELECT 0", conn, tx))
+                {
+                    chkPo.Parameters.AddWithValue("@Id", materialId);
+                    poRefs = Convert.ToInt32(await chkPo.ExecuteScalarAsync());
+                }
+
+                if (poRefs > 0)
+                {
+                    using var softCmd = new SqlCommand("UPDATE MST_Product SET IsActive = 0 WHERE MaterialId = @Id AND OutletId = @OId", conn, tx);
+                    softCmd.Parameters.AddWithValue("@Id", materialId);
+                    softCmd.Parameters.AddWithValue("@OId", outletId);
+                    await softCmd.ExecuteNonQueryAsync();
+                    await tx.CommitAsync();
+                    return ServiceResponse<bool>.Ok(true, $"'{prodName}' removed successfully.");
+                }
+
+                using (var delRec = new SqlCommand("IF OBJECT_ID('dbo.MST_RecipeItem','U') IS NOT NULL DELETE FROM MST_RecipeItem WHERE MaterialId = @Id", conn, tx))
+                {
+                    delRec.Parameters.AddWithValue("@Id", materialId);
+                    await delRec.ExecuteNonQueryAsync();
+                }
+
+                using (var delTx = new SqlCommand("DELETE FROM StockTransactions WHERE MaterialId = @Id AND OutletId = @OId", conn, tx))
+                {
+                    delTx.Parameters.AddWithValue("@Id", materialId);
+                    delTx.Parameters.AddWithValue("@OId", outletId);
+                    await delTx.ExecuteNonQueryAsync();
+                }
+
+                using (var delProd = new SqlCommand("DELETE FROM MST_Product WHERE MaterialId = @Id AND OutletId = @OId", conn, tx))
+                {
+                    delProd.Parameters.AddWithValue("@Id", materialId);
+                    delProd.Parameters.AddWithValue("@OId", outletId);
+                    await delProd.ExecuteNonQueryAsync();
+                }
+
+                await tx.CommitAsync();
+                return ServiceResponse<bool>.Ok(true, $"'{prodName}' deleted successfully.");
+            }
+            catch (Exception ex)
+            {
+                return ServiceResponse<bool>.Fail($"Failed to delete product: {ex.Message}");
+            }
+        }
+
         public async Task<ServiceResponse<StockPostingPageViewModel>> GetStockPostingPageAsync(int outletId, DateTime? fromDate = null, DateTime? toDate = null, string? search = null)
         {
             try
@@ -398,7 +465,7 @@ namespace SharvayaPetPooja.Services.Implementations
                 // Aggregate StockTransactions from 'from' onwards to compute exact Opening, Incoming (+), Outgoing (-), Closing
                 var txStats = new Dictionary<int, (decimal purchaseIn, decimal manualIn, decimal saleOut, decimal manualOut, decimal netAfter)>();
                 using (var txCmd = new SqlCommand(@"
-                    SELECT MaterialId, TransactionType, Quantity, PreviousStock, NewStock, CreatedAt
+                    SELECT MaterialId, TransactionType, ReferenceType, Quantity, PreviousStock, NewStock, CreatedAt
                     FROM StockTransactions
                     WHERE OutletId = @OId AND CreatedAt >= @FromDate", conn))
                 {
@@ -409,10 +476,15 @@ namespace SharvayaPetPooja.Services.Implementations
                     {
                         int matId = Convert.ToInt32(tr["MaterialId"]);
                         string tType = (tr["TransactionType"]?.ToString() ?? "").ToUpperInvariant();
+                        string refType = (tr["ReferenceType"]?.ToString() ?? "").ToUpperInvariant();
                         decimal qty = Convert.ToDecimal(tr["Quantity"]);
                         decimal? prev = tr["PreviousStock"] == DBNull.Value ? null : Convert.ToDecimal(tr["PreviousStock"]);
                         decimal? next = tr["NewStock"] == DBNull.Value ? null : Convert.ToDecimal(tr["NewStock"]);
                         DateTime createdAt = Convert.ToDateTime(tr["CreatedAt"]);
+
+                        // Opening stock initialized from Product Master belongs in Opening, NOT Inward
+                        if (tType == "OPENING_STOCK" || refType == "PRODUCT_MASTER")
+                            continue;
 
                         decimal signedDelta = (prev.HasValue && next.HasValue)
                             ? (next.Value - prev.Value)
@@ -814,7 +886,7 @@ namespace SharvayaPetPooja.Services.Implementations
             var items = new List<RawMaterial>();
             var sql = @"SELECT MaterialId, OutletId, ProductCode, Name, Category, Unit, CurrentStock, ReorderLevel, CostPerUnit, HsnCode, ISNULL(IsActive, 1) AS IsActive
                         FROM MST_Product
-                        WHERE OutletId = @OId" + (includeInactive ? "" : " AND ISNULL(IsActive, 1) = 1") + " ORDER BY Name ASC";
+                        WHERE OutletId = @OId" + (includeInactive ? "" : " AND ISNULL(IsActive, 1) = 1") + " ORDER BY MaterialId DESC";
 
             using var cmd = new SqlCommand(sql, conn);
             cmd.Parameters.AddWithValue("@OId", outletId);

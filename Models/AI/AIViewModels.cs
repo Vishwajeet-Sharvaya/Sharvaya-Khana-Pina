@@ -125,16 +125,24 @@ namespace SharvayaPetPooja.Models.AI
         public List<string> UnmatchedWords { get; set; } = new();
     }
 
+    public class CopilotChatTurn
+    {
+        public string Role { get; set; } = "user"; // "user" or "model"
+        public string Text { get; set; } = string.Empty;
+    }
+
     public class CopilotQueryRequest
     {
         public string Query { get; set; } = string.Empty;
         public string? Language { get; set; } = "en";
+        public List<CopilotChatTurn>? History { get; set; }
     }
 
     public class CopilotQueryResponse
     {
         public string Answer { get; set; } = string.Empty;
         public string Category { get; set; } = "General";
+        public bool UsedLlm { get; set; }
         public List<CopilotActionPill> QuickActions { get; set; } = new();
     }
 

@@ -3,7 +3,6 @@
     ViewData["Title"] = "Table QR Codes & Guest Orders";
     var pending = ViewBag.PendingRequests as List<SharvayaPetPooja.Models.DTOs.QrOrderRequestDto> ?? new();
     var design = ViewBag.QrDesign as SharvayaPetPooja.Models.DTOs.QrDesignSettingsDto ?? new SharvayaPetPooja.Models.DTOs.QrDesignSettingsDto();
-    var tableDesigns = ViewBag.TableDesigns as Dictionary<int, SharvayaPetPooja.Models.DTOs.QrDesignSettingsDto> ?? new();
     var firstActive = Model.FirstOrDefault(t => t.IsQrActive);
     var jsonOpts = new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase };
 }
@@ -60,11 +59,11 @@
                 <i class="bi bi-phone-fill text-success fs-5"></i>
                 <div>
                     <div class="small fw-bold text-body-emphasis">Phone Scan URL (Encoded inside QRs)</div>
-                    <div class="text-muted" style="font-size: 0.72rem;">Phones cannot open <code>localhost</code>. Use your Wi-Fi IP for offline scanning or your public Cloudflare URL for mobile data.</div>
+                    <div class="text-muted" style="font-size: 0.72rem;">Phones cannot open <code>localhost</code>. Connect your phone to the <strong>same Wi-Fi</strong> for <code>http://...</code> scanning, or enter a public HTTPS tunnel URL for <strong>4G/5G mobile data</strong>.</div>
                 </div>
             </div>
-            <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 justify-content-start justify-content-md-end" style="max-width: 100%;">
-                <input type="url" id="qrBaseUrlInput" class="form-control form-control-sm flex-grow-1" value="@(ViewBag.QrBaseUrl ?? "")" placeholder="https://your-public-url or http://192.168.1.2:5250" style="min-width: 180px; max-width: 340px;" />
+            <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 w-100 w-md-auto justify-content-start justify-content-md-end" style="max-width: 100%;">
+                <input type="url" id="qrBaseUrlInput" class="form-control form-control-sm flex-grow-1" value="@(ViewBag.QrBaseUrl ?? "")" placeholder="https://your-public-url or @(ViewBag.DetectedLanUrl ?? "http://192.168.1.16:5250")" style="min-width: 0; max-width: 340px;" />
                 <button type="button" class="btn btn-success btn-sm rounded-pill px-3 fw-semibold" onclick="saveQrBaseUrl(document.getElementById('qrBaseUrlInput').value)">
                     Apply URL
                 </button>
@@ -86,29 +85,11 @@
                     <div class="text-muted small">Customize QR colors, dot shapes, card background, border frame, title &amp; slogan with instant preview.</div>
                 </div>
                 <div class="d-flex flex-wrap gap-1">
-                    <span class="badge bg-saffron bg-opacity-10 text-saffron border rounded-pill px-3 py-1" style="background: rgba(var(--theme-primary-rgb), 0.12); color: var(--theme-primary);">Click any Theme or Shape below</span>
+                    <span class="badge rounded-3 px-3 py-1 fw-semibold" style="background: rgba(var(--theme-primary-rgb), 0.12); color: var(--theme-primary); border: 1px solid rgba(var(--theme-primary-rgb), 0.25);">Click any Theme or Shape below</span>
                 </div>
             </div>
             <div class="card-body p-4">
                 <input type="hidden" id="qrLayoutStyle" value="@design.QrLayoutStyle" />
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 px-3 mb-3 rounded-3 bg-body-tertiary border">
-                    <div class="d-flex align-items-center gap-2 flex-grow-1">
-                        <label for="qrTargetTableId" class="small fw-bold text-nowrap mb-0">
-                            <i class="bi bi-sliders text-saffron me-1"></i> Customize For:
-                        </label>
-                        <select id="qrTargetTableId" class="form-select form-select-sm" style="max-width: 280px;" onchange="onTargetTableChange()">
-                            <option value="0">All Tables (Outlet Default Theme)</option>
-                            @foreach (var tbl in Model)
-                            {
-                                var hasCustom = tableDesigns.ContainsKey(tbl.TableId);
-                                <option value="@tbl.TableId">Table @tbl.TableNumber (@tbl.AreaName)@(hasCustom ? " ★ Custom" : "")</option>
-                            }
-                        </select>
-                    </div>
-                    <button type="button" id="btnResetTableDesign" class="btn btn-outline-secondary btn-sm rounded-pill px-3 d-none" onclick="resetSelectedTableDesign()">
-                        <i class="bi bi-arrow-counterclockwise me-1"></i> Reset to Outlet Default
-                    </button>
-                </div>
                 <div class="row g-4 align-items-start">
                     <!-- Left Column: 4-Tab Designer (STICKER | COLOR | SHAPES | LOGO & TEXT) -->
                     <div class="col-12 col-lg-7">
@@ -131,93 +112,44 @@
                             <!-- TAB 1: STICKER -->
                             <div class="tab-pane fade show active" id="tab-sticker" role="tabpanel">
                                 <div class="row g-2" id="qrStyleGallery">
-                                    <div class="col-4 col-sm-3 col-xl-2">
-                                        <button type="button" class="w-100 p-2 rounded-3 border bg-body text-center qr-style-tile @(design.QrLayoutStyle == "default" ? "border-success border-2 shadow-sm" : "")"
-                                                data-layout="default" onclick="setQrLayoutStyle('default', this)">
-                                            <div class="d-flex align-items-center justify-content-center mx-auto mb-1 rounded-2 border" style="width:46px;height:46px;">
-                                                <i class="bi bi-slash-circle fs-4 text-muted"></i>
+                                    <div class="col-6 col-sm-3">
+                                        <button type="button" class="w-100 p-2 rounded-3 border bg-body text-center qr-style-tile @(design.QrLayoutStyle == "logo_art" ? "border-success border-2 shadow-sm" : "")"
+                                                data-layout="logo_art" onclick="setQrLayoutStyle('logo_art', this)">
+                                            <div class="d-flex flex-column align-items-center justify-content-between mx-auto mb-1 rounded-3 border border-2 border-danger overflow-hidden" style="width:50px;height:52px;background:#fff;">
+                                                <i class="bi bi-stars text-danger mt-1" style="font-size:1.15rem;"></i>
+                                                <span class="w-100 bg-danger text-white fw-bold" style="font-size:0.36rem;padding:2px 0;">VIEW MENU!</span>
                                             </div>
-                                            <span class="d-block fw-semibold" style="font-size:0.7rem;">Plain</span>
+                                            <span class="d-block fw-bold text-danger" style="font-size:0.74rem;">Logo Art</span>
                                         </button>
                                     </div>
-                                    <div class="col-4 col-sm-3 col-xl-2">
+                                    <div class="col-6 col-sm-3">
+                                        <button type="button" class="w-100 p-2 rounded-3 border bg-body text-center qr-style-tile @(design.QrLayoutStyle == "default" ? "border-success border-2 shadow-sm" : "")"
+                                                data-layout="default" onclick="setQrLayoutStyle('default', this)">
+                                            <div class="d-flex align-items-center justify-content-center mx-auto mb-1 rounded-2 border" style="width:50px;height:52px;">
+                                                <i class="bi bi-qr-code fs-4 text-body-emphasis"></i>
+                                            </div>
+                                            <span class="d-block fw-semibold" style="font-size:0.74rem;">Classic</span>
+                                        </button>
+                                    </div>
+                                    <div class="col-6 col-sm-3">
                                         <button type="button" class="w-100 p-2 rounded-3 border bg-body text-center qr-style-tile @(design.QrLayoutStyle == "phone_frame" ? "border-success border-2 shadow-sm" : "")"
                                                 data-layout="phone_frame" onclick="setQrLayoutStyle('phone_frame', this)">
-                                            <div class="d-flex flex-column align-items-center justify-content-between mx-auto mb-1 rounded-2 bg-dark text-white p-1" style="width:42px;height:48px;">
+                                            <div class="d-flex flex-column align-items-center justify-content-between mx-auto mb-1 rounded-2 bg-dark text-white p-1" style="width:46px;height:52px;">
                                                 <span style="width:14px;height:2px;background:#fff;border-radius:2px;"></span>
                                                 <i class="bi bi-qr-code bg-white text-dark px-1 rounded-1" style="font-size:1.1rem;"></i>
                                                 <span style="font-size:0.42rem;font-weight:700;letter-spacing:0.5px;">SCAN ME</span>
                                             </div>
-                                            <span class="d-block fw-semibold" style="font-size:0.7rem;">Phone</span>
+                                            <span class="d-block fw-semibold" style="font-size:0.74rem;">Phone Frame</span>
                                         </button>
                                     </div>
-                                    <div class="col-4 col-sm-3 col-xl-2">
-                                        <button type="button" class="w-100 p-2 rounded-3 border bg-body text-center qr-style-tile @(design.QrLayoutStyle == "brackets" ? "border-success border-2 shadow-sm" : "")"
-                                                data-layout="brackets" onclick="setQrLayoutStyle('brackets', this)">
-                                            <div class="d-flex flex-column align-items-center justify-content-center mx-auto mb-1 border border-2 border-dark rounded-2 p-1" style="width:46px;height:46px;border-style:dashed !important;">
-                                                <i class="bi bi-qr-code fs-5 text-dark"></i>
-                                                <span class="bg-dark text-white px-1 rounded-1" style="font-size:0.4rem;font-weight:700;">SCAN ME</span>
-                                            </div>
-                                            <span class="d-block fw-semibold" style="font-size:0.7rem;">Brackets</span>
-                                        </button>
-                                    </div>
-                                    <div class="col-4 col-sm-3 col-xl-2">
-                                        <button type="button" class="w-100 p-2 rounded-3 border bg-body text-center qr-style-tile @(design.QrLayoutStyle == "chef_hat" ? "border-success border-2 shadow-sm" : "")"
-                                                data-layout="chef_hat" onclick="setQrLayoutStyle('chef_hat', this)">
-                                            <div class="d-flex flex-column align-items-center justify-content-center mx-auto mb-1 rounded-2 border p-1" style="width:46px;height:46px;">
-                                                <i class="bi bi-cup-hot-fill text-saffron" style="font-size:0.85rem;"></i>
-                                                <i class="bi bi-qr-code" style="font-size:0.95rem;"></i>
-                                            </div>
-                                            <span class="d-block fw-semibold" style="font-size:0.7rem;">Cafe Menu</span>
-                                        </button>
-                                    </div>
-                                    <div class="col-4 col-sm-3 col-xl-2">
-                                        <button type="button" class="w-100 p-2 rounded-3 border bg-body text-center qr-style-tile @(design.QrLayoutStyle == "shop_awning" ? "border-success border-2 shadow-sm" : "")"
-                                                data-layout="shop_awning" onclick="setQrLayoutStyle('shop_awning', this)">
-                                            <div class="d-flex flex-column align-items-center justify-content-between mx-auto mb-1 rounded-2 border overflow-hidden" style="width:46px;height:46px;">
-                                                <span class="w-100 bg-dark text-white" style="font-size:0.4rem;font-weight:700;padding:1px 0;">MENU</span>
-                                                <i class="bi bi-qr-code" style="font-size:1rem;"></i>
-                                                <span class="w-100 bg-dark text-white" style="font-size:0.38rem;">SCAN ME</span>
-                                            </div>
-                                            <span class="d-block fw-semibold" style="font-size:0.7rem;">Food Stall</span>
-                                        </button>
-                                    </div>
-                                    <div class="col-4 col-sm-3 col-xl-2">
-                                        <button type="button" class="w-100 p-2 rounded-3 border bg-body text-center qr-style-tile @(design.QrLayoutStyle == "circular" ? "border-success border-2 shadow-sm" : "")"
-                                                data-layout="circular" onclick="setQrLayoutStyle('circular', this)">
-                                            <div class="d-flex align-items-center justify-content-center mx-auto mb-1 rounded-circle border border-2 border-dark" style="width:46px;height:46px;">
-                                                <i class="bi bi-qr-code fs-5"></i>
-                                            </div>
-                                            <span class="d-block fw-semibold" style="font-size:0.7rem;">Circular</span>
-                                        </button>
-                                    </div>
-                                    <div class="col-4 col-sm-3 col-xl-2">
+                                    <div class="col-6 col-sm-3">
                                         <button type="button" class="w-100 p-2 rounded-3 border bg-body text-center qr-style-tile @(design.QrLayoutStyle == "scan_ribbon" ? "border-success border-2 shadow-sm" : "")"
                                                 data-layout="scan_ribbon" onclick="setQrLayoutStyle('scan_ribbon', this)">
-                                            <div class="d-flex flex-column align-items-center justify-content-center mx-auto mb-1 rounded-2 border p-1" style="width:46px;height:46px;">
-                                                <i class="bi bi-qr-code" style="font-size:1.1rem;"></i>
-                                                <span class="bg-dark text-white rounded-pill px-1" style="font-size:0.38rem;font-weight:700;">SCAN ME</span>
+                                            <div class="d-flex flex-column align-items-center justify-content-center mx-auto mb-1 rounded-2 border p-1" style="width:50px;height:52px;">
+                                                <i class="bi bi-qr-code" style="font-size:1.15rem;"></i>
+                                                <span class="bg-dark text-white rounded-pill px-1 mt-1" style="font-size:0.38rem;font-weight:700;">SCAN ME</span>
                                             </div>
-                                            <span class="d-block fw-semibold" style="font-size:0.7rem;">Ribbon</span>
-                                        </button>
-                                    </div>
-                                    <div class="col-4 col-sm-3 col-xl-2">
-                                        <button type="button" class="w-100 p-2 rounded-3 border bg-body text-center qr-style-tile @(design.QrLayoutStyle == "company_banner" ? "border-success border-2 shadow-sm" : "")"
-                                                data-layout="company_banner" onclick="setQrLayoutStyle('company_banner', this)">
-                                            <div class="d-flex align-items-center justify-content-center mx-auto mb-1 rounded-2 border position-relative" style="width:46px;height:46px;">
-                                                <i class="bi bi-qr-code fs-5"></i>
-                                                <span class="position-absolute bg-dark text-white px-1 rounded-1" style="font-size:0.36rem;font-weight:700;">BRAND</span>
-                                            </div>
-                                            <span class="d-block fw-semibold" style="font-size:0.7rem;">Brand</span>
-                                        </button>
-                                    </div>
-                                    <div class="col-4 col-sm-3 col-xl-2">
-                                        <button type="button" class="w-100 p-2 rounded-3 border bg-body text-center qr-style-tile @(design.QrLayoutStyle == "minimal_tent" ? "border-success border-2 shadow-sm" : "")"
-                                                data-layout="minimal_tent" onclick="setQrLayoutStyle('minimal_tent', this)">
-                                            <div class="d-flex flex-column align-items-center justify-content-center mx-auto mb-1 rounded-2 border border-2 border-dark p-1" style="width:46px;height:46px;">
-                                                <i class="bi bi-easel2 fs-5"></i>
-                                            </div>
-                                            <span class="d-block fw-semibold" style="font-size:0.7rem;">Table Tent</span>
+                                            <span class="d-block fw-semibold" style="font-size:0.74rem;">Scan Ribbon</span>
                                         </button>
                                     </div>
                                 </div>
@@ -343,6 +275,27 @@
 
                             <!-- TAB 4: LOGO & TEXT -->
                             <div class="tab-pane fade" id="tab-logo" role="tabpanel">
+                                <input type="hidden" id="qrLogoImageUrl" value="@(design.LogoImageUrl ?? "")" />
+                                <div class="p-3 rounded-3 border bg-body-tertiary mb-3">
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <img id="qrLogoThumbPreview" src="@(design.LogoImageUrl ?? "")" alt="Logo" class="rounded-circle border bg-white @(string.IsNullOrWhiteSpace(design.LogoImageUrl) ? "d-none" : "")" style="width:44px;height:44px;object-fit:contain;" />
+                                            <div>
+                                                <div class="fw-bold small text-body-emphasis"><i class="bi bi-stars text-success me-1"></i>Upload Brand Logo (Logo-Art QR)</div>
+                                                <div class="text-muted" style="font-size:0.72rem;">Upload your logo (PNG/JPG/WEBP) to generate a Starbucks-style logo-embedded QR code.</div>
+                                            </div>
+                                        </div>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <label class="btn btn-sm btn-success rounded-3 px-3 fw-semibold mb-0" style="cursor:pointer;">
+                                                <i class="bi bi-upload me-1"></i>Upload Logo
+                                                <input type="file" id="qrLogoFileInput" class="d-none" accept=".png,.jpg,.jpeg,.webp,.svg,image/*" onchange="uploadQrBrandLogo(this)" />
+                                            </label>
+                                            <button type="button" id="btnRemoveQrLogo" class="btn btn-sm btn-outline-danger rounded-3 px-2 @(string.IsNullOrWhiteSpace(design.LogoImageUrl) ? "d-none" : "")" onclick="clearQrBrandLogo()" title="Remove uploaded logo">
+                                                <i class="bi bi-trash3"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
                                 <div class="row g-3">
                                     <div class="col-12 col-sm-6">
                                         <label class="form-label small fw-semibold">Brand Title</label>
@@ -370,31 +323,42 @@
                             </div>
                         </div>
 
-                        <div class="mt-4 pt-2 border-top d-flex flex-wrap gap-2">
+                        <div class="mt-4 pt-2 border-top d-flex flex-wrap gap-2 align-items-center">
                             <button type="button" id="btnSaveQrDesign" class="btn btn-saffron btn-sm rounded-pill px-4 fw-bold" onclick="saveQrDesign()">
                                 <i class="bi bi-check2-circle me-1"></i> Save &amp; Apply to All Tables
                             </button>
+                            <label class="btn btn-outline-success btn-sm rounded-pill px-3 fw-semibold mb-0" style="cursor:pointer;">
+                                <i class="bi bi-upload me-1"></i> Upload Logo for QR
+                                <input type="file" class="d-none" accept=".png,.jpg,.jpeg,.webp,.svg,image/*" onchange="uploadQrBrandLogo(this)" />
+                            </label>
                         </div>
                     </div>
 
-                    <!-- Right Column: Large Live Preview & Download QR -->
-                    <div class="col-12 col-lg-5 d-flex flex-column align-items-center justify-content-center border-top pt-4 mt-2 border-lg-top-0 pt-lg-0 mt-lg-0 border-start-lg ps-lg-4">
-                        <div class="fw-bold text-body-emphasis mb-3 d-flex align-items-center gap-2">
-                            <span class="badge bg-success rounded-circle" style="width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;">3</span>
-                            Download your QR Code
-                        </div>
-                        <div id="qrLivePreviewCard" class="rounded-4 p-3 p-sm-4 text-center shadow mb-3" style="width: 100%; max-width: 270px;">
-                            <div class="fw-bold fs-6 mb-0" id="prevTitle">@design.HeaderTitle</div>
-                            <div class="small opacity-75 mb-2" id="prevSlogan" style="font-size: 0.75rem;">@design.Slogan</div>
-                            <span class="badge rounded-pill px-3 py-1 mb-2" style="background: rgba(128,128,128,0.16); color: inherit;"><i class="bi bi-shield-lock me-1"></i>Encrypted Menu QR</span>
-                            <div class="d-flex justify-content-center my-2">
-                                <canvas id="qrPreviewCanvas" width="175" height="175" class="rounded-3"></canvas>
+                    <!-- Right Column: Large Live Preview & Download / Print QR -->
+                    <div class="col-12 col-lg-5">
+                        <div class="p-3 p-sm-4 rounded-3 bg-body-tertiary border d-flex flex-column align-items-center justify-content-center h-100">
+                            <div class="fw-bold text-body-emphasis mb-3 d-flex align-items-center gap-2">
+                                <span class="badge bg-success rounded-circle" style="width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;">3</span>
+                                Live QR Preview &amp; Export
                             </div>
-                            <div class="small fw-semibold mt-1" id="prevCta" style="font-size: 0.74rem;">@design.CallToAction</div>
+                            <div id="qrLivePreviewCard" class="rounded-4 p-3 p-sm-4 text-center shadow-sm mb-3 bg-white" style="width: 100%; max-width: 280px;">
+                                <div class="fw-bold fs-6 mb-0" id="prevTitle">@design.HeaderTitle</div>
+                                <div class="small opacity-75 mb-2" id="prevSlogan" style="font-size: 0.75rem;">@design.Slogan</div>
+                                <span class="badge rounded-pill px-3 py-1 mb-2" style="background: rgba(128,128,128,0.16); color: inherit;"><i class="bi bi-shield-lock me-1"></i>Encrypted Menu QR</span>
+                                <div class="d-flex justify-content-center my-2">
+                                    <canvas id="qrPreviewCanvas" width="175" height="175" class="rounded-3"></canvas>
+                                </div>
+                                <div class="small fw-semibold mt-1" id="prevCta" style="font-size: 0.74rem;">@design.CallToAction</div>
+                            </div>
+                            <div class="d-flex gap-2 w-100 justify-content-center" style="max-width: 310px;">
+                                <button type="button" class="btn btn-success btn-sm rounded-3 px-3 py-2 fw-bold shadow-sm flex-grow-1 text-nowrap" onclick="downloadPreviewQr()">
+                                    <i class="bi bi-download me-1"></i>Download QR
+                                </button>
+                                <button type="button" class="btn btn-outline-primary btn-sm rounded-3 px-3 py-2 fw-bold shadow-sm text-nowrap" onclick="printPreviewQr()" title="Print this QR Card">
+                                    <i class="bi bi-printer me-1"></i>Print QR
+                                </button>
+                            </div>
                         </div>
-                        <button type="button" class="btn btn-success rounded-pill px-4 py-2 fw-bold shadow-sm w-100" style="max-width: 260px;" onclick="downloadPreviewQr()">
-                            <i class="bi bi-download me-2"></i> Download QR
-                        </button>
                     </div>
                 </div>
             </div>
@@ -470,7 +434,6 @@
     <div class="row g-3">
         @foreach (var tbl in Model)
         {
-            var hasCustomDesign = tableDesigns.ContainsKey(tbl.TableId);
             <div class="col-12 col-sm-6 col-lg-4 col-xl-3 @(tbl.IsQrActive ? "" : "d-print-none")">
                 <div class="card border-0 shadow-sm rounded-4 h-100 bg-body text-center" data-card-table-id="@tbl.TableId">
                     <div class="card-body p-3 d-flex flex-column justify-content-between">
@@ -480,13 +443,9 @@
                                     Table @tbl.TableNumber &bull; @tbl.AreaName
                                 </span>
                                 <div class="d-flex align-items-center gap-1">
-                                    @if (hasCustomDesign)
-                                    {
-                                        <span class="badge bg-info bg-opacity-15 text-info-emphasis rounded-pill px-2 py-1 qr-custom-badge">Custom</span>
-                                    }
                                     @if (tbl.IsQrActive)
                                     {
-                                        <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2 py-1">Active (v@tbl.TokenVersion)</span>
+                                        <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2 py-1">Active (v@(tbl.TokenVersion))</span>
                                     }
                                     else
                                     {
@@ -527,9 +486,6 @@
                                     <i class="bi bi-arrow-repeat me-1"></i>@(tbl.IsQrActive ? "Regenerate" : "Generate QR")
                                 </button>
                             </form>
-                            <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-2" onclick="selectTableForStyling(@tbl.TableId)" title="Customize QR style for Table @tbl.TableNumber only">
-                                <i class="bi bi-brush"></i>
-                            </button>
                             @if (tbl.IsQrActive)
                             {
                                 <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2" onclick="downloadStyledTableQr(@tbl.TableId, '@tbl.TableNumber')" title="Download Encrypted QR PNG">
@@ -613,22 +569,81 @@
 
     function getDesignFromInputs() {
         return {
-            fgColor: document.getElementById('qrFgColor').value,
-            bgColor: document.getElementById('qrBgColor').value,
-            cardBgColor: document.getElementById('qrCardBgColor').value,
-            cardTextColor: document.getElementById('qrCardTextColor').value,
-            dotStyle: document.getElementById('qrDotStyle').value,
-            eyeStyle: document.getElementById('qrEyeStyle').value,
+            fgColor: document.getElementById('qrFgColor')?.value || '#0F766E',
+            bgColor: document.getElementById('qrBgColor')?.value || '#FFFFFF',
+            cardBgColor: document.getElementById('qrCardBgColor')?.value || '#FFFFFF',
+            cardTextColor: document.getElementById('qrCardTextColor')?.value || '#0F172A',
+            dotStyle: document.getElementById('qrDotStyle')?.value || 'rounded',
+            eyeStyle: document.getElementById('qrEyeStyle')?.value || 'rounded',
             qrLayoutStyle: document.getElementById('qrLayoutStyle')?.value || 'default',
-            qrSize: parseInt(document.getElementById('qrSizeRange').value) || 160,
-            cardRadius: document.getElementById('qrCardRadius').value,
-            frameStyle: document.getElementById('qrFrameStyle').value,
-            headerTitle: document.getElementById('qrHeaderTitle').value,
-            slogan: document.getElementById('qrSlogan').value,
-            callToAction: document.getElementById('qrCta').value,
-            showCenterBadge: document.getElementById('qrShowBadge').checked,
-            centerBadgeText: document.getElementById('qrBadgeText').value || 'SKP'
+            qrSize: parseInt(document.getElementById('qrSizeRange')?.value || '160', 10) || 160,
+            cardRadius: document.getElementById('qrCardRadius')?.value || '16px',
+            frameStyle: document.getElementById('qrFrameStyle')?.value || 'solid',
+            headerTitle: document.getElementById('qrHeaderTitle')?.value || 'Sharvya Khana Pina',
+            slogan: document.getElementById('qrSlogan')?.value || '',
+            callToAction: document.getElementById('qrCta')?.value || 'Scan to View Menu & Order',
+            showCenterBadge: !!document.getElementById('qrShowBadge')?.checked,
+            centerBadgeText: document.getElementById('qrBadgeText')?.value || 'SKP',
+            logoImageUrl: document.getElementById('qrLogoImageUrl')?.value || ''
         };
+    }
+
+    const qrLogoImgCache = {};
+    function ensureLogoImageLoaded(url, onLoadCb) {
+        if (!url) return null;
+        if (qrLogoImgCache[url] && qrLogoImgCache[url].complete && qrLogoImgCache[url].naturalWidth > 0) {
+            return qrLogoImgCache[url];
+        }
+        if (!qrLogoImgCache[url]) {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => { if (onLoadCb) onLoadCb(); };
+            img.src = url;
+            qrLogoImgCache[url] = img;
+        }
+        return null;
+    }
+
+    async function uploadQrBrandLogo(input) {
+        if (!input.files || !input.files[0]) return;
+        const fd = new FormData();
+        fd.append('logoFile', input.files[0]);
+        try {
+            const res = await fetch('/QrManagement/UploadLogo', { method: 'POST', body: fd });
+            const d = await res.json();
+            if (!d.success) {
+                if (typeof showPosToast === 'function') showPosToast(d.message || 'Logo upload failed.', 'danger');
+                return;
+            }
+            const urlInp = document.getElementById('qrLogoImageUrl');
+            if (urlInp) urlInp.value = d.logoUrl;
+            const thumb = document.getElementById('qrLogoThumbPreview');
+            if (thumb) { thumb.src = d.logoUrl; thumb.classList.remove('d-none'); }
+            document.getElementById('btnRemoveQrLogo')?.classList.remove('d-none');
+
+            // Auto-select Logo Art style & circular eyes (Starbucks style)
+            document.getElementById('qrEyeStyle').value = 'circle';
+            document.getElementById('qrDotStyle').value = 'dots';
+            document.getElementById('qrShowBadge').checked = true;
+            const logoTile = document.querySelector('.qr-style-tile[data-layout="logo_art"]');
+            setQrLayoutStyle('logo_art', logoTile);
+
+            ensureLogoImageLoaded(d.logoUrl, () => updateQrDesignPreview());
+            if (typeof showPosToast === 'function') showPosToast('Logo uploaded! Click "Save & Apply" to keep it on all tables.', 'success', null, 'Logo Ready');
+        } catch (e) {
+            if (typeof showPosToast === 'function') showPosToast('Network error while uploading logo.', 'danger');
+        } finally {
+            input.value = '';
+        }
+    }
+
+    function clearQrBrandLogo() {
+        const urlInp = document.getElementById('qrLogoImageUrl');
+        if (urlInp) urlInp.value = '';
+        const thumb = document.getElementById('qrLogoThumbPreview');
+        if (thumb) { thumb.src = ''; thumb.classList.add('d-none'); }
+        document.getElementById('btnRemoveQrLogo')?.classList.add('d-none');
+        updateQrDesignPreview();
     }
 
     function setQrLayoutStyle(style, btnEl) {
@@ -639,10 +654,53 @@
         updateQrDesignPreview();
     }
 
+    function printPreviewQr() {
+        const pcv = document.getElementById('qrPreviewCanvas');
+        if (!pcv) return;
+        const dataUrl = pcv.toDataURL('image/png');
+        const title = document.getElementById('prevTitle')?.textContent || 'Sharvya Khana Pina';
+        const slogan = document.getElementById('prevSlogan')?.textContent || '';
+        const cta = document.getElementById('prevCta')?.textContent || 'Scan to View Menu & Order';
+        const cardBg = document.getElementById('qrCardBgColor')?.value || '#FFFFFF';
+        const cardTxt = document.getElementById('qrCardTextColor')?.value || '#0F172A';
+        const fg = document.getElementById('qrFgColor')?.value || '#0F766E';
+        const tableLabel = '';
+
+        const w = window.open('', '_blank', 'width=480,height=640');
+        if (!w) { window.print(); return; }
+        w.document.title = 'Print QR - ' + title;
+        const st = w.document.createElement('style');
+        st.textContent =
+            'body{margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#f8fafc;font-family:"Segoe UI",Arial,sans-serif;}' +
+            '.qr-print-card{background:' + cardBg + ';color:' + cardTxt + ';border:2px solid ' + fg + ';border-radius:18px;padding:28px 24px;text-align:center;width:300px;box-shadow:0 4px 18px rgba(0,0,0,0.08);}' +
+            '.qr-title{font-size:20px;font-weight:800;margin-bottom:4px;}' +
+            '.qr-slogan{font-size:12px;opacity:0.78;margin-bottom:10px;}' +
+            '.qr-table{display:inline-block;background:' + fg + ';color:#fff;font-size:12px;font-weight:700;padding:3px 12px;border-radius:999px;margin-bottom:12px;}' +
+            '.qr-img{width:220px;height:220px;display:block;margin:8px auto 12px;}' +
+            '.qr-cta{font-size:13px;font-weight:700;}';
+        w.document.head.appendChild(st);
+
+        const card = w.document.createElement('div');
+        card.className = 'qr-print-card';
+        card.innerHTML =
+            '<div class="qr-title"></div>' +
+            (slogan ? '<div class="qr-slogan"></div>' : '') +
+            (tableLabel ? '<div class="qr-table"></div>' : '') +
+            '<img class="qr-img" alt="QR Code" />' +
+            '<div class="qr-cta"></div>';
+        card.querySelector('.qr-title').textContent = title;
+        if (slogan) card.querySelector('.qr-slogan').textContent = slogan;
+        if (tableLabel) card.querySelector('.qr-table').textContent = tableLabel;
+        card.querySelector('.qr-img').src = dataUrl;
+        card.querySelector('.qr-cta').textContent = cta;
+        w.document.body.innerHTML = '';
+        w.document.body.appendChild(card);
+        w.focus();
+        setTimeout(() => { try { w.print(); } catch { } }, 300);
+    }
+
     function downloadPreviewQr() {
-        const targetTid = parseInt(document.getElementById('qrTargetTableId')?.value || '0') || 0;
-        const firstId = @(firstActive?.TableId ?? 0);
-        const useId = targetTid > 0 ? targetTid : firstId;
+        const useId = @(firstActive?.TableId ?? 0);
         const cv = document.querySelector(`.table-qr-canvas[data-table-id="${useId}"]`);
         const tableNum = cv?.getAttribute('data-table-num') || '@(firstActive?.TableNumber ?? "Preview")';
         if (useId > 0 && qrMatrixCache[useId]) {
@@ -651,7 +709,7 @@
             const pcv = document.getElementById('qrPreviewCanvas');
             if (!pcv) return;
             const a = document.createElement('a');
-            a.href = cv.toDataURL('image/png');
+            a.href = pcv.toDataURL('image/png');
             a.download = 'QR_Preview.png';
             a.click();
         }
@@ -718,10 +776,87 @@
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, size, size);
 
+        const isLogoArt = design.qrLayoutStyle === 'logo_art';
+        const effectiveEyeStyle = design.eyeStyle || 'rounded';
+        const loadedLogo = design.logoImageUrl ? ensureLogoImageLoaded(design.logoImageUrl, () => updateQrDesignPreview()) : null;
+
+        if (isLogoArt) {
+            // Scannable Logo Art QR (ECC Level H): bold rounded outer frame + crisp dot matrix + centered logo emblem + bottom CTA bar
+            const bannerH = Math.max(22, Math.round(size * 0.135));
+            const qrAreaSize = size - bannerH - 8;
+            const artPad = Math.round(qrAreaSize * 0.11); // Clean quiet zone for reliable phone scanning
+            const artCell = (qrAreaSize - artPad * 2) / count;
+            const offsetX = Math.round((size - qrAreaSize) / 2);
+            const offsetY = 4;
+
+            // Bold outer rounded border in fg color
+            ctx.strokeStyle = fg;
+            ctx.lineWidth = Math.max(4, size * 0.024);
+            ctx.beginPath();
+            ctx.roundRect(ctx.lineWidth / 2 + 1, ctx.lineWidth / 2 + 1, size - ctx.lineWidth - 2, size - bannerH - ctx.lineWidth / 2, Math.max(14, size * 0.09));
+            ctx.stroke();
+
+            // Draw 3 crisp rounded finder eyes at exact (0,0), (count-7,0), (0,count-7)
+            drawFinderEye(ctx, offsetX + artPad, offsetY + artPad, artCell, effectiveEyeStyle, fg, bg);
+            drawFinderEye(ctx, offsetX + artPad + (count - 7) * artCell, offsetY + artPad, artCell, effectiveEyeStyle, fg, bg);
+            drawFinderEye(ctx, offsetX + artPad, offsetY + artPad + (count - 7) * artCell, artCell, effectiveEyeStyle, fg, bg);
+
+            // Draw crisp high-contrast QR dots (0.45 radius ensures reliable phone camera decoding)
+            ctx.fillStyle = fg;
+            for (let r = 0; r < count; r++) {
+                const row = matrixRows[r];
+                for (let c = 0; c < count; c++) {
+                    if (row[c] !== '1' || isFinderCell(r, c, count)) continue;
+                    const cx = offsetX + artPad + c * artCell + artCell / 2;
+                    const cy = offsetY + artPad + r * artCell + artCell / 2;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, artCell * 0.45, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // Draw centered brand logo within safe 26% area (100% recoverable by ECCLevel.H)
+            if (loadedLogo) {
+                const maxLogoBox = (qrAreaSize - artPad * 2) * 0.27;
+                const aspect = (loadedLogo.naturalWidth || 1) / (loadedLogo.naturalHeight || 1);
+                let drawW = maxLogoBox, drawH = maxLogoBox;
+                if (aspect > 1) drawH = drawW / aspect;
+                else drawW = drawH * aspect;
+                const centerX = offsetX + qrAreaSize / 2;
+                const centerY = offsetY + qrAreaSize / 2;
+                const haloPad = Math.max(4, artCell * 0.9);
+
+                ctx.save();
+                ctx.fillStyle = bg;
+                ctx.beginPath();
+                ctx.roundRect(centerX - drawW / 2 - haloPad, centerY - drawH / 2 - haloPad, drawW + haloPad * 2, drawH + haloPad * 2, 8);
+                ctx.fill();
+                ctx.drawImage(loadedLogo, centerX - drawW / 2, centerY - drawH / 2, drawW, drawH);
+                ctx.restore();
+            }
+
+            // Bold solid bottom CTA banner ("VIEW OUR MENU!") — auto-fit font so text never clips
+            ctx.fillStyle = fg;
+            ctx.fillRect(0, size - bannerH, size, bannerH);
+            ctx.fillStyle = bg;
+            const ctaLabel = (design.callToAction || 'VIEW OUR MENU!').trim().toUpperCase();
+            const maxTextW = size - 14;
+            let fontPx = Math.max(8, Math.round(bannerH * 0.52));
+            ctx.font = `800 ${fontPx}px sans-serif`;
+            while (fontPx > 7 && ctx.measureText(ctaLabel).width > maxTextW) {
+                fontPx--;
+                ctx.font = `800 ${fontPx}px sans-serif`;
+            }
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(ctaLabel, size / 2, size - bannerH / 2 + 1, maxTextW);
+            return;
+        }
+
         // Draw 3 Finder Eyes with custom EyeShape
-        drawFinderEye(ctx, pad, pad, cell, design.eyeStyle, fg, bg);
-        drawFinderEye(ctx, pad + (count - 7) * cell, pad, cell, design.eyeStyle, fg, bg);
-        drawFinderEye(ctx, pad, pad + (count - 7) * cell, cell, design.eyeStyle, fg, bg);
+        drawFinderEye(ctx, pad, pad, cell, effectiveEyeStyle, fg, bg);
+        drawFinderEye(ctx, pad + (count - 7) * cell, pad, cell, effectiveEyeStyle, fg, bg);
+        drawFinderEye(ctx, pad, pad + (count - 7) * cell, cell, effectiveEyeStyle, fg, bg);
 
         ctx.fillStyle = fg;
         for (let r = 0; r < count; r++) {
@@ -777,6 +912,24 @@
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText((design.headerTitle || 'Sharvaya Khana Pina').slice(0, 18), size / 2, size / 2 + 1);
+        } else if (loadedLogo && design.showCenterBadge) {
+            const logoDia = size * 0.22;
+            const lx = (size - logoDia) / 2;
+            const ly = (size - logoDia) / 2;
+
+            // Crisp white halo behind logo
+            ctx.save();
+            ctx.fillStyle = bg;
+            ctx.beginPath();
+            ctx.arc(size / 2, size / 2, logoDia / 2 + 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Circular clip for clean Starbucks-style emblem
+            ctx.beginPath();
+            ctx.arc(size / 2, size / 2, logoDia / 2, 0, Math.PI * 2);
+            ctx.clip();
+            ctx.drawImage(loadedLogo, lx, ly, logoDia, logoDia);
+            ctx.restore();
         } else if (design.showCenterBadge) {
             const badgeSize = size * 0.15;
             const bx = (size - badgeSize) / 2;
@@ -881,76 +1034,6 @@
     }
 
     let defaultQrDesign = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(design, jsonOpts));
-    const tableQrDesigns = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(tableDesigns, jsonOpts));
-
-    function getTargetTableId() {
-        return parseInt(document.getElementById('qrTargetTableId')?.value || '0') || 0;
-    }
-
-    function getEffectiveDesignForTable(tableId) {
-        const targetTid = getTargetTableId();
-        if (targetTid > 0 && String(targetTid) === String(tableId)) {
-            return getDesignFromInputs();
-        }
-        return tableQrDesigns[tableId] || (targetTid === 0 ? getDesignFromInputs() : defaultQrDesign);
-    }
-
-    function applyDesignToInputs(d) {
-        if (!d) return;
-        document.getElementById('qrFgColor').value = d.fgColor || '#0F766E';
-        document.getElementById('qrBgColor').value = d.bgColor || '#FFFFFF';
-        document.getElementById('qrCardBgColor').value = d.cardBgColor || '#FFFFFF';
-        document.getElementById('qrCardTextColor').value = d.cardTextColor || '#0F172A';
-        document.getElementById('qrDotStyle').value = d.dotStyle || 'rounded';
-        document.getElementById('qrEyeStyle').value = d.eyeStyle || 'rounded';
-        document.getElementById('qrFrameStyle').value = d.frameStyle || 'solid';
-        document.getElementById('qrCardRadius').value = d.cardRadius || '16px';
-        document.getElementById('qrSizeRange').value = d.qrSize || 160;
-        document.getElementById('qrSizeVal').textContent = d.qrSize || 160;
-        document.getElementById('qrHeaderTitle').value = d.headerTitle || 'Sharvaya Khana Pina';
-        document.getElementById('qrSlogan').value = d.slogan || '';
-        document.getElementById('qrCta').value = d.callToAction || '';
-        document.getElementById('qrShowBadge').checked = !!d.showCenterBadge;
-        document.getElementById('qrBadgeText').value = d.centerBadgeText || 'SKP';
-        const layout = d.qrLayoutStyle || 'default';
-        document.getElementById('qrLayoutStyle').value = layout;
-        document.querySelectorAll('.qr-style-tile').forEach(b => {
-            const match = b.getAttribute('data-layout') === layout;
-            b.classList.toggle('border-success', match);
-            b.classList.toggle('border-2', match);
-            b.classList.toggle('shadow-sm', match);
-        });
-    }
-
-    function onTargetTableChange() {
-        const tid = getTargetTableId();
-        const saveBtn = document.getElementById('btnSaveQrDesign');
-        const resetBtn = document.getElementById('btnResetTableDesign');
-        if (tid > 0) {
-            const custom = tableQrDesigns[tid];
-            applyDesignToInputs(custom || defaultQrDesign);
-            if (saveBtn) saveBtn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Save Design for Selected Table Only';
-            if (resetBtn) resetBtn.classList.toggle('d-none', !custom);
-        } else {
-            applyDesignToInputs(defaultQrDesign);
-            if (saveBtn) saveBtn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Save &amp; Apply to All Tables';
-            if (resetBtn) resetBtn.classList.add('d-none');
-        }
-        updateQrDesignPreview();
-    }
-
-    function selectTableForStyling(tableId) {
-        const sel = document.getElementById('qrTargetTableId');
-        if (sel) {
-            sel.value = String(tableId);
-            onTargetTableChange();
-        }
-        const panel = document.getElementById('qrDesignerPanel');
-        if (panel && !panel.classList.contains('show')) {
-            new bootstrap.Collapse(panel, { toggle: true });
-        }
-        panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
 
     function applyFrameCss(el, design) {
         if (!el) return;
@@ -964,7 +1047,6 @@
 
     function updateQrDesignPreview() {
         const d = getDesignFromInputs();
-        const targetTid = getTargetTableId();
         const prevCard = document.getElementById('qrLivePreviewCard');
         applyFrameCss(prevCard, d);
         document.getElementById('prevTitle').textContent = d.headerTitle || 'Sharvaya Khana Pina';
@@ -980,47 +1062,38 @@
             prevCanvas.style.height = ds + 'px';
         }
         const firstId = @(firstActive?.TableId ?? 0);
-        const previewTid = targetTid > 0 ? targetTid : firstId;
-        const rows = qrMatrixCache[previewTid] || sampleMatrix;
+        const rows = qrMatrixCache[firstId] || sampleMatrix;
         drawQrMatrixToCanvas(prevCanvas, rows, d);
 
-        // Live-update table cards (respecting per-table custom designs, crisp 2x HiDPI)
+        // Live-update ALL table cards using the single unified design (crisp 2x HiDPI)
         document.querySelectorAll('.table-qr-canvas').forEach(cv => {
             const tid = cv.getAttribute('data-table-id');
-            const cardDesign = getEffectiveDesignForTable(tid);
-            const ds = cardDesign.qrSize || 160;
+            const ds = d.qrSize || 160;
             cv.width = ds * 2;
             cv.height = ds * 2;
             cv.style.width = ds + 'px';
             cv.style.height = ds + 'px';
-            if (qrMatrixCache[tid]) drawQrMatrixToCanvas(cv, qrMatrixCache[tid], cardDesign);
+            if (qrMatrixCache[tid]) drawQrMatrixToCanvas(cv, qrMatrixCache[tid], d);
             const card = cv.closest('.card');
             if (card) {
-                applyFrameCss(card, cardDesign);
-                card.querySelectorAll('.qr-card-brand').forEach(e => e.textContent = cardDesign.headerTitle);
-                card.querySelectorAll('.qr-card-slogan').forEach(e => e.textContent = cardDesign.slogan);
-                card.querySelectorAll('.qr-card-cta').forEach(e => e.textContent = cardDesign.callToAction);
+                applyFrameCss(card, d);
+                card.querySelectorAll('.qr-card-brand').forEach(e => e.textContent = d.headerTitle);
+                card.querySelectorAll('.qr-card-slogan').forEach(e => e.textContent = d.slogan);
+                card.querySelectorAll('.qr-card-cta').forEach(e => e.textContent = d.callToAction);
             }
         });
     }
 
     async function saveQrDesign() {
         const d = getDesignFromInputs();
-        const targetTid = getTargetTableId();
-        const url = targetTid > 0 ? `/QrManagement/SaveDesign?tableId=${targetTid}` : '/QrManagement/SaveDesign';
-        const resp = await fetch(url, {
+        const resp = await fetch('/QrManagement/SaveDesign', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(d)
         });
         const res = await resp.json();
         if (res.success) {
-            if (targetTid > 0) {
-                tableQrDesigns[targetTid] = d;
-                document.getElementById('btnResetTableDesign')?.classList.remove('d-none');
-            } else {
-                defaultQrDesign = d;
-            }
+            defaultQrDesign = d;
             updateQrDesignPreview();
             showPosToast(res.message, 'success', null, 'QR Design Saved');
         } else {
@@ -1028,22 +1101,8 @@
         }
     }
 
-    async function resetSelectedTableDesign() {
-        const targetTid = getTargetTableId();
-        if (targetTid <= 0) return;
-        const resp = await fetch(`/QrManagement/ResetTableDesign?tableId=${targetTid}`, { method: 'POST' });
-        const res = await resp.json();
-        if (res.success) {
-            delete tableQrDesigns[targetTid];
-            onTargetTableChange();
-            showPosToast(res.message, 'success', null, 'Reset to Default');
-        } else {
-            showPosToast(res.message || 'Could not reset design.', 'danger');
-        }
-    }
-
     function downloadStyledTableQr(tableId, tableNum) {
-        const d = getEffectiveDesignForTable(tableId);
+        const d = getDesignFromInputs();
         const rows = qrMatrixCache[tableId];
         if (!rows) {
             window.location.href = `/QrManagement/QrImage?tableId=${tableId}&download=true`;
@@ -1099,6 +1158,8 @@
     }
 
     document.addEventListener('DOMContentLoaded', async () => {
+        // Render live preview immediately using sample matrix so QR is visible without waiting
+        updateQrDesignPreview();
         const canvases = Array.from(document.querySelectorAll('.table-qr-canvas'));
         await Promise.all(canvases.map(async cv => {
             const tid = cv.getAttribute('data-table-id');

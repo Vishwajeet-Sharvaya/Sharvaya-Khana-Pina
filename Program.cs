@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using SharvayaPetPooja.Extensions;
@@ -10,6 +11,10 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddHttpClient();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, "App_Data", "dp-keys")))
+    .SetApplicationName("SharvyaKhanaPina");
 builder.Services.AddApplicationServices();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
@@ -38,8 +43,8 @@ builder.Services.AddCors(options =>
 });
 
 var jwtKey = builder.Configuration["Jwt:Key"] ?? "SharvayaPetPooja_SuperSecret_JWT_Key_2026_ChangeInProd!";
-var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "SharvayaPetPooja";
-var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "SharvayaPetPoojaClients";
+var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "SharvyaKhanaPina";
+var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "SharvyaKhanaPinaClients";
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -97,7 +102,18 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment())
+{
+    // Never redirect guest QR menu routes or their static assets to HTTPS,
+    // because LAN phones scan plain HTTP (port 5250) and dev HTTPS (port 7042) is loopback-only.
+    app.UseWhen(
+        ctx => !ctx.Request.Path.StartsWithSegments("/qr")
+               && !ctx.Request.Path.StartsWithSegments("/images")
+               && !ctx.Request.Path.StartsWithSegments("/lib")
+               && !ctx.Request.Path.StartsWithSegments("/css")
+               && !ctx.Request.Path.StartsWithSegments("/js"),
+        branch => branch.UseHttpsRedirection());
+}
 app.UseRouting();
 app.UseCors("ApiCors");
 app.UseSwagger();

@@ -15,12 +15,29 @@ namespace SharvayaPetPooja.Services.Implementations
         private readonly DatabaseHelper _db;
         private readonly ILogger<NotificationService> _logger;
         private readonly IHttpClientFactory _httpClientFactory;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public NotificationService(DatabaseHelper db, ILogger<NotificationService> logger, IHttpClientFactory httpClientFactory)
+        public NotificationService(DatabaseHelper db, ILogger<NotificationService> logger, IHttpClientFactory httpClientFactory, IHttpContextAccessor httpContextAccessor)
         {
             _db = db;
             _logger = logger;
             _httpClientFactory = httpClientFactory;
+            _httpContextAccessor = httpContextAccessor;
+        }
+
+        private string GetPublicBaseUrl()
+        {
+            var req = _httpContextAccessor.HttpContext?.Request;
+            if (req != null)
+            {
+                var host = req.Host.Host;
+                if (!host.Equals("localhost", StringComparison.OrdinalIgnoreCase) && !host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase))
+                    return $"{req.Scheme}://{req.Host}";
+            }
+            var envPublic = Environment.GetEnvironmentVariable("QR_PUBLIC_URL");
+            if (!string.IsNullOrWhiteSpace(envPublic) && Uri.TryCreate(envPublic.Trim(), UriKind.Absolute, out _))
+                return envPublic.Trim().TrimEnd('/');
+            return req != null ? $"{req.Scheme}://{req.Host}" : "https://khanapina.sharvayainfotech.in";
         }
 
         public async Task<ServiceResponse<IntegrationSettingsViewModel>> GetSettingsAsync(int outletId)
@@ -94,7 +111,7 @@ namespace SharvayaPetPooja.Services.Implementations
                                 Username = r["Username"]?.ToString(),
                                 Password = r["Password"]?.ToString(),
                                 FromAddress = r["FromAddress"]?.ToString(),
-                                FromDisplayName = r["FromDisplayName"]?.ToString() ?? "SharvayaPetPooja Restaurant",
+                                FromDisplayName = r["FromDisplayName"]?.ToString() ?? "Sharvaya Khana Pina Restaurant",
                                 SendEBill = (bool)r["SendEBill"],
                                 SendReservation = (bool)r["SendReservation"],
                                 SendDailyReport = (bool)r["SendDailyReport"],
@@ -441,7 +458,7 @@ namespace SharvayaPetPooja.Services.Implementations
                     };
 
                     var fromAddr = !string.IsNullOrWhiteSpace(emailCfg.FromAddress) ? emailCfg.FromAddress.Trim() : emailCfg.Username.Trim();
-                    var fromName = !string.IsNullOrWhiteSpace(emailCfg.FromDisplayName) ? emailCfg.FromDisplayName.Trim() : "SharvayaPetPooja";
+                    var fromName = !string.IsNullOrWhiteSpace(emailCfg.FromDisplayName) ? emailCfg.FromDisplayName.Trim() : "Sharvaya Khana Pina";
 
                     using var mail = new MailMessage
                     {
@@ -546,8 +563,8 @@ namespace SharvayaPetPooja.Services.Implementations
                 }
 
                 // Format messages
-                var receiptUrl = $"http://localhost:5250/Billing/Receipt/{orderId}";
-                var textMsg = $"🧾 *SharvayaPetPooja E-Bill*\n" +
+                var receiptUrl = $"{GetPublicBaseUrl()}/Billing/Receipt/{orderId}";
+                var textMsg = $"🧾 *Sharvaya Khana Pina E-Bill*\n" +
                               $"Hello {customerName},\n" +
                               $"Order #{orderId} ({(tableNumber != null ? "Table " + tableNumber : orderType)})\n" +
                               $"Total: ₹{total:N2} (Tax: ₹{tax:N2})\n" +
@@ -558,7 +575,7 @@ namespace SharvayaPetPooja.Services.Implementations
                 var htmlEmail = $@"
                     <div style='font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;'>
                         <div style='text-align:center;padding-bottom:16px;border-bottom:2px solid #ff6b00;'>
-                            <h2 style='margin:0;color:#ff6b00;'>SharvayaPetPooja</h2>
+                            <h2 style='margin:0;color:#ff6b00;'>Sharvaya Khana Pina</h2>
                             <p style='margin:4px 0 0;color:#64748b;font-size:14px;'>Authentic Dining &amp; Hospitality</p>
                         </div>
                         <div style='padding:20px 0;'>
@@ -579,7 +596,7 @@ namespace SharvayaPetPooja.Services.Implementations
                             </div>
                         </div>
                         <div style='text-align:center;color:#94a3b8;font-size:12px;border-top:1px solid #e2e8f0;padding-top:16px;'>
-                            SharvayaPetPooja POS System • Automated Order E-Bill
+                            Sharvaya Khana Pina POS System • Automated Order E-Bill
                         </div>
                     </div>";
 
@@ -601,7 +618,7 @@ namespace SharvayaPetPooja.Services.Implementations
                 // Dispatch Email
                 if (sendEmail && !string.IsNullOrWhiteSpace(email))
                 {
-                    await SendEmailAsync(email, $"Tax Invoice: SharvayaPetPooja Order #{orderId}", htmlEmail, outletId, "Order", orderId);
+                    await SendEmailAsync(email, $"Tax Invoice: Sharvaya Khana Pina Order #{orderId}", htmlEmail, outletId, "Order", orderId);
                 }
 
                 return ServiceResponse<NotificationSendResult>.Ok(combinedRes, "E-Bill notifications processed.");
@@ -665,7 +682,7 @@ namespace SharvayaPetPooja.Services.Implementations
                 var formattedTime = DateTime.Today.Add(time).ToString("hh:mm tt");
                 var assignedTable = tableNumber != null ? "Table " + tableNumber : "Allocated on Arrival";
 
-                var msg = $"🍽️ *SharvayaPetPooja Reservation {status}!*\n" +
+                var msg = $"🍽️ *Sharvaya Khana Pina Reservation {status}!*\n" +
                           $"Dear {guestName},\n" +
                           $"Your table reservation #{resvId} is {status.ToLower()}:\n" +
                           $"📅 Date: {date:dd MMM yyyy}\n" +
@@ -687,7 +704,7 @@ namespace SharvayaPetPooja.Services.Implementations
                     var htmlEmail = $@"
                         <div style='font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;'>
                             <div style='text-align:center;padding-bottom:16px;border-bottom:2px solid #ff6b00;'>
-                                <h2 style='margin:0;color:#ff6b00;'>SharvayaPetPooja</h2>
+                                <h2 style='margin:0;color:#ff6b00;'>Sharvaya Khana Pina</h2>
                                 <p style='margin:4px 0 0;color:#64748b;font-size:14px;'>Table Reservation Confirmation</p>
                             </div>
                             <div style='padding:20px 0;'>
@@ -705,11 +722,11 @@ namespace SharvayaPetPooja.Services.Implementations
                                 <p style='color:#475569;font-size:13px;margin:16px 0 0;'>We look forward to hosting you! Please arrive 10 minutes prior to your reservation time.</p>
                             </div>
                             <div style='text-align:center;color:#94a3b8;font-size:12px;border-top:1px solid #e2e8f0;padding-top:16px;'>
-                                SharvayaPetPooja Restaurant &bull; Automated Reservation Desk
+                                Sharvaya Khana Pina Restaurant &bull; Automated Reservation Desk
                             </div>
                         </div>";
 
-                    var emailRes = await SendEmailAsync(email, $"Table Booking Confirmed: SharvayaPetPooja #{resvId} ({date:dd MMM})", htmlEmail, outletId, "Reservation", resvId);
+                    var emailRes = await SendEmailAsync(email, $"Table Booking Confirmed: Sharvaya Khana Pina #{resvId} ({date:dd MMM})", htmlEmail, outletId, "Reservation", resvId);
                     combinedRes ??= emailRes.Data;
                 }
 

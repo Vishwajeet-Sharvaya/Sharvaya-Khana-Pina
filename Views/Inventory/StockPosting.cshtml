@@ -91,11 +91,16 @@
                 Closing = (Opening + Incoming) &minus; Outgoing
             </span>
         </div>
-        <div class="d-flex gap-1">
+        <div class="d-flex gap-1 flex-wrap">
             <a asp-action="StockPosting" asp-route-fromDate="@DateTime.Today.ToString("yyyy-MM-dd")" asp-route-toDate="@DateTime.Today.ToString("yyyy-MM-dd")"
-               class="btn btn-sm @(Model.FromDate == DateTime.Today && Model.ToDate == DateTime.Today ? "btn-saffron" : "btn-outline-secondary") rounded-pill px-3">Today</a>
+               class="btn btn-sm @(Model.FromDate == DateTime.Today && Model.ToDate == DateTime.Today ? "btn-saffron" : "btn-outline-secondary") rounded-3 px-3">Today</a>
             <a asp-action="StockPosting" asp-route-fromDate="@DateTime.Today.AddDays(-6).ToString("yyyy-MM-dd")" asp-route-toDate="@DateTime.Today.ToString("yyyy-MM-dd")"
-               class="btn btn-sm @(Model.FromDate < DateTime.Today ? "btn-saffron" : "btn-outline-secondary") rounded-pill px-3">Last 7 Days</a>
+               class="btn btn-sm @(Model.FromDate == DateTime.Today.AddDays(-6) ? "btn-saffron" : "btn-outline-secondary") rounded-3 px-3">Last 7 Days</a>
+            <a asp-action="StockPosting" asp-route-fromDate="@(new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).ToString("yyyy-MM-dd"))" asp-route-toDate="@DateTime.Today.ToString("yyyy-MM-dd")"
+               class="btn btn-sm @(Model.FromDate == new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1) ? "btn-saffron" : "btn-outline-secondary") rounded-3 px-3">This Month</a>
+            <button type="button" class="btn btn-sm btn-outline-success rounded-3 px-3" onclick="exportTableToCsv('table', 'Stock_Register')">
+                <i class="bi bi-file-earmark-spreadsheet me-1"></i>Export CSV
+            </button>
         </div>
     </div>
     <div class="card-body p-3 border-bottom bg-body-tertiary">

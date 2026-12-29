@@ -23,3 +23,6 @@ Thumbs.db
 
 # Local secrets (keep template appsettings.json, ignore overrides if added)
 appsettings.Local.json
+
+# ASP.NET DataProtection keys
+App_Data/

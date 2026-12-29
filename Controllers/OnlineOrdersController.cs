@@ -31,7 +31,7 @@ namespace SharvayaPetPooja.Controllers
             return View(list);
         }
 
-        [HttpPost]
+        [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> SimulateIncomingOrder(string platform)
         {
             var msg = await _onlineOrdersService.SimulateIncomingOrderAsync(
@@ -41,7 +41,7 @@ namespace SharvayaPetPooja.Controllers
             return RedirectToAction("Index");
         }
 
-        [HttpPost]
+        [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateStatus(int id, string status)
         {
             await _onlineOrdersService.UpdateStatusAsync(id, status);

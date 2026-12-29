@@ -75,7 +75,7 @@ namespace SharvayaPetPooja.Controllers
             return RedirectToAction("Index");
         }
 
-        [HttpPost]
+        [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateStatus(int resvId, string status)
         {
             var result = await _reservationService.UpdateReservationStatusAsync(resvId, status);
@@ -94,7 +94,7 @@ namespace SharvayaPetPooja.Controllers
             return RedirectToAction("Index");
         }
 
-        [HttpPost]
+        [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> SendNotification(int resvId)
         {
             var res = await _notificationService.SendReservationNotificationAsync(resvId, GetOutletId());

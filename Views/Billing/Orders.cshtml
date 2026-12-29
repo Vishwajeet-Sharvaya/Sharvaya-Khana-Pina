@@ -125,7 +125,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var o in Model)
+                        @foreach (var o in Model.OrderBy(x => x.Status == "Open" ? 0 : x.Status == "Closed" ? 1 : 2).ThenByDescending(x => x.OrderId))
                         {
                             <tr class="ord-row">
                                 <td>

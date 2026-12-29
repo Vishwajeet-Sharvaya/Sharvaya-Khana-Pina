@@ -55,22 +55,6 @@
             margin-bottom: 0.85rem;
             box-shadow: 0 4px 12px rgba(var(--theme-primary-rgb), 0.28);
         }
-        .demo-chip-btn {
-            font-size: 0.75rem;
-            padding: 0.35rem 0.65rem;
-            border-radius: 20px;
-            border: 1px solid var(--border-subtle);
-            background: var(--bg-surface);
-            color: var(--text-primary);
-            transition: all 0.15s ease;
-            cursor: pointer;
-        }
-        .demo-chip-btn:hover {
-            border-color: var(--theme-primary);
-            color: var(--theme-primary);
-            background: var(--bg-surface-secondary);
-            transform: translateY(-1px);
-        }
     </style>
 </head>
 <body>
@@ -111,7 +95,7 @@
                     <label class="form-label small fw-semibold text-body-emphasis">Email or Username</label>
                     <div class="input-group">
                         <span class="input-group-text bg-body-tertiary border-end-0 text-muted"><i class="bi bi-person"></i></span>
-                        <input asp-for="Email" class="form-control border-start-0 bg-body" placeholder="admin or admin@sharvaya.com" id="emailInput" autocomplete="username" required />
+                        <input asp-for="Email" class="form-control border-start-0 bg-body" placeholder="Enter your email or username" id="emailInput" autocomplete="username" required />
                     </div>
                     <span asp-validation-for="Email" class="text-danger small"></span>
                 </div>
@@ -137,29 +121,10 @@
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-saffron w-100 py-2 fw-bold shadow-sm rounded-pill mb-3">
+                <button type="submit" class="btn btn-saffron w-100 py-2 fw-bold shadow-sm rounded-pill mb-1">
                     <i class="bi bi-box-arrow-in-right me-2"></i>Sign In to POS
                 </button>
             </form>
-
-            <!-- 1-Click Demo Accounts -->
-            <div class="p-3 rounded-3 bg-body-secondary border mt-2">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="fw-bold small text-body-emphasis"><i class="bi bi-lightning-charge-fill text-warning me-1"></i>Quick 1-Click Logins:</span>
-                    <span class="badge bg-body text-muted border" style="font-size:0.65rem;">Demo</span>
-                </div>
-                <div class="d-flex flex-wrap gap-2">
-                    <button type="button" class="demo-chip-btn" onclick="fillCreds('admin@sharvaya.com', 'Admin@123')">
-                        👑 <strong>Admin</strong> (Manager)
-                    </button>
-                    <button type="button" class="demo-chip-btn" onclick="fillCreds('cashier@sharvaya.com', 'Cashier@123')">
-                        🧾 <strong>Cashier</strong> (Billing)
-                    </button>
-                    <button type="button" class="demo-chip-btn" onclick="fillCreds('chef@sharvaya.com', 'Chef@123')">
-                        👨‍🍳 <strong>Chef</strong> (KDS)
-                    </button>
-                </div>
-            </div>
         </div>
     </div>
 </div>
@@ -176,13 +141,6 @@ function togglePwd() {
         input.type = 'password';
         ico.classList.replace('bi-eye-slash', 'bi-eye');
     }
-}
-
-function fillCreds(email, password) {
-    document.getElementById('emailInput').value = email;
-    document.getElementById('pwdInput').value = password;
-    document.getElementById('pwdInput').type = 'text';
-    document.getElementById('eyeIco').classList.replace('bi-eye', 'bi-eye-slash');
 }
 
 function toggleTheme() {

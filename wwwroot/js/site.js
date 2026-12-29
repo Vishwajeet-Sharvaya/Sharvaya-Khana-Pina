@@ -1,4 +1,4 @@
-﻿window.exportTableToCsv = function (tableSelector, filePrefix) {
+window.exportTableToCsv = function (tableSelector, filePrefix) {
     const table = document.querySelector(tableSelector);
     if (!table) return;
     const rows = Array.from(table.querySelectorAll('tr'));
@@ -349,72 +349,66 @@
         return false;
     };
 
-    // ================= MODULE TRANSITION LOADER =================
-    let loaderHideTimer = null;
+    // Module transition loader disabled for instant, flicker-free navigation
+    try {
+        sessionStorage.removeItem('spSwitchingModule');
+        sessionStorage.removeItem('tbl_status_filter');
+        sessionStorage.removeItem('tbl_area_filter');
+        sessionStorage.removeItem('kds_filter');
+    } catch { }
+    window.showModuleLoader = function () { };
+    window.hideModuleLoader = function () { };
 
-    window.showModuleLoader = function (label) {
-        const ov = document.getElementById('moduleLoaderOverlay');
-        const st = document.getElementById('moduleLoaderStatus');
-        if (!ov) return;
-        const text = label ? `Loading ${label}...` : 'Loading...';
-        if (st) st.textContent = text;
-        try { sessionStorage.setItem('spSwitchingModule', text); } catch { }
-        ov.classList.add('active');
-        clearTimeout(loaderHideTimer);
-        loaderHideTimer = setTimeout(() => window.hideModuleLoader(true), 8000);
-    };
-
-    window.hideModuleLoader = function (clearStorage = true) {
-        clearTimeout(loaderHideTimer);
-        if (clearStorage) {
-            try { sessionStorage.removeItem('spSwitchingModule'); } catch { }
-        }
-        document.getElementById('moduleLoaderOverlay')?.classList.remove('active');
-    };
-
-    document.addEventListener('click', function (e) {
-        if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-        const link = e.target.closest('a[href]');
-        if (!link) return;
-
-        const href = link.getAttribute('href') || '';
-        if (!href || href.startsWith('#') || href.startsWith('javascript:') || href.startsWith('mailto:')) return;
-        if (link.hasAttribute('download') || link.getAttribute('target') === '_blank' || link.dataset.bsToggle || link.hasAttribute('data-no-loader')) return;
-
-        // Show loader when navigating between same-origin modules
-        try {
-            const url = new URL(link.href, window.location.origin);
-            if (url.origin !== window.location.origin) return;
-            if (url.pathname === window.location.pathname && url.search === window.location.search) return;
-
-            const spanText = link.querySelector('span')?.textContent?.trim();
-            const rawText = (spanText || link.textContent || '').replace(/\s+/g, ' ').trim();
-            const label = rawText && rawText.length <= 28 ? rawText : '';
-            window.showModuleLoader(label);
-        } catch { }
-    });
-
-    function settleLoaderOnReady() {
-        try {
-            const pending = sessionStorage.getItem('spSwitchingModule');
-            if (pending) {
-                sessionStorage.removeItem('spSwitchingModule');
-                setTimeout(() => window.hideModuleLoader(true), 280);
-                return;
-            }
-        } catch { }
-        window.hideModuleLoader(true);
-    }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', settleLoaderOnReady);
-    } else {
-        settleLoaderOnReady();
-    }
-
+    // Ensure returning to any module via browser back/forward cache resets filter inputs cleanly
     window.addEventListener('pageshow', function (e) {
-        if (e.persisted) {
-            window.hideModuleLoader(true);
-        }
+        if (!e.persisted) return;
+        // If current page had a URL query filter (e.g. ?search=...&status=...), navigate cleanly without query on bfcache return is avoided to prevent flicker;
+        // reset in-page search boxes for instant zero-filter view.
+        document.querySelectorAll('input[type="search"], input[id$="SearchInput"], input[id$="Search"]').forEach(function (inp) {
+            if (inp.closest('.modal, .offcanvas')) return;
+            if (inp.value) {
+                inp.value = '';
+                inp.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        });
     });
+
+    // Auto-dismiss any page-level dismissible alerts cleanly after 4 seconds
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.alert.alert-dismissible.show').forEach(function (al) {
+            setTimeout(function () {
+                if (!al.isConnected) return;
+                al.style.transition = 'opacity 0.3s ease';
+                al.style.opacity = '0';
+                setTimeout(function () { al.remove(); }, 300);
+            }, 4000);
+        });
+    });
+
+    // Global CSRF Anti-Forgery Header Auto-Injector for same-origin AJAX POST/PUT/DELETE
+    (function () {
+        const origFetch = window.fetch;
+        if (!origFetch) return;
+        window.fetch = function (input, init) {
+            try {
+                const method = ((init && init.method) || 'GET').toUpperCase();
+                if (method === 'POST' || method === 'PUT' || method === 'DELETE') {
+                    const urlStr = typeof input === 'string' ? input : (input && input.url) || '';
+                    const isSameOrigin = !urlStr || urlStr.startsWith('/') || urlStr.startsWith(window.location.origin);
+                    if (isSameOrigin) {
+                        const tokenEl = document.querySelector('input[name="__RequestVerificationToken"]');
+                        if (tokenEl && tokenEl.value) {
+                            init = Object.assign({}, init);
+                            const headers = new Headers(init.headers || {});
+                            if (!headers.has('RequestVerificationToken')) {
+                                headers.set('RequestVerificationToken', tokenEl.value);
+                            }
+                            init.headers = headers;
+                        }
+                    }
+                }
+            } catch { }
+            return origFetch.call(this, input, init);
+        };
+    })();
 })();

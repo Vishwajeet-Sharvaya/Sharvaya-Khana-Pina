@@ -79,8 +79,8 @@ namespace SharvayaPetPooja.Controllers.Api
             };
 
             var jwtKey = _config["Jwt:Key"] ?? "SharvayaPetPooja_SuperSecret_JWT_Key_2026_ChangeInProd!";
-            var jwtIssuer = _config["Jwt:Issuer"] ?? "SharvayaPetPooja";
-            var jwtAudience = _config["Jwt:Audience"] ?? "SharvayaPetPoojaClients";
+            var jwtIssuer = _config["Jwt:Issuer"] ?? "SharvyaKhanaPina";
+            var jwtAudience = _config["Jwt:Audience"] ?? "SharvyaKhanaPinaClients";
             var expiryHours = int.TryParse(_config["Jwt:ExpiryHours"], out var h) ? h : 24;
 
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey));

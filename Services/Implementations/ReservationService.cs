@@ -82,6 +82,30 @@ namespace SharvayaPetPooja.Services.Implementations
                 using var conn = _db.GetConnection();
                 await conn.OpenAsync();
 
+                // Validate table status if a table is assigned
+                if (reservation.TableId.HasValue)
+                {
+                    using var chkTbl = new SqlCommand(
+                        @"SELECT t.Status,
+                                 (SELECT COUNT(*) FROM Orders o WHERE o.TableId = t.TableId AND o.OutletId = @OId AND o.Status = 'Open') AS OpenCnt
+                          FROM MST_Table t
+                          INNER JOIN MST_FloorArea a ON t.AreaId = a.AreaId
+                          WHERE t.TableId = @TId AND a.OutletId = @OId", conn);
+                    chkTbl.Parameters.AddWithValue("@TId", reservation.TableId.Value);
+                    chkTbl.Parameters.AddWithValue("@OId", outletId);
+                    using var tr = await chkTbl.ExecuteReaderAsync();
+                    if (!await tr.ReadAsync())
+                        return ServiceResponse<int>.Fail("Selected table not found in this outlet.");
+
+                    var tblStatus = tr["Status"]?.ToString() ?? "Free";
+                    var openCnt = Convert.ToInt32(tr["OpenCnt"]);
+                    if (reservation.ResvDate.Date == DateTime.Today &&
+                        (openCnt > 0 || string.Equals(tblStatus, "Occupied", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        return ServiceResponse<int>.Fail("Cannot reserve an Occupied table with an active order for today.");
+                    }
+                }
+
                 int resvId;
                 using (var cmd = new SqlCommand(
                     @"INSERT INTO Reservations(OutletId, CustomerName, Phone, GuestCount, TableId, ResvDate, ResvTime, Status, Notes)
@@ -100,11 +124,16 @@ namespace SharvayaPetPooja.Services.Implementations
                     resvId = Convert.ToInt32(await cmd.ExecuteScalarAsync());
                 }
 
-                // If table is assigned, mark table as Reserved
-                if (reservation.TableId.HasValue)
+                // Only mark table Reserved immediately if reservation is for today and table is currently Free
+                if (reservation.TableId.HasValue && reservation.ResvDate.Date == DateTime.Today)
                 {
-                    using var updateTable = new SqlCommand("UPDATE MST_Table SET Status = 'Reserved' WHERE TableId = @TId", conn);
+                    using var updateTable = new SqlCommand(
+                        @"UPDATE t SET t.Status = 'Reserved'
+                          FROM MST_Table t
+                          INNER JOIN MST_FloorArea a ON t.AreaId = a.AreaId
+                          WHERE t.TableId = @TId AND a.OutletId = @OId AND t.Status = 'Free'", conn);
                     updateTable.Parameters.AddWithValue("@TId", reservation.TableId.Value);
+                    updateTable.Parameters.AddWithValue("@OId", outletId);
                     await updateTable.ExecuteNonQueryAsync();
                 }
 
@@ -122,10 +151,52 @@ namespace SharvayaPetPooja.Services.Implementations
             {
                 using var conn = _db.GetConnection();
                 await conn.OpenAsync();
-                using var cmd = new SqlCommand("UPDATE Reservations SET Status = @Status WHERE ResvId = @Id", conn);
-                cmd.Parameters.AddWithValue("@Status", status);
-                cmd.Parameters.AddWithValue("@Id", resvId);
-                await cmd.ExecuteNonQueryAsync();
+                using var tx = conn.BeginTransaction();
+
+                int? tableId = null;
+                int outletId = 0;
+                using (var getCmd = new SqlCommand("SELECT TableId, OutletId FROM Reservations WHERE ResvId = @Id", conn, tx))
+                {
+                    getCmd.Parameters.AddWithValue("@Id", resvId);
+                    using var r = await getCmd.ExecuteReaderAsync();
+                    if (!await r.ReadAsync())
+                    {
+                        await tx.RollbackAsync();
+                        return ServiceResponse<bool>.Fail("Reservation not found.");
+                    }
+                    if (r["TableId"] != DBNull.Value) tableId = Convert.ToInt32(r["TableId"]);
+                    outletId = Convert.ToInt32(r["OutletId"]);
+                }
+
+                using (var cmd = new SqlCommand("UPDATE Reservations SET Status = @Status WHERE ResvId = @Id", conn, tx))
+                {
+                    cmd.Parameters.AddWithValue("@Status", status);
+                    cmd.Parameters.AddWithValue("@Id", resvId);
+                    await cmd.ExecuteNonQueryAsync();
+                }
+
+                // Automatically release the table back to Free when reservation ends/cancels (if no open order or other active reservation today)
+                if (tableId.HasValue && status is "Cancelled" or "Completed" or "NoShow")
+                {
+                    using var releaseCmd = new SqlCommand(
+                        @"UPDATE t SET t.Status = 'Free'
+                          FROM MST_Table t
+                          INNER JOIN MST_FloorArea a ON t.AreaId = a.AreaId
+                          WHERE t.TableId = @TId AND a.OutletId = @OId
+                            AND t.Status = 'Reserved'
+                            AND NOT EXISTS (SELECT 1 FROM Orders o WHERE o.TableId = t.TableId AND o.OutletId = @OId AND o.Status = 'Open')
+                            AND NOT EXISTS (
+                                SELECT 1 FROM Reservations r
+                                WHERE r.TableId = t.TableId AND r.OutletId = @OId
+                                  AND CAST(r.ResvDate AS DATE) = CAST(GETDATE() AS DATE)
+                                  AND r.Status IN ('Confirmed', 'Reserved')
+                            )", conn, tx);
+                    releaseCmd.Parameters.AddWithValue("@TId", tableId.Value);
+                    releaseCmd.Parameters.AddWithValue("@OId", outletId);
+                    await releaseCmd.ExecuteNonQueryAsync();
+                }
+
+                await tx.CommitAsync();
                 return ServiceResponse<bool>.Ok(true, $"Reservation updated to {status}");
             }
             catch (Exception ex)

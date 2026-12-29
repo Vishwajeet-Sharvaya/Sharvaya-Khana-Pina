@@ -130,7 +130,7 @@
         <!-- Status Filter Pills -->
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
             <!-- Status Buttons -->
-            <div class="d-flex align-items-center gap-2 flex-wrap" id="tableStatusFilters">
+            <div class="d-flex align-items-center gap-2 flex-nowrap flex-md-wrap overflow-x-auto pb-1" id="tableStatusFilters" style="scrollbar-width: none; max-width: 100%;">
                 <button type="button" class="btn btn-sm rounded-pill px-3 fw-semibold tbl-filter-btn active" data-status-filter="all">
                     <i class="bi bi-grid-fill me-1"></i>All Tables
                     <span class="badge rounded-pill bg-dark text-white ms-1">@totalTables</span>
@@ -188,7 +188,7 @@
                                          status == "Reserved" ? "border-reserved" : "border-cleaning";
                         var searchBlob = $"{t.TableNumber} {areaName} {t.Capacity} {status}".ToLower();
 
-                        <div class="col-6 col-sm-4 col-md-3 col-xl-2 table-item-wrapper"
+                        <div class="col-6 col-sm-4 col-md-3 col-xxl-2 table-item-wrapper"
                              data-table-id="@t.TableId"
                              data-status="@statusLower"
                              data-area="@areaName.ToLower()"
@@ -197,15 +197,9 @@
                                 <!-- Card Header -->
                                 <div class="card-header bg-transparent border-0 pt-3 pb-1 px-3 d-flex justify-content-between align-items-center">
                                     <span class="fw-bolder fs-4 text-body-emphasis mb-0">@t.TableNumber</span>
-                                    <div class="d-flex align-items-center gap-1">
-                                        <span class="badge bg-body-tertiary text-muted border rounded-pill px-2 py-1 small" title="Capacity">
-                                            <i class="bi bi-people-fill me-1"></i>@t.Capacity
-                                        </span>
-                                        <button type="button" class="btn btn-sm btn-link text-muted p-1 lh-1" title="Customize Table"
-                                                onclick="openTableModal(@t.TableId, '@t.TableNumber.Replace("'", "\\'")', @t.Capacity, @t.AreaId)">
-                                            <i class="bi bi-pencil-square"></i>
-                                        </button>
-                                    </div>
+                                    <span class="badge bg-body-tertiary text-muted border rounded-pill px-2 py-1 small" title="Capacity">
+                                        <i class="bi bi-people-fill me-1"></i>@t.Capacity
+                                    </span>
                                 </div>
 
                                 <!-- Card Body -->
@@ -239,76 +233,87 @@
 
                                 <!-- Card Footer Actions -->
                                 <div class="card-footer bg-transparent border-0 pb-3 pt-0 px-3">
-                                    @if (status == "Free")
+                                    @if (t.ActiveOrderId.HasValue)
                                     {
+                                        <div class="d-flex gap-1 mb-1">
+                                            <a asp-controller="Billing" asp-action="Index" asp-route-orderId="@t.ActiveOrderId" class="btn btn-sm btn-outline-primary flex-grow-1 rounded-pill py-1 fw-medium" style="font-size:0.72rem;" title="Add Extra Items / KOT">
+                                                <i class="bi bi-plus-circle me-1"></i>Extra
+                                            </a>
+                                            <a asp-controller="Billing" asp-action="Index" asp-route-orderId="@t.ActiveOrderId" asp-route-settle="1" class="btn btn-sm btn-saffron flex-grow-1 rounded-pill py-1 fw-medium" style="font-size:0.72rem;" title="Pay &amp; Settle Table">
+                                                <i class="bi bi-check2-circle me-1"></i>Settle
+                                            </a>
+                                        </div>
+                                        <div class="text-center text-muted" style="font-size:0.68rem;">
+                                            <i class="bi bi-lock me-1"></i>Settle / cancel bill to free
+                                        </div>
+                                    }
+                                    else if (status == "Cleaning")
+                                    {
+                                        <form asp-action="UpdateStatus" method="post" class="mb-1">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="tableId" value="@t.TableId" />
+                                            <input type="hidden" name="status" value="Free" />
+                                            <button type="submit" class="btn btn-sm btn-success w-100 rounded-pill py-1 fw-semibold" style="font-size:0.74rem;">
+                                                <i class="bi bi-check2-circle me-1"></i>Mark Ready (Free)
+                                            </button>
+                                        </form>
+                                    }
+                                    else if (status == "Reserved")
+                                    {
+                                        <a asp-controller="Billing" asp-action="Index" asp-route-tableId="@t.TableId" class="btn btn-sm btn-outline-primary w-100 rounded-pill mb-1 py-1 fw-semibold" style="font-size:0.74rem;">
+                                            <i class="bi bi-box-arrow-in-right me-1"></i>Seat / Bill
+                                        </a>
+                                        <form asp-action="UpdateStatus" method="post">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="tableId" value="@t.TableId" />
+                                            <input type="hidden" name="status" value="Free" />
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary w-100 rounded-pill py-1" style="font-size:0.72rem;">
+                                                <i class="bi bi-x-circle me-1"></i>Release Table
+                                            </button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        @* Free (or Occupied without open order) *@
                                         <a asp-controller="Billing" asp-action="Index" asp-route-tableId="@t.TableId" class="btn btn-sm btn-outline-success w-100 rounded-pill mb-1 py-1 fw-medium" style="font-size:0.75rem;">
                                             <i class="bi bi-plus-lg me-1"></i>Seat / Bill
                                         </a>
-                                    }
-                                    else if (status == "Occupied")
-                                    {
-                                        @if (t.ActiveOrderId.HasValue)
-                                        {
-                                            <div class="d-flex gap-1 mb-1">
-                                                <a asp-controller="Billing" asp-action="Index" asp-route-orderId="@t.ActiveOrderId" class="btn btn-sm btn-outline-primary flex-grow-1 rounded-pill py-1 fw-medium" style="font-size:0.72rem;" title="Add Extra Items / KOT">
-                                                    <i class="bi bi-plus-circle me-1"></i>Extra
-                                                </a>
-                                                <a asp-controller="Billing" asp-action="Index" asp-route-orderId="@t.ActiveOrderId" asp-route-settle="1" class="btn btn-sm btn-saffron flex-grow-1 rounded-pill py-1 fw-medium" style="font-size:0.72rem;" title="Pay &amp; Settle Table">
-                                                    <i class="bi bi-check2-circle me-1"></i>Settle
-                                                </a>
-                                            </div>
-                                        }
-                                        else
-                                        {
-                                            <a asp-controller="Billing" asp-action="Index" asp-route-tableId="@t.TableId" class="btn btn-sm btn-outline-danger w-100 rounded-pill mb-1 py-1 fw-medium" style="font-size:0.75rem;">
-                                                <i class="bi bi-plus-lg me-1"></i>Take KOT
-                                            </a>
-                                        }
-                                    }
-
-                                    <!-- Status Changer Dropdown with Validation -->
-                                    <div class="dropdown">
-                                        <button class="btn btn-sm btn-outline-secondary w-100 dropdown-toggle rounded-pill py-1 text-muted" data-bs-toggle="dropdown" style="font-size:0.72rem;">
-                                            Status
-                                        </button>
-                                        <ul class="dropdown-menu dropdown-menu-end shadow-sm border rounded-3 p-1">
-                                            @foreach (var s in new[] { "Free", "Occupied", "Reserved", "Cleaning" })
-                                            {
-                                                @if (s != status)
+                                        <div class="dropdown">
+                                            <button class="btn btn-sm btn-outline-secondary w-100 dropdown-toggle rounded-pill py-1 text-muted" data-bs-toggle="dropdown" style="font-size:0.72rem;">
+                                                Status
+                                            </button>
+                                            <ul class="dropdown-menu dropdown-menu-end shadow-sm border rounded-3 p-1">
+                                                <li>
+                                                    <button type="button" class="dropdown-item small rounded-2 py-1 text-primary fw-semibold" onclick="openReserveModal(@t.TableId, '@t.TableNumber', @t.Capacity)">
+                                                        <i class="bi bi-calendar2-check me-1"></i>Reserve with Bill...
+                                                    </button>
+                                                </li>
+                                                <li>
+                                                    <form asp-action="UpdateStatus" method="post" class="d-inline">
+                                                        @Html.AntiForgeryToken()
+                                                        <input type="hidden" name="tableId" value="@t.TableId" />
+                                                        <input type="hidden" name="status" value="Cleaning" />
+                                                        <button type="submit" class="dropdown-item small rounded-2 py-1">
+                                                            Mark as <strong>Cleaning</strong>
+                                                        </button>
+                                                    </form>
+                                                </li>
+                                                @if (status != "Free")
                                                 {
-                                                    @if (s == "Reserved")
-                                                    {
-                                                        <li>
-                                                            <button type="button" class="dropdown-item small rounded-2 py-1 text-primary fw-semibold" onclick="openReserveModal(@t.TableId, '@t.TableNumber', @t.Capacity)">
-                                                                <i class="bi bi-calendar2-check me-1"></i>Reserve with Bill...
+                                                    <li>
+                                                        <form asp-action="UpdateStatus" method="post" class="d-inline">
+                                                            @Html.AntiForgeryToken()
+                                                            <input type="hidden" name="tableId" value="@t.TableId" />
+                                                            <input type="hidden" name="status" value="Free" />
+                                                            <button type="submit" class="dropdown-item small rounded-2 py-1">
+                                                                Mark as <strong>Free</strong>
                                                             </button>
-                                                        </li>
-                                                    }
-                                                    else if (s == "Occupied")
-                                                    {
-                                                        <li>
-                                                            <a asp-controller="Billing" asp-action="Index" asp-route-tableId="@t.TableId" class="dropdown-item small rounded-2 py-1 text-saffron fw-semibold">
-                                                                <i class="bi bi-receipt me-1"></i>Start Bill in POS
-                                                            </a>
-                                                        </li>
-                                                    }
-                                                    else
-                                                    {
-                                                        <li>
-                                                            <form asp-action="UpdateStatus" method="post" class="d-inline">
-                                                                @Html.AntiForgeryToken()
-                                                                <input type="hidden" name="tableId" value="@t.TableId" />
-                                                                <input type="hidden" name="status" value="@s" />
-                                                                <button type="submit" class="dropdown-item small rounded-2 py-1">
-                                                                    Mark as <strong>@s</strong>
-                                                                </button>
-                                                            </form>
-                                                        </li>
-                                                    }
+                                                        </form>
+                                                    </li>
                                                 }
-                                            }
-                                        </ul>
-                                    </div>
+                                            </ul>
+                                        </div>
+                                    }
                                 </div>
                             </div>
                         </div>
@@ -546,7 +551,6 @@
     function setTableFilter(status, area) {
         if (status !== null && status !== undefined) {
             activeStatusFilter = status;
-            sessionStorage.setItem('tbl_status_filter', status);
 
             document.querySelectorAll('.tbl-filter-btn').forEach(btn => {
                 if (btn.getAttribute('data-status-filter') === status) {
@@ -559,7 +563,6 @@
 
         if (area !== null && area !== undefined) {
             activeAreaFilter = area;
-            sessionStorage.setItem('tbl_area_filter', area);
 
             document.querySelectorAll('.area-filter-btn').forEach(btn => {
                 if (btn.getAttribute('data-area-filter') === area) {
@@ -652,10 +655,13 @@
             searchInput.addEventListener('input', () => applyTableFilters());
         }
 
-        // Restore saved filters
-        const savedStatus = sessionStorage.getItem('tbl_status_filter') || 'all';
-        const savedArea = sessionStorage.getItem('tbl_area_filter') || 'all';
-        setTableFilter(savedStatus, savedArea);
+        // Always reset filters to default (All Tables / All Areas) when opening or returning to this page
+        try {
+            sessionStorage.removeItem('tbl_status_filter');
+            sessionStorage.removeItem('tbl_area_filter');
+        } catch { }
+        if (searchInput) searchInput.value = '';
+        setTableFilter('all', 'all');
 
         @if (TempData["PrintReceiptId"] != null)
         {
@@ -665,6 +671,13 @@
             }, 400);
             </text>
         }
+    });
+
+    // Reset filters even when restored from browser back/forward cache
+    window.addEventListener('pageshow', () => {
+        const searchInput = document.getElementById('tableSearchInput');
+        if (searchInput) searchInput.value = '';
+        setTableFilter('all', 'all');
     });
 
     function openReserveModal(tableId, tableNum, capacity) {
