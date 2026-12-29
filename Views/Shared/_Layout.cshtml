@@ -1,18 +1,15 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="light">
+<html lang="en" data-bs-theme="light" data-food-theme="nordic" class="sp-no-transitions">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - Sharvaya Khana Pina</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <script>
         function hexToRgbTuple(hex) {
             const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || '');
             return m ? `${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}` : '3, 105, 161';
         }
-        // Apply total Light Theme immediately to prevent flashing
+        // Apply theme, radius, and collapsed sidebar BEFORE stylesheets paint to guarantee zero flash
         (function() {
             if (localStorage.getItem('spPaletteVer') !== 'nordic-default-v5') {
                 localStorage.setItem('spPaletteVer', 'nordic-default-v5');
@@ -33,7 +30,6 @@
             }
             if (radius) document.documentElement.style.setProperty('--theme-radius', radius);
 
-            // Prevent sidebar expand -> collapse jump/flicker on every page load
             try {
                 if (window.innerWidth >= 992) {
                     const savedSidebar = localStorage.getItem('sidebarCollapsed');
@@ -44,6 +40,13 @@
             } catch { }
         })();
     </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=optional" media="print" onload="this.media='all'" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <meta name="sp-layout-head-end" />
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body>
@@ -307,12 +310,24 @@
                 <div class="topbar-actions">
                     @if (User.IsInRole("SuperAdmin"))
                     {
+                        var activeOutId = SharvayaPetPooja.Helpers.OutletContextHelper.GetActiveOutletId(Context);
                         <div class="dropdown d-none d-md-block" data-no-i18n="true">
                             <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-lg-3 py-1 d-flex align-items-center gap-1 fw-semibold" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Switch Active Branch / Outlet">
                                 <i class="bi bi-building text-saffron"></i>
-                                <span id="activeOutletLabel" class="text-truncate" style="max-width: 120px;">Outlet #@SharvayaPetPooja.Helpers.OutletContextHelper.GetActiveOutletId(Context)</span>
+                                <span id="activeOutletLabel" class="text-truncate d-inline-block text-start" style="width: 118px;">Outlet #@activeOutId</span>
                                 <i class="bi bi-chevron-down text-muted" style="font-size: 0.68rem;"></i>
                             </button>
+                            <script>
+                                (function () {
+                                    try {
+                                        var cached = sessionStorage.getItem('spOutletName_@activeOutId');
+                                        if (cached) {
+                                            var el = document.getElementById('activeOutletLabel');
+                                            if (el) el.textContent = cached;
+                                        }
+                                    } catch { }
+                                })();
+                            </script>
                             <ul class="dropdown-menu dropdown-menu-end shadow-lg border rounded-4 p-2" id="outletSwitcherMenu" style="min-width: 220px; z-index: 1055;">
                                 <li class="px-2 py-1 small fw-bold text-muted text-uppercase" style="font-size: 0.68rem;">Switch Branch</li>
                             </ul>
@@ -684,12 +699,10 @@ else
     const mainContent = document.getElementById('mainContent');
 
     function collapseSidebarForModule() {
+        // On mobile only, close the slide-out drawer when navigating.
+        // On desktop, keep the user's current sidebar width so switching modules never jumps/flickers.
         if (window.innerWidth < 992) {
             sidebar?.classList.remove('mobile-open');
-        } else {
-            sidebar?.classList.add('collapsed');
-            mainContent?.classList.add('expanded');
-            localStorage.setItem('sidebarCollapsed', 'true');
         }
     }
 
@@ -724,7 +737,9 @@ else
         }
     }
     requestAnimationFrame(() => {
-        document.documentElement.classList.remove('sidebar-init-collapsed');
+        requestAnimationFrame(() => {
+            document.documentElement.classList.remove('sidebar-init-collapsed', 'sp-no-transitions');
+        });
     });
 
     // Sharvaya ERP Style Collapsed Rail Hover Flyout Menu
@@ -814,10 +829,15 @@ else
             .then(data => {
                 if (!data || !data.outlets) return;
                 data.outlets.forEach(o => {
-                    if (o.outletId === data.activeOutletId) lbl.textContent = o.outletName;
+                    if (o.outletId === data.activeOutletId) {
+                        lbl.textContent = o.outletName;
+                        try { sessionStorage.setItem('spOutletName_' + o.outletId, o.outletName); } catch { }
+                    }
+                    const csrfVal = document.querySelector('#globalCsrfForm input[name="__RequestVerificationToken"]')?.value || '';
                     const li = document.createElement('li');
                     li.innerHTML = `
                         <form method="post" action="/Admin/SwitchOutlet" class="m-0">
+                            <input type="hidden" name="__RequestVerificationToken" value="${csrfVal}" />
                             <input type="hidden" name="outletId" value="${o.outletId}" />
                             <input type="hidden" name="returnUrl" value="${window.location.pathname + window.location.search}" />
                             <button type="submit" class="dropdown-item rounded-3 py-2 d-flex align-items-center justify-content-between ${o.outletId === data.activeOutletId ? 'active fw-bold' : ''}">
@@ -1160,7 +1180,11 @@ else
     })();
 </script>
 
+<script>window.__spStartPageTrack && window.__spStartPageTrack();</script>
+<div id="pjaxPageScripts" hidden>
 @await RenderSectionAsync("Scripts", required: false)
+</div>
+<script>window.__spStopPageTrack && window.__spStopPageTrack();</script>
 <partial name="_AIChatbot" />
 </body>
 </html>

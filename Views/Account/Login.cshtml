@@ -1,88 +1,376 @@
 @model SharvayaPetPooja.Models.ViewModels.LoginViewModel
 @{ Layout = null; }
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="light">
+<html lang="en" data-bs-theme="light" data-food-theme="nordic">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sign In — Sharvaya Khana Pina</title>
+    <script>
+        (function() {
+            function hexToRgbTuple(hex) {
+                const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || '');
+                return m ? `${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}` : '3, 105, 161';
+            }
+            localStorage.setItem('spTheme', 'light');
+            const foodTheme = localStorage.getItem('spFoodTheme') || 'nordic';
+            document.documentElement.setAttribute('data-bs-theme', 'light');
+            document.documentElement.setAttribute('data-food-theme', foodTheme);
+            const customPrimary = localStorage.getItem('spPrimaryColor');
+            if (customPrimary) {
+                document.documentElement.style.setProperty('--theme-primary', customPrimary);
+                document.documentElement.style.setProperty('--theme-primary-hover', customPrimary);
+                document.documentElement.style.setProperty('--theme-primary-rgb', hexToRgbTuple(customPrimary));
+            }
+        })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <script>
-        (function() {
-            localStorage.setItem('spTheme', 'light');
-            const foodTheme = localStorage.getItem('spFoodTheme') || 'basil';
-            document.documentElement.setAttribute('data-bs-theme', 'light');
-            document.documentElement.setAttribute('data-food-theme', foodTheme);
-        })();
-    </script>
     <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+            font-size: 16px;
+        }
         .login-page-bg {
             min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
-            background-color: var(--bg-canvas);
-            padding: 1.5rem;
+            padding: 1.25rem;
+            background:
+                radial-gradient(circle at 12% 18%, rgba(var(--theme-primary-rgb), 0.14) 0%, transparent 45%),
+                radial-gradient(circle at 88% 82%, rgba(var(--theme-primary-rgb), 0.10) 0%, transparent 48%),
+                #f3f8f9;
         }
-        .login-card-pro {
+        .login-split-card {
             width: 100%;
-            max-width: 440px;
-            background: var(--bg-surface);
-            border: 1px solid var(--border-subtle);
-            border-radius: 18px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            max-width: 920px;
+            display: grid;
+            grid-template-columns: 44% 56%;
+            background: var(--bg-surface, #ffffff);
+            border: 1px solid rgba(15, 23, 42, 0.08);
+            border-radius: 22px;
+            box-shadow: 0 22px 55px rgba(15, 23, 42, 0.09), 0 4px 14px rgba(15, 23, 42, 0.04);
             overflow: hidden;
-            transition: all 0.2s ease;
         }
-        .login-header-pro {
-            background: var(--bg-surface-secondary);
-            border-bottom: 1px solid var(--border-subtle);
-            padding: 2rem 1.75rem 1.5rem;
-            text-align: center;
+
+        /* Left Brand Panel */
+        .login-left-panel {
+            background: linear-gradient(160deg, rgba(var(--theme-primary-rgb), 0.13) 0%, rgba(var(--theme-primary-rgb), 0.05) 55%, rgba(var(--theme-primary-rgb), 0.10) 100%);
+            border-right: 1px solid rgba(var(--theme-primary-rgb), 0.12);
+            padding: 2.25rem 2rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
         }
-        .login-logo-badge {
-            width: 52px;
-            height: 52px;
+        .login-brand-badge {
+            width: 56px;
+            height: 56px;
             background: var(--theme-primary);
-            border-radius: 14px;
+            border-radius: 15px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.6rem;
-            color: #FFFFFF;
-            margin-bottom: 0.85rem;
-            box-shadow: 0 4px 12px rgba(var(--theme-primary-rgb), 0.28);
+            font-size: 1.7rem;
+            color: #ffffff;
+            margin-bottom: 1.15rem;
+            box-shadow: 0 8px 18px rgba(var(--theme-primary-rgb), 0.30);
+        }
+        .login-brand-heading {
+            font-size: 1.75rem;
+            font-weight: 800;
+            letter-spacing: -0.025em;
+            line-height: 1.18;
+            color: #0f172a;
+            margin-bottom: 0.55rem;
+        }
+        .login-brand-heading span {
+            color: var(--theme-primary);
+        }
+        .login-brand-desc {
+            font-size: 0.96rem;
+            line-height: 1.5;
+            color: #475569;
+            margin-bottom: 1.5rem;
+        }
+        .login-feature-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.72rem;
+            margin-bottom: 1.5rem;
+        }
+        .login-feature-item {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            background: rgba(255, 255, 255, 0.88);
+            border: 1px solid rgba(15, 23, 42, 0.06);
+            border-radius: 13px;
+            padding: 0.78rem 1rem;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+        }
+        .login-feature-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            flex-shrink: 0;
+        }
+        .login-feature-icon.icon-primary {
+            background: rgba(var(--theme-primary-rgb), 0.14);
+            color: var(--theme-primary);
+        }
+        .login-feature-icon.icon-green {
+            background: #dcfce7;
+            color: #15803d;
+        }
+        .login-feature-icon.icon-amber {
+            background: #fef3c7;
+            color: #b45309;
+        }
+        .login-feature-text {
+            font-size: 0.98rem;
+            font-weight: 600;
+            color: #1e293b;
+        }
+        .login-left-footer {
+            padding-top: 1rem;
+            border-top: 1px solid rgba(var(--theme-primary-rgb), 0.14);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #475569;
+        }
+
+        /* Right Form Panel */
+        .login-right-panel {
+            padding: 2.25rem 2.5rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            background: #ffffff;
+        }
+        .login-portal-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            width: fit-content;
+            padding: 0.38rem 0.9rem;
+            border-radius: 999px;
+            background: rgba(var(--theme-primary-rgb), 0.12);
+            color: var(--theme-primary);
+            font-size: 0.9rem;
+            font-weight: 700;
+            margin-bottom: 0.9rem;
+        }
+        .login-form-title {
+            font-size: 1.72rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: #0f172a;
+            margin-bottom: 0.3rem;
+        }
+        .login-form-sub {
+            font-size: 0.98rem;
+            color: #64748b;
+            margin-bottom: 1.5rem;
+        }
+        .login-label {
+            font-size: 0.98rem;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 0.42rem;
+            display: block;
+        }
+        .login-input-group {
+            border: 1.5px solid #cbd5e1;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #ffffff;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .login-input-group:focus-within {
+            border-color: var(--theme-primary);
+            box-shadow: 0 0 0 4px rgba(var(--theme-primary-rgb), 0.14);
+        }
+        .login-input-group .input-group-text {
+            background: #f8fafc;
+            border: 0;
+            border-right: 1px solid #e2e8f0;
+            padding: 0 0.95rem;
+            font-size: 1.18rem;
+            color: #64748b;
+        }
+        .login-input-group .form-control {
+            border: 0;
+            box-shadow: none !important;
+            background: #ffffff;
+            font-size: 1.05rem;
+            font-weight: 500;
+            padding: 0.72rem 0.95rem;
+            min-height: 48px;
+            color: #0f172a;
+        }
+        .login-input-group .form-control::placeholder {
+            color: #94a3b8;
+            font-weight: 400;
+        }
+        .login-pwd-toggle {
+            border: 0;
+            border-left: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #64748b;
+            padding: 0 1rem;
+            font-size: 1.18rem;
+            transition: color 0.15s ease, background-color 0.15s ease;
+        }
+        .login-pwd-toggle:hover {
+            color: var(--theme-primary);
+            background: #f1f5f9;
+        }
+        .login-remember-wrap {
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            margin: 1rem 0 1.35rem;
+        }
+        .login-remember-wrap .form-check-input {
+            width: 1.18rem;
+            height: 1.18rem;
+            margin-top: 0;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+        .login-remember-wrap .form-check-label {
+            font-size: 0.98rem;
+            font-weight: 500;
+            color: #475569;
+            cursor: pointer;
+            user-select: none;
+        }
+        .login-submit-btn {
+            width: 100%;
+            min-height: 52px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            border-radius: 12px;
+            box-shadow: 0 8px 18px rgba(var(--theme-primary-rgb), 0.28);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .login-submit-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 10px 22px rgba(var(--theme-primary-rgb), 0.34);
+        }
+        .login-submit-btn:active {
+            transform: translateY(0);
+        }
+        .login-alert {
+            font-size: 0.95rem;
+            font-weight: 500;
+            border-radius: 10px;
+            padding: 0.7rem 0.9rem;
+            margin-bottom: 1rem;
+        }
+
+        /* Fit neatly with zero scroll on standard desktop/laptop screens */
+        @@media (min-width: 768px) {
+            .login-page-bg {
+                height: 100vh;
+                overflow: hidden;
+            }
+        }
+        @@media (max-width: 767.98px) {
+            .login-split-card {
+                grid-template-columns: 1fr;
+                max-width: 480px;
+            }
+            .login-left-panel {
+                border-right: 0;
+                border-bottom: 1px solid rgba(var(--theme-primary-rgb), 0.12);
+                padding: 1.5rem 1.4rem;
+            }
+            .login-feature-list, .login-left-footer {
+                display: none;
+            }
+            .login-brand-desc {
+                margin-bottom: 0;
+            }
+            .login-right-panel {
+                padding: 1.6rem 1.4rem;
+            }
         }
     </style>
 </head>
 <body>
 <div class="login-page-bg">
-    <div class="login-card-pro">
-        <!-- Header -->
-        <div class="login-header-pro">
-            <div class="login-logo-badge">
-                <i class="bi bi-fire"></i>
+    <div class="login-split-card">
+        <!-- Left Brand & Highlights Panel -->
+        <div class="login-left-panel">
+            <div>
+                <div class="login-brand-badge">
+                    <i class="bi bi-cup-hot-fill"></i>
+                </div>
+                <h1 class="login-brand-heading">Sharvaya <span>Khana Pina</span></h1>
+                <p class="login-brand-desc">
+                    Smart Restaurant POS, Live Kitchen Display, QR Table Ordering &amp; Multi-Branch Suite.
+                </p>
+
+                <div class="login-feature-list">
+                    <div class="login-feature-item">
+                        <span class="login-feature-icon icon-primary"><i class="bi bi-receipt-cutoff"></i></span>
+                        <span class="login-feature-text">POS Billing &amp; Running KOTs</span>
+                    </div>
+                    <div class="login-feature-item">
+                        <span class="login-feature-icon icon-green"><i class="bi bi-qr-code-scan"></i></span>
+                        <span class="login-feature-text">Live Kitchen &amp; QR Table Menu</span>
+                    </div>
+                    <div class="login-feature-item">
+                        <span class="login-feature-icon icon-amber"><i class="bi bi-grid-3x3-gap-fill"></i></span>
+                        <span class="login-feature-text">Tables, Inventory &amp; Reports</span>
+                    </div>
+                </div>
             </div>
-            <h4 class="fw-bold mb-1 text-body-emphasis">Sharvaya Khana Pina</h4>
-            <p class="text-muted small mb-0">Enjoy Every Bite &bull; Restaurant POS &amp; Kitchen Suite</p>
+
+            <div class="login-left-footer">
+                <i class="bi bi-shield-check text-saffron fs-5"></i>
+                <span>Secure Multi-Role Restaurant POS System</span>
+            </div>
         </div>
 
-        <!-- Body -->
-        <div class="p-4">
+        <!-- Right Sign-In Form Panel -->
+        <div class="login-right-panel">
+            <div class="login-portal-pill">
+                <i class="bi bi-shop"></i>
+                <span>Restaurant POS Portal</span>
+            </div>
+
+            <h2 class="login-form-title">Sign in to your terminal</h2>
+            <p class="login-form-sub">Enter your account credentials to access your restaurant workspace</p>
+
             @if (TempData["Success"] != null)
             {
-                <div class="alert alert-success d-flex align-items-center gap-2 py-2 px-3 rounded-3 mb-3 small shadow-sm">
-                    <i class="bi bi-check-circle-fill text-success fs-5"></i>
+                <div class="alert alert-success d-flex align-items-center gap-2 login-alert shadow-sm">
+                    <i class="bi bi-check-circle-fill text-success fs-5 flex-shrink-0"></i>
                     <div>@TempData["Success"]</div>
                 </div>
             }
 
             @if (!string.IsNullOrEmpty(Model.ErrorMessage))
             {
-                <div class="alert alert-danger d-flex align-items-center gap-2 py-2 px-3 rounded-3 mb-3 small shadow-sm">
-                    <i class="bi bi-exclamation-triangle-fill text-danger fs-5"></i>
+                <div class="alert alert-danger d-flex align-items-center gap-2 login-alert shadow-sm">
+                    <i class="bi bi-exclamation-triangle-fill text-danger fs-5 flex-shrink-0"></i>
                     <div>@Model.ErrorMessage</div>
                 </div>
             }
@@ -92,36 +380,32 @@
                 <input type="hidden" asp-for="ReturnUrl" />
 
                 <div class="mb-3">
-                    <label class="form-label small fw-semibold text-body-emphasis">Email or Username</label>
-                    <div class="input-group">
-                        <span class="input-group-text bg-body-tertiary border-end-0 text-muted"><i class="bi bi-person"></i></span>
-                        <input asp-for="Email" class="form-control border-start-0 bg-body" placeholder="Enter your email or username" id="emailInput" autocomplete="username" required />
+                    <label class="login-label" for="emailInput">Email or Username</label>
+                    <div class="input-group login-input-group">
+                        <span class="input-group-text"><i class="bi bi-person-fill"></i></span>
+                        <input asp-for="Email" class="form-control" placeholder="Enter your email or username" id="emailInput" autocomplete="username" autofocus required />
                     </div>
-                    <span asp-validation-for="Email" class="text-danger small"></span>
+                    <span asp-validation-for="Email" class="text-danger d-block mt-1" style="font-size:0.92rem;"></span>
                 </div>
 
-                <div class="mb-3">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <label class="form-label small fw-semibold text-body-emphasis mb-0">Password</label>
-                    </div>
-                    <div class="input-group">
-                        <span class="input-group-text bg-body-tertiary border-end-0 text-muted"><i class="bi bi-lock"></i></span>
-                        <input asp-for="Password" type="password" class="form-control border-start-0 bg-body" placeholder="••••••••" id="pwdInput" autocomplete="current-password" required />
-                        <button class="btn btn-outline-secondary border-start-0" type="button" onclick="togglePwd()" title="Show/Hide Password">
+                <div class="mb-2">
+                    <label class="login-label" for="pwdInput">Password</label>
+                    <div class="input-group login-input-group">
+                        <span class="input-group-text"><i class="bi bi-lock-fill"></i></span>
+                        <input asp-for="Password" type="password" class="form-control" placeholder="Enter your password" id="pwdInput" autocomplete="current-password" required />
+                        <button class="login-pwd-toggle" type="button" onclick="togglePwd()" title="Show/Hide Password" aria-label="Show or hide password">
                             <i class="bi bi-eye" id="eyeIco"></i>
                         </button>
                     </div>
-                    <span asp-validation-for="Password" class="text-danger small"></span>
+                    <span asp-validation-for="Password" class="text-danger d-block mt-1" style="font-size:0.92rem;"></span>
                 </div>
 
-                <div class="mb-3 d-flex align-items-center justify-content-between">
-                    <div class="form-check">
-                        <input asp-for="RememberMe" type="checkbox" class="form-check-input" id="remember" />
-                        <label class="form-check-label small text-muted" for="remember">Keep me signed in</label>
-                    </div>
+                <div class="login-remember-wrap">
+                    <input asp-for="RememberMe" type="checkbox" class="form-check-input" id="remember" />
+                    <label class="form-check-label" for="remember">Keep me signed in</label>
                 </div>
 
-                <button type="submit" class="btn btn-saffron w-100 py-2 fw-bold shadow-sm rounded-pill mb-1">
+                <button type="submit" class="btn btn-saffron login-submit-btn" id="loginSubmitBtn">
                     <i class="bi bi-box-arrow-in-right me-2"></i>Sign In to POS
                 </button>
             </form>
@@ -143,13 +427,13 @@ function togglePwd() {
     }
 }
 
-function toggleTheme() {
-    const html = document.documentElement;
-    const current = html.getAttribute('data-bs-theme') || 'light';
-    const next = current === 'dark' ? 'light' : 'dark';
-    html.setAttribute('data-bs-theme', next);
-    localStorage.setItem('spTheme', next);
-}
+document.getElementById('loginForm')?.addEventListener('submit', function () {
+    const btn = document.getElementById('loginSubmitBtn');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Signing In...';
+    }
+});
 </script>
 </body>
 </html>

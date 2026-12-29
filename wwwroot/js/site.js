@@ -411,4 +411,374 @@ window.exportTableToCsv = function (tableSelector, filePrefix) {
             return origFetch.call(this, input, init);
         };
     })();
+
+    // ================= SHELL-PRESERVING INSTANT NAVIGATION (ZERO FLICKER PJAX) =================
+    (function () {
+        let trackDepth = 0;
+        let pjaxSwapping = false;
+        let pjaxDomReadyQueue = [];
+        const pageIntervals = new Set();
+        const pageListeners = [];
+        const loadedExternalScripts = new Set();
+        let activeAbortController = null;
+
+        // Track already-loaded external scripts
+        document.querySelectorAll('script[src]').forEach(s => {
+            try { loadedExternalScripts.add(new URL(s.src, window.location.origin).pathname); } catch { }
+        });
+
+        const origSetInterval = window.setInterval.bind(window);
+        const origClearInterval = window.clearInterval.bind(window);
+        const origDocAdd = Document.prototype.addEventListener;
+        const origWinAdd = Window.prototype.addEventListener;
+
+        window.setInterval = function () {
+            const id = origSetInterval.apply(window, arguments);
+            if (trackDepth > 0) pageIntervals.add(id);
+            return id;
+        };
+
+        window.clearInterval = function (id) {
+            pageIntervals.delete(id);
+            return origClearInterval(id);
+        };
+
+        Document.prototype.addEventListener = function (type, listener, options) {
+            if (type === 'DOMContentLoaded' && typeof listener === 'function') {
+                if (pjaxSwapping) {
+                    pjaxDomReadyQueue.push(listener);
+                    return;
+                }
+                if (trackDepth > 0) {
+                    const wrapped = function (ev) {
+                        trackDepth++;
+                        try { return listener.call(this, ev); } finally { trackDepth--; }
+                    };
+                    return origDocAdd.call(this, type, wrapped, options);
+                }
+            }
+            if (trackDepth > 0 && typeof listener === 'function') {
+                pageListeners.push({ target: this, type, listener, options });
+            }
+            return origDocAdd.call(this, type, listener, options);
+        };
+
+        Window.prototype.addEventListener = function (type, listener, options) {
+            if (trackDepth > 0 && typeof listener === 'function') {
+                pageListeners.push({ target: this, type, listener, options });
+            }
+            return origWinAdd.call(this, type, listener, options);
+        };
+
+        window.__spStartPageTrack = function () { trackDepth++; };
+        window.__spStopPageTrack = function () { if (trackDepth > 0) trackDepth--; };
+
+        function cleanupPreviousPage() {
+            pageIntervals.forEach(id => origClearInterval(id));
+            pageIntervals.clear();
+
+            while (pageListeners.length > 0) {
+                const item = pageListeners.pop();
+                try { item.target.removeEventListener(item.type, item.listener, item.options); } catch { }
+            }
+
+            // Close open Bootstrap modals, offcanvases, dropdowns & lingering backdrops
+            if (typeof bootstrap !== 'undefined') {
+                document.querySelectorAll('.modal.show').forEach(m => {
+                    try { bootstrap.Modal.getInstance(m)?.hide(); } catch { }
+                });
+                document.querySelectorAll('.offcanvas.show').forEach(o => {
+                    try { bootstrap.Offcanvas.getInstance(o)?.hide(); } catch { }
+                });
+                document.querySelectorAll('[data-bs-toggle="dropdown"].show').forEach(d => {
+                    try { bootstrap.Dropdown.getInstance(d)?.hide(); } catch { }
+                });
+            }
+            document.querySelectorAll('.modal-backdrop, .offcanvas-backdrop').forEach(b => b.remove());
+            document.body.classList.remove('modal-open');
+            document.body.style.removeProperty('overflow');
+            document.body.style.removeProperty('padding-right');
+
+            const flyout = document.getElementById('sidebarFlyout');
+            if (flyout) {
+                flyout.classList.remove('show');
+                flyout.setAttribute('aria-hidden', 'true');
+            }
+
+            if (window.innerWidth < 992) {
+                document.getElementById('sidebar')?.classList.remove('show');
+            }
+        }
+
+        function syncNavigationState(newDoc) {
+            // Sync topbar quick-nav active pill
+            const curPills = document.querySelectorAll('.topbar-quick-nav .topbar-nav-pill');
+            const newPills = newDoc.querySelectorAll('.topbar-quick-nav .topbar-nav-pill');
+            if (curPills.length === newPills.length) {
+                curPills.forEach((el, i) => {
+                    el.classList.toggle('active', newPills[i].classList.contains('active'));
+                });
+            }
+
+            // Sync sidebar rail icons active state
+            const curRail = document.querySelectorAll('#sidebarRailGroups .rail-group-btn');
+            const newRail = newDoc.querySelectorAll('#sidebarRailGroups .rail-group-btn');
+            if (curRail.length === newRail.length) {
+                curRail.forEach((el, i) => {
+                    el.classList.toggle('active', newRail[i].classList.contains('active'));
+                });
+            }
+
+            // Sync sidebar nav links active state
+            const curLinks = document.querySelectorAll('#sidebar .nav-link');
+            const newLinks = newDoc.querySelectorAll('#sidebar .nav-link');
+            if (curLinks.length === newLinks.length) {
+                curLinks.forEach((el, i) => {
+                    el.classList.toggle('active', newLinks[i].classList.contains('active'));
+                });
+            }
+
+            // Sync sidebar accordion groups
+            const curGroups = document.querySelectorAll('#sidebar .sidebar-group-collapse');
+            const newGroups = newDoc.querySelectorAll('#sidebar .sidebar-group-collapse');
+            if (curGroups.length === newGroups.length) {
+                curGroups.forEach((el, i) => {
+                    const shouldShow = newGroups[i].classList.contains('show');
+                    el.classList.toggle('show', shouldShow);
+                    const toggleBtn = document.querySelector(`#sidebar [data-bs-target="#${el.id}"]`);
+                    if (toggleBtn) {
+                        toggleBtn.classList.toggle('collapsed', !shouldShow);
+                        toggleBtn.setAttribute('aria-expanded', shouldShow ? 'true' : 'false');
+                    }
+                });
+            }
+        }
+
+        function swapHeadStyles(newDoc) {
+            const marker = document.head.querySelector('meta[name="sp-layout-head-end"]');
+            const newMarker = newDoc.head.querySelector('meta[name="sp-layout-head-end"]');
+            if (!marker || !newMarker) return;
+
+            while (marker.nextSibling) {
+                marker.nextSibling.remove();
+            }
+            let node = newMarker.nextSibling;
+            while (node) {
+                const next = node.nextSibling;
+                if (node.nodeType === 1 && (node.tagName === 'STYLE' || node.tagName === 'LINK')) {
+                    document.head.appendChild(document.importNode(node, true));
+                }
+                node = next;
+            }
+        }
+
+        function loadExternalScript(src) {
+            return new Promise((resolve, reject) => {
+                let pathKey = src;
+                try { pathKey = new URL(src, window.location.origin).pathname; } catch { }
+                if (loadedExternalScripts.has(pathKey)) {
+                    resolve();
+                    return;
+                }
+                const s = document.createElement('script');
+                s.src = src;
+                s.onload = () => { loadedExternalScripts.add(pathKey); resolve(); };
+                s.onerror = () => reject(new Error('Failed to load script: ' + src));
+                document.head.appendChild(s);
+            });
+        }
+
+        function extractTopLevelFunctionNames(code) {
+            // Find function / async function declarations so inline onclick="..." handlers stay bound on window
+            const names = new Set();
+            const re = /(?:^|[;\r\n{]\s*)(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/g;
+            let m;
+            while ((m = re.exec(code)) !== null) {
+                names.add(m[1]);
+            }
+            return Array.from(names);
+        }
+
+        async function executePageScripts(scriptNodes) {
+            const externalSrcs = [];
+            const inlineChunks = [];
+
+            scriptNodes.forEach(s => {
+                const t = (s.getAttribute('type') || '').trim().toLowerCase();
+                if (t && t !== 'text/javascript' && t !== 'application/javascript') return;
+                const src = s.getAttribute('src');
+                if (src) {
+                    externalSrcs.push(src);
+                } else if (s.textContent && s.textContent.trim()) {
+                    inlineChunks.push(s.textContent);
+                }
+            });
+
+            for (const src of externalSrcs) {
+                await loadExternalScript(src);
+            }
+
+            if (inlineChunks.length === 0) return;
+
+            const combined = inlineChunks.join('\n;\n');
+            const fnNames = extractTopLevelFunctionNames(combined);
+            const exportsCode = fnNames.map(n => `try { if (typeof ${n} === 'function') window.${n} = ${n}; } catch {}`).join('\n');
+            const wrapped = `(function(){\n${combined}\n;\n${exportsCode}\n})();`;
+
+            pjaxDomReadyQueue = [];
+            pjaxSwapping = true;
+            trackDepth++;
+            try {
+                (0, eval)(wrapped);
+                while (pjaxDomReadyQueue.length > 0) {
+                    const cb = pjaxDomReadyQueue.shift();
+                    try { cb.call(document, new Event('DOMContentLoaded')); } catch (err) { console.error('[PJAX DOMReady]', err); }
+                }
+            } finally {
+                trackDepth--;
+                pjaxSwapping = false;
+                pjaxDomReadyQueue = [];
+            }
+        }
+
+        function reinitUniversalWidgets(container) {
+            if (!container) return;
+            container.querySelectorAll('table.table').forEach(tbl => {
+                if (tbl.id === 'itemsTable' || tbl.closest('.modal') || tbl.classList.contains('table-borderless')) return;
+                window.initTablePagination && window.initTablePagination(tbl, 10);
+            });
+            container.querySelectorAll('[data-paginate-grid]').forEach(grid => {
+                const sz = parseInt(grid.getAttribute('data-paginate-grid'), 10) || 6;
+                window.initGridPagination && window.initGridPagination(grid, sz);
+            });
+            container.querySelectorAll('.alert.alert-dismissible.show').forEach(al => {
+                setTimeout(() => {
+                    if (!al.isConnected) return;
+                    al.style.transition = 'opacity 0.3s ease';
+                    al.style.opacity = '0';
+                    setTimeout(() => al.remove(), 300);
+                }, 4000);
+            });
+        }
+
+        function shouldInterceptLink(a) {
+            if (!a || !a.href) return false;
+            if (a.target && a.target !== '_self') return false;
+            if (a.hasAttribute('download') || a.hasAttribute('data-no-pjax')) return false;
+            const rawHref = a.getAttribute('href') || '';
+            if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:') || rawHref.startsWith('mailto:') || rawHref.startsWith('tel:')) return false;
+
+            let url;
+            try { url = new URL(a.href, window.location.origin); } catch { return false; }
+            if (url.origin !== window.location.origin) return false;
+
+            const pathLower = url.pathname.toLowerCase();
+            if (pathLower.startsWith('/account/') || pathLower.startsWith('/qrorder/') || pathLower.includes('export') || pathLower.includes('print')) {
+                return false;
+            }
+            return true;
+        }
+
+        async function navigatePjax(urlStr, pushHistory) {
+            const pageContent = document.querySelector('.page-content');
+            if (!pageContent) {
+                window.location.href = urlStr;
+                return;
+            }
+
+            if (activeAbortController) {
+                try { activeAbortController.abort(); } catch { }
+            }
+            const controller = new AbortController();
+            activeAbortController = controller;
+
+            try {
+                const resp = await window.fetch(urlStr, {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                    headers: { 'X-Requested-With': 'SP-PJAX' },
+                    signal: controller.signal
+                });
+
+                if (activeAbortController !== controller) return;
+
+                const contentType = (resp.headers.get('content-type') || '').toLowerCase();
+                if (!resp.ok || !contentType.includes('text/html')) {
+                    window.location.href = urlStr;
+                    return;
+                }
+
+                const finalUrl = resp.url || urlStr;
+                const finalPath = new URL(finalUrl, window.location.origin).pathname.toLowerCase();
+                if (finalPath.startsWith('/account/')) {
+                    window.location.href = finalUrl;
+                    return;
+                }
+
+                const html = await resp.text();
+                if (activeAbortController !== controller) return;
+
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const newContent = doc.querySelector('.page-content');
+                if (!newContent) {
+                    window.location.href = finalUrl;
+                    return;
+                }
+
+                // Collect scripts from inside new .page-content and #pjaxPageScripts
+                const pageScripts = [
+                    ...Array.from(newContent.querySelectorAll('script')),
+                    ...Array.from(doc.querySelectorAll('#pjaxPageScripts script'))
+                ];
+                newContent.querySelectorAll('script').forEach(s => s.remove());
+
+                cleanupPreviousPage();
+
+                // Atomic DOM swap (sidebar & topbar remain 100% untouched!)
+                document.title = doc.title || document.title;
+                const newTitle = doc.querySelector('.topbar-title');
+                const curTitle = document.querySelector('.topbar-title');
+                if (newTitle && curTitle) curTitle.textContent = newTitle.textContent;
+
+                syncNavigationState(doc);
+                swapHeadStyles(doc);
+
+                const newCsrf = doc.getElementById('globalCsrfForm');
+                const curCsrf = document.getElementById('globalCsrfForm');
+                if (newCsrf && curCsrf) curCsrf.innerHTML = newCsrf.innerHTML;
+
+                pageContent.innerHTML = newContent.innerHTML;
+
+                if (pushHistory) {
+                    history.pushState({ spPjax: true, url: finalUrl }, '', finalUrl);
+                }
+
+                window.scrollTo(0, 0);
+
+                await executePageScripts(pageScripts);
+                reinitUniversalWidgets(pageContent);
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;
+                console.error('[PJAX fallback]', err);
+                window.location.href = urlStr;
+            }
+        }
+
+        // Only enable PJAX inside the authenticated app shell
+        if (document.getElementById('sidebar') && document.querySelector('.page-content')) {
+            history.replaceState({ spPjax: true, url: window.location.href }, '', window.location.href);
+
+            document.addEventListener('click', function (e) {
+                if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                const a = e.target.closest('a[href]');
+                if (!shouldInterceptLink(a)) return;
+                e.preventDefault();
+                navigatePjax(a.href, true);
+            });
+
+            window.addEventListener('popstate', function () {
+                navigatePjax(window.location.href, false);
+            });
+        }
+    })();
 })();

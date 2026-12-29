@@ -125,6 +125,14 @@ app.UseSwaggerUI(c =>
 app.UseAuthentication();
 app.UseSession();
 app.UseAuthorization();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        // Cache static CSS/JS/fonts/images in browser memory so module switching never re-validates or flickers
+        ctx.Context.Response.Headers["Cache-Control"] = "public, max-age=604800";
+    }
+});
 app.MapStaticAssets();
 
 app.MapControllerRoute(
