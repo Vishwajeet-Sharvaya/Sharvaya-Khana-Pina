@@ -735,7 +735,7 @@
         });
     })();
 
-    // Auto-refresh live dashboard every 60s
-    setTimeout(() => location.reload(), 60000);
+    // Auto-refresh live dashboard every 60s smoothly without flickering
+    setTimeout(() => { if (window.spSoftReload) window.spSoftReload(); else location.reload(); }, 60000);
 </script>
 }

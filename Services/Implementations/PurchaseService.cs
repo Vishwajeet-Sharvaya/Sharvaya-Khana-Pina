@@ -924,33 +924,110 @@ namespace SharvayaPetPooja.Services.Implementations
 
         public async Task<ServiceResponse<int>> CreateSupplierAsync(int outletId, Supplier supplier)
         {
+            return await SaveSupplierAsync(outletId, supplier);
+        }
+
+        public async Task<ServiceResponse<int>> SaveSupplierAsync(int outletId, Supplier supplier)
+        {
             if (supplier == null || string.IsNullOrWhiteSpace(supplier.Name))
-                return ServiceResponse<int>.Fail("Supplier name is required.");
+                return ServiceResponse<int>.Fail("Vendor name is required.");
+
+            string name = supplier.Name.Trim();
+            string? phone = string.IsNullOrWhiteSpace(supplier.Phone) ? null : supplier.Phone.Trim();
+            string? email = string.IsNullOrWhiteSpace(supplier.Email) ? null : supplier.Email.Trim();
+            string? gst = string.IsNullOrWhiteSpace(supplier.GSTNumber) ? null : supplier.GSTNumber.Trim().ToUpperInvariant();
+            string? address = string.IsNullOrWhiteSpace(supplier.Address) ? null : supplier.Address.Trim();
 
             try
             {
                 using var conn = _db.GetConnection();
                 await conn.OpenAsync();
 
-                using var cmd = new SqlCommand(@"
-                    INSERT INTO MST_Supplier (OutletId, Name, Phone, Email, GSTNumber, Address)
-                    VALUES (@OId, @N, @P, @E, @GST, @Addr);
-                    SELECT SCOPE_IDENTITY();", conn);
+                // Duplicate vendor name guard within outlet
+                using (var dupCmd = new SqlCommand(
+                    "SELECT COUNT(1) FROM MST_Supplier WHERE OutletId = @OId AND LOWER(Name) = LOWER(@N) AND SupplierId <> @Id", conn))
+                {
+                    dupCmd.Parameters.AddWithValue("@OId", outletId);
+                    dupCmd.Parameters.AddWithValue("@N", name);
+                    dupCmd.Parameters.AddWithValue("@Id", supplier.SupplierId);
+                    if (Convert.ToInt32(await dupCmd.ExecuteScalarAsync()) > 0)
+                        return ServiceResponse<int>.Fail($"Vendor '{name}' already exists.");
+                }
 
-                cmd.Parameters.AddWithValue("@OId", outletId);
-                cmd.Parameters.AddWithValue("@N", supplier.Name.Trim());
-                cmd.Parameters.AddWithValue("@P", (object?)supplier.Phone ?? DBNull.Value);
-                cmd.Parameters.AddWithValue("@E", (object?)supplier.Email ?? DBNull.Value);
-                cmd.Parameters.AddWithValue("@GST", (object?)supplier.GSTNumber ?? DBNull.Value);
-                cmd.Parameters.AddWithValue("@Addr", (object?)supplier.Address ?? DBNull.Value);
+                if (supplier.SupplierId > 0)
+                {
+                    using var updCmd = new SqlCommand(@"
+                        UPDATE MST_Supplier
+                        SET Name = @N, Phone = @P, Email = @E, GSTNumber = @GST, Address = @Addr
+                        WHERE SupplierId = @Id AND OutletId = @OId", conn);
+                    updCmd.Parameters.AddWithValue("@Id", supplier.SupplierId);
+                    updCmd.Parameters.AddWithValue("@OId", outletId);
+                    updCmd.Parameters.AddWithValue("@N", name);
+                    updCmd.Parameters.AddWithValue("@P", (object?)phone ?? DBNull.Value);
+                    updCmd.Parameters.AddWithValue("@E", (object?)email ?? DBNull.Value);
+                    updCmd.Parameters.AddWithValue("@GST", (object?)gst ?? DBNull.Value);
+                    updCmd.Parameters.AddWithValue("@Addr", (object?)address ?? DBNull.Value);
 
-                var idScalar = await cmd.ExecuteScalarAsync();
-                int id = Convert.ToInt32(idScalar);
-                return ServiceResponse<int>.Ok(id, $"Supplier '{supplier.Name}' added successfully.");
+                    int affected = await updCmd.ExecuteNonQueryAsync();
+                    if (affected == 0)
+                        return ServiceResponse<int>.Fail("Vendor not found for this outlet.");
+
+                    return ServiceResponse<int>.Ok(supplier.SupplierId, $"Vendor '{name}' updated successfully.");
+                }
+                else
+                {
+                    using var insCmd = new SqlCommand(@"
+                        INSERT INTO MST_Supplier (OutletId, Name, Phone, Email, GSTNumber, Address)
+                        VALUES (@OId, @N, @P, @E, @GST, @Addr);
+                        SELECT SCOPE_IDENTITY();", conn);
+
+                    insCmd.Parameters.AddWithValue("@OId", outletId);
+                    insCmd.Parameters.AddWithValue("@N", name);
+                    insCmd.Parameters.AddWithValue("@P", (object?)phone ?? DBNull.Value);
+                    insCmd.Parameters.AddWithValue("@E", (object?)email ?? DBNull.Value);
+                    insCmd.Parameters.AddWithValue("@GST", (object?)gst ?? DBNull.Value);
+                    insCmd.Parameters.AddWithValue("@Addr", (object?)address ?? DBNull.Value);
+
+                    int id = Convert.ToInt32(await insCmd.ExecuteScalarAsync());
+                    return ServiceResponse<int>.Ok(id, $"Vendor '{name}' added successfully.");
+                }
             }
             catch (Exception ex)
             {
-                return ServiceResponse<int>.Fail($"Failed to create supplier: {ex.Message}");
+                return ServiceResponse<int>.Fail($"Failed to save vendor: {ex.Message}");
+            }
+        }
+
+        public async Task<ServiceResponse<bool>> DeleteSupplierAsync(int outletId, int supplierId)
+        {
+            try
+            {
+                using var conn = _db.GetConnection();
+                await conn.OpenAsync();
+
+                using (var chkCmd = new SqlCommand(
+                    "SELECT COUNT(1) FROM PurchaseOrders WHERE OutletId = @OId AND SupplierId = @Id", conn))
+                {
+                    chkCmd.Parameters.AddWithValue("@OId", outletId);
+                    chkCmd.Parameters.AddWithValue("@Id", supplierId);
+                    int poCount = Convert.ToInt32(await chkCmd.ExecuteScalarAsync());
+                    if (poCount > 0)
+                        return ServiceResponse<bool>.Fail($"Cannot delete vendor because {poCount} purchase bill(s) are linked to it.");
+                }
+
+                using var delCmd = new SqlCommand(
+                    "DELETE FROM MST_Supplier WHERE SupplierId = @Id AND OutletId = @OId", conn);
+                delCmd.Parameters.AddWithValue("@Id", supplierId);
+                delCmd.Parameters.AddWithValue("@OId", outletId);
+                int affected = await delCmd.ExecuteNonQueryAsync();
+                if (affected == 0)
+                    return ServiceResponse<bool>.Fail("Vendor not found.");
+
+                return ServiceResponse<bool>.Ok(true, "Vendor deleted successfully.");
+            }
+            catch (Exception ex)
+            {
+                return ServiceResponse<bool>.Fail($"Failed to delete vendor: {ex.Message}");
             }
         }
 

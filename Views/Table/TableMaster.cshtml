@@ -1,0 +1,372 @@
+@model List<SharvayaPetPooja.Models.RestaurantTable>
+@{
+    ViewData["Title"] = "Table Master";
+    var areas = ViewBag.FloorAreas as List<(int AreaId, string AreaName)> ?? new List<(int, string)>();
+    var search = ViewBag.Search as string ?? "";
+    var selectedArea = ViewBag.SelectedArea as string ?? "";
+    int totalTables = ViewBag.TotalTables ?? Model.Count;
+    int totalAreas = ViewBag.TotalAreas ?? areas.Count;
+    int totalSeats = ViewBag.TotalSeats ?? Model.Sum(t => t.Capacity);
+    int freeTables = ViewBag.FreeTables ?? 0;
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h5 class="fw-bold mb-0"><i class="bi bi-grid-3x3-gap-fill text-saffron me-2"></i>Table Master (Dining Tables &amp; Floor Areas)</h5>
+        <small class="text-muted">Configure dining tables, seating capacities, and floor sections (Main Hall, Private Room, Terrace)</small>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a asp-controller="Table" asp-action="Index" class="btn btn-outline-secondary rounded-pill px-3 fw-semibold shadow-sm">
+            <i class="bi bi-grid-3x3 text-saffron me-1"></i>Live Floor View
+        </a>
+        <a asp-controller="QrManagement" asp-action="Index" class="btn btn-outline-secondary rounded-pill px-3 fw-semibold shadow-sm">
+            <i class="bi bi-qr-code-scan me-1"></i>Table QRs
+        </a>
+        <button type="button" class="btn btn-saffron rounded-pill px-4 fw-bold shadow-sm" onclick="openCreateTableMasterModal()">
+            <i class="bi bi-plus-circle me-1"></i>Add New Table
+        </button>
+    </div>
+</div>
+
+<!-- KPI Summary Cards -->
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon saffron"><i class="bi bi-grid-3x3-gap-fill"></i></div>
+            <div>
+                <div class="stat-label">Total Tables</div>
+                <div class="stat-value">@totalTables</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon blue"><i class="bi bi-geo-alt-fill"></i></div>
+            <div>
+                <div class="stat-label">Floor Areas</div>
+                <div class="stat-value">@totalAreas</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon gold"><i class="bi bi-people-fill"></i></div>
+            <div>
+                <div class="stat-label">Total Capacity</div>
+                <div class="stat-value">@totalSeats <span class="fs-6 fw-normal text-muted">pax</span></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon green"><i class="bi bi-check-circle-fill"></i></div>
+            <div>
+                <div class="stat-label">Free Now</div>
+                <div class="stat-value">@freeTables</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body p-3">
+        <form method="get" asp-action="TableMaster" class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <div class="input-group">
+                    <span class="input-group-text bg-body-tertiary border-end-0"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" name="search" value="@search" class="form-control border-start-0" placeholder="Search table number, floor area, status..." />
+                </div>
+            </div>
+            <div class="col-md-4">
+                <select name="area" class="form-select">
+                    <option value="">All Floor Areas</option>
+                    @foreach (var a in areas)
+                    {
+                        <option value="@a.AreaName" selected="@(string.Equals(selectedArea, a.AreaName, StringComparison.OrdinalIgnoreCase))">@a.AreaName</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2 justify-content-md-end">
+                <button type="submit" class="btn btn-outline-secondary px-3 flex-grow-1 flex-md-grow-0">
+                    <i class="bi bi-funnel me-1"></i>Apply
+                </button>
+                <a asp-action="TableMaster" class="btn btn-outline-danger px-3" title="Reset Filters">
+                    <i class="bi bi-x-lg"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Table Master List -->
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        @if (Model.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="tableMasterTable">
+                    <thead>
+                        <tr>
+                            <th>Table #</th>
+                            <th>Floor Area</th>
+                            <th class="text-center">Capacity</th>
+                            <th>Live Status</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var t in Model)
+                        {
+                            var statusBadge = t.Status switch
+                            {
+                                "Occupied" => "bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25",
+                                "Reserved" => "bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25",
+                                "Cleaning" => "bg-warning bg-opacity-15 text-warning-emphasis border border-warning border-opacity-25",
+                                _ => "bg-success bg-opacity-10 text-success border border-success border-opacity-25"
+                            };
+                            <tr id="tbl-master-row-@t.TableId">
+                                <td>
+                                    <span class="badge bg-body-secondary text-body border fw-bold px-3 py-1 fs-6">@t.TableNumber</span>
+                                </td>
+                                <td>
+                                    <span class="fw-semibold text-body-emphasis"><i class="bi bi-geo-alt text-saffron me-1"></i>@t.AreaName</span>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge rounded-pill bg-body-tertiary text-body border px-3 py-1">
+                                        <i class="bi bi-people me-1"></i>@t.Capacity seats
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge rounded-pill px-3 py-1 fw-semibold @statusBadge">@t.Status</span>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 me-1"
+                                            title="Edit Table"
+                                            data-id="@t.TableId"
+                                            data-number="@t.TableNumber"
+                                            data-capacity="@t.Capacity"
+                                            data-area-id="@t.AreaId"
+                                            onclick="openEditTableMasterModal(this)">
+                                        <i class="bi bi-pencil-square"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2"
+                                            title="@(t.Status == "Occupied" ? "Cannot delete an occupied table" : "Delete Table")"
+                                            @(t.Status == "Occupied" ? "disabled" : "")
+                                            data-id="@t.TableId"
+                                            data-number="@t.TableNumber"
+                                            onclick="deleteTableMaster(this)">
+                                        <i class="bi bi-trash3"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-grid-3x3-gap fs-1 opacity-25 d-block mb-2"></i>
+                <div class="fw-semibold">No tables found</div>
+                <div class="small mb-3">Add your dining tables and floor sections to start seating guests.</div>
+                <button type="button" class="btn btn-saffron rounded-pill px-4 fw-bold" onclick="openCreateTableMasterModal()">
+                    <i class="bi bi-plus-circle me-1"></i>Add New Table
+                </button>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Add / Edit Table Modal -->
+<div class="modal fade" id="tableMasterModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header py-3 border-bottom">
+                <h6 class="modal-title fw-bold d-flex align-items-center gap-2 mb-0" id="tableMasterModalTitle">
+                    <i class="bi bi-plus-circle-fill text-saffron"></i><span>Add New Table</span>
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div id="tableMasterModalErr" class="alert alert-danger py-2 px-3 small d-none mb-3"></div>
+                <input type="hidden" id="tmTableId" value="0" />
+
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-7">
+                        <label class="form-label small fw-semibold" for="tmTableNumber">Table Number / Name <span class="text-danger">*</span></label>
+                        <input type="text" id="tmTableNumber" class="form-control" placeholder="e.g. T9, PR3, TR4" maxlength="20" required />
+                    </div>
+                    <div class="col-sm-5">
+                        <label class="form-label small fw-semibold" for="tmCapacity">Seating Capacity <span class="text-danger">*</span></label>
+                        <input type="number" id="tmCapacity" class="form-control" min="1" max="50" value="4" required />
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold" for="tmAreaId">Floor Area</label>
+                    <select id="tmAreaId" class="form-select" onchange="toggleNewAreaInput()">
+                        @foreach (var a in areas)
+                        {
+                            <option value="@a.AreaId">@a.AreaName</option>
+                        }
+                        <option value="0">+ Create New Floor Area...</option>
+                    </select>
+                </div>
+
+                <div class="mb-1 d-none" id="tmNewAreaWrap">
+                    <label class="form-label small fw-semibold" for="tmNewAreaName">New Floor Area Name <span class="text-danger">*</span></label>
+                    <input type="text" id="tmNewAreaName" class="form-control" placeholder="e.g. Rooftop Lounge, Garden Deck" maxlength="50" />
+                </div>
+            </div>
+            <div class="modal-footer border-top py-2 px-4">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" id="btnSaveTableMaster" class="btn btn-saffron rounded-pill px-4 fw-bold" onclick="saveTableMaster()">
+                    <i class="bi bi-check2-circle me-1"></i>Save Table
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    function toggleNewAreaInput() {
+        const sel = document.getElementById('tmAreaId');
+        const wrap = document.getElementById('tmNewAreaWrap');
+        if (!sel || !wrap) return;
+        const isNew = sel.value === '0';
+        wrap.classList.toggle('d-none', !isNew);
+        if (isNew) document.getElementById('tmNewAreaName')?.focus();
+    }
+
+    function openCreateTableMasterModal() {
+        document.getElementById('tmTableId').value = '0';
+        document.getElementById('tmTableNumber').value = '';
+        document.getElementById('tmCapacity').value = '4';
+        const areaSel = document.getElementById('tmAreaId');
+        if (areaSel && areaSel.options.length > 0) areaSel.selectedIndex = 0;
+        document.getElementById('tmNewAreaName').value = '';
+        toggleNewAreaInput();
+        document.getElementById('tableMasterModalTitle').innerHTML = '<i class="bi bi-plus-circle-fill text-saffron"></i><span>Add New Table</span>';
+        document.getElementById('tableMasterModalErr').classList.add('d-none');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('tableMasterModal')).show();
+        setTimeout(() => document.getElementById('tmTableNumber')?.focus(), 180);
+    }
+
+    function openEditTableMasterModal(btn) {
+        document.getElementById('tmTableId').value = btn.getAttribute('data-id') || '0';
+        document.getElementById('tmTableNumber').value = btn.getAttribute('data-number') || '';
+        document.getElementById('tmCapacity').value = btn.getAttribute('data-capacity') || '4';
+        const areaSel = document.getElementById('tmAreaId');
+        if (areaSel) areaSel.value = btn.getAttribute('data-area-id') || '0';
+        document.getElementById('tmNewAreaName').value = '';
+        toggleNewAreaInput();
+        document.getElementById('tableMasterModalTitle').innerHTML = '<i class="bi bi-pencil-square text-saffron"></i><span>Edit Table</span>';
+        document.getElementById('tableMasterModalErr').classList.add('d-none');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('tableMasterModal')).show();
+        setTimeout(() => document.getElementById('tmTableNumber')?.focus(), 180);
+    }
+
+    async function saveTableMaster() {
+        const errBox = document.getElementById('tableMasterModalErr');
+        errBox.classList.add('d-none');
+
+        const tableNumber = document.getElementById('tmTableNumber').value.trim();
+        const capacity = parseInt(document.getElementById('tmCapacity').value || '4', 10) || 4;
+        const areaVal = parseInt(document.getElementById('tmAreaId').value || '0', 10) || 0;
+        const newAreaName = document.getElementById('tmNewAreaName').value.trim();
+
+        if (!tableNumber) {
+            errBox.textContent = 'Please enter a table number (e.g. T9).';
+            errBox.classList.remove('d-none');
+            document.getElementById('tmTableNumber').focus();
+            return;
+        }
+        if (areaVal === 0 && !newAreaName) {
+            errBox.textContent = 'Please enter the new floor area name.';
+            errBox.classList.remove('d-none');
+            document.getElementById('tmNewAreaName').focus();
+            return;
+        }
+
+        const btn = document.getElementById('btnSaveTableMaster');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving...';
+
+        const payload = {
+            tableId: parseInt(document.getElementById('tmTableId').value || '0', 10) || 0,
+            tableNumber,
+            capacity,
+            areaId: areaVal > 0 ? areaVal : null,
+            newAreaName: areaVal === 0 ? newAreaName : null
+        };
+
+        try {
+            const res = await fetch('/Table/SaveTableMaster', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (data.success) {
+                bootstrap.Modal.getInstance(document.getElementById('tableMasterModal'))?.hide();
+                if (typeof window.showPosToast === 'function') {
+                    window.showPosToast(data.message || 'Table saved.', 'success', null, 'Table Saved');
+                }
+                if (typeof window.spSoftReload === 'function') window.spSoftReload();
+                else window.location.reload();
+                return;
+            } else {
+                errBox.textContent = data.message || 'Could not save table.';
+                errBox.classList.remove('d-none');
+            }
+        } catch (e) {
+            errBox.textContent = 'Network error: ' + e.message;
+            errBox.classList.remove('d-none');
+        }
+
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Save Table';
+    }
+
+    function deleteTableMaster(btn) {
+        const id = btn.getAttribute('data-id');
+        const num = btn.getAttribute('data-number') || 'this table';
+        const modalEl = document.getElementById('posConfirmModal');
+
+        const doDelete = async () => {
+            try {
+                const res = await fetch('/Table/DeleteTableMaster?id=' + encodeURIComponent(id), { method: 'POST' });
+                const data = await res.json();
+                if (data.success) {
+                    if (typeof window.showPosToast === 'function') {
+                        window.showPosToast(data.message || 'Table deleted.', 'success', null, 'Deleted');
+                    }
+                    if (typeof window.spSoftReload === 'function') window.spSoftReload();
+                    else window.location.reload();
+                } else if (typeof window.showPosToast === 'function') {
+                    window.showPosToast(data.message || 'Could not delete table.', 'danger');
+                }
+            } catch {
+                if (typeof window.showPosToast === 'function') window.showPosToast('Network error while deleting table.', 'danger');
+            }
+        };
+
+        if (!modalEl || typeof bootstrap === 'undefined') {
+            if (confirm(`Delete Table ${num}?`)) doDelete();
+            return;
+        }
+        document.getElementById('posConfirmMessage').textContent = `Are you sure you want to delete Table ${num}?`;
+        const okBtn = document.getElementById('posConfirmOkBtn');
+        okBtn.className = 'btn rounded-pill px-4 fw-bold btn-danger';
+        okBtn.textContent = 'Delete';
+        okBtn.onclick = function () {
+            bootstrap.Modal.getInstance(modalEl)?.hide();
+            doDelete();
+        };
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+</script>
+}

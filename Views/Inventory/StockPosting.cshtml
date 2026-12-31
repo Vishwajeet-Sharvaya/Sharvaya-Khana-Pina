@@ -690,7 +690,7 @@ async function submitStockVoucher() {
         const data = await res.json();
         if (data.success) {
             showInlineValidation('spFeedback', data.message, null, 'success');
-            setTimeout(() => window.location.reload(), 800);
+            setTimeout(() => window.spSoftReload ? window.spSoftReload() : window.location.reload(), 650);
             return;
         } else {
             showInlineValidation('spFeedback', data.message || 'Stock posting failed.');

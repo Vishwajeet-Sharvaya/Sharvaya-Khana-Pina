@@ -32,6 +32,13 @@ namespace SharvayaPetPooja.Controllers
             return RedirectToAction("Index");
         }
 
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveCustomer([FromBody] Customer model)
+        {
+            var res = await _customerService.SaveCustomerAsync(GetOutletId(), model);
+            return Json(new { success = res.Success, customerId = res.CustomerId, message = res.Message });
+        }
+
         [HttpGet]
         public async Task<IActionResult> SearchJson(string? q)
         {

@@ -48,6 +48,66 @@ namespace SharvayaPetPooja.Services.Implementations
             });
         }
 
+        public async Task<(bool Success, string Message, int CustomerId)> SaveCustomerAsync(int outletId, Customer model)
+        {
+            if (model == null || string.IsNullOrWhiteSpace(model.Name))
+                return (false, "Customer name is required.", 0);
+
+            string name = model.Name.Trim();
+            string? phone = string.IsNullOrWhiteSpace(model.Phone) ? null : model.Phone.Trim();
+            string? email = string.IsNullOrWhiteSpace(model.Email) ? null : model.Email.Trim();
+
+            try
+            {
+                using var conn = _db.GetConnection();
+                await conn.OpenAsync();
+
+                if (!string.IsNullOrEmpty(phone))
+                {
+                    using var dupCmd = new SqlCommand(
+                        "SELECT COUNT(1) FROM dbo.MST_Customer WHERE OutletId = @OId AND Phone = @Ph AND CustomerId <> @Id", conn);
+                    dupCmd.Parameters.AddWithValue("@OId", outletId);
+                    dupCmd.Parameters.AddWithValue("@Ph", phone);
+                    dupCmd.Parameters.AddWithValue("@Id", model.CustomerId);
+                    if (Convert.ToInt32(await dupCmd.ExecuteScalarAsync()) > 0)
+                        return (false, $"Another customer already uses mobile number '{phone}'.", 0);
+                }
+
+                if (model.CustomerId > 0)
+                {
+                    using var updCmd = new SqlCommand(@"
+                        UPDATE dbo.MST_Customer
+                        SET Name = @Name, Phone = @Phone, Email = @Email, DOB = @DOB, Anniversary = @Anniversary
+                        WHERE CustomerId = @Id AND OutletId = @OId", conn);
+                    updCmd.Parameters.AddWithValue("@Id", model.CustomerId);
+                    updCmd.Parameters.AddWithValue("@OId", outletId);
+                    updCmd.Parameters.AddWithValue("@Name", name);
+                    updCmd.Parameters.AddWithValue("@Phone", (object?)phone ?? DBNull.Value);
+                    updCmd.Parameters.AddWithValue("@Email", (object?)email ?? DBNull.Value);
+                    updCmd.Parameters.AddWithValue("@DOB", (object?)model.DOB ?? DBNull.Value);
+                    updCmd.Parameters.AddWithValue("@Anniversary", (object?)model.Anniversary ?? DBNull.Value);
+
+                    int affected = await updCmd.ExecuteNonQueryAsync();
+                    if (affected == 0)
+                        return (false, "Customer record not found.", 0);
+
+                    return (true, $"Customer '{name}' updated successfully.", model.CustomerId);
+                }
+                else
+                {
+                    model.Name = name;
+                    model.Phone = phone;
+                    model.Email = email;
+                    int newId = await CreateCustomerAsync(outletId, model);
+                    return (true, $"Customer '{name}' added successfully.", newId);
+                }
+            }
+            catch (Exception ex)
+            {
+                return (false, "Failed to save customer: " + ex.Message, 0);
+            }
+        }
+
         public Task<List<object>> SearchQuickAsync(int outletId, string? query)
         {
             return _db.QuerySpAsync<object>("dbo.sp_Customer_SearchQuick", r => new

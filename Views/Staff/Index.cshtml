@@ -134,6 +134,19 @@
                                             </span>
                                         }
 
+                                        <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 rounded-pill" style="font-size:0.72rem;"
+                                                title="Edit Employee"
+                                                data-id="@e.EmpId"
+                                                data-name="@e.Name"
+                                                data-role-id="@(e.RoleId ?? 0)"
+                                                data-phone="@(e.Phone ?? "")"
+                                                data-email="@(e.Email ?? "")"
+                                                data-salary="@e.Salary.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
+                                                data-joindate="@(e.JoinDate?.ToString("yyyy-MM-dd") ?? "")"
+                                                onclick="openEditStaffModal(this)">
+                                            <i class="bi bi-pencil-square me-1"></i>Edit
+                                        </button>
+
                                         <form asp-action="ToggleStatus" method="post" class="d-inline">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="empId" value="@e.EmpId" />
@@ -164,3 +177,146 @@
         }
     </div>
 </div>
+
+<!-- Edit Staff Modal -->
+<div class="modal fade" id="editStaffModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header py-3 border-bottom">
+                <h6 class="modal-title fw-bold d-flex align-items-center gap-2 mb-0">
+                    <i class="bi bi-pencil-square text-saffron"></i><span>Edit Employee</span>
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div id="editStaffErr" class="alert alert-danger py-2 px-3 small d-none mb-3"></div>
+                <input type="hidden" id="esEmpId" value="0" />
+
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold" for="esName">Full Name <span class="text-danger">*</span></label>
+                    <input type="text" id="esName" class="form-control" placeholder="Employee full name" required />
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold" for="esRoleId">Role</label>
+                        <select id="esRoleId" class="form-select">
+                            <option value="0">— Select Role —</option>
+                            @foreach (var r in roles)
+                            {
+                                <option value="@r.Id">@r.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold" for="esSalary">Monthly Salary (₹)</label>
+                        <input type="number" id="esSalary" class="form-control" min="0" step="100" value="0" />
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold" for="esPhone">Mobile Number</label>
+                        <input type="tel" id="esPhone" class="form-control" placeholder="e.g. 9876543210" maxlength="20" />
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold" for="esEmail">Email</label>
+                        <input type="email" id="esEmail" class="form-control" placeholder="staff@sharvaya.com" />
+                    </div>
+                </div>
+
+                <div class="mb-1">
+                    <label class="form-label small fw-semibold" for="esJoinDate">Joining Date</label>
+                    <input type="date" id="esJoinDate" class="form-control" />
+                </div>
+            </div>
+            <div class="modal-footer border-top py-2 px-4">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" id="btnSaveStaffEdit" class="btn btn-saffron rounded-pill px-4 fw-bold" onclick="saveStaffEdit()">
+                    <i class="bi bi-check2-circle me-1"></i>Save Changes
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    function openEditStaffModal(btn) {
+        document.getElementById('esEmpId').value = btn.getAttribute('data-id') || '0';
+        document.getElementById('esName').value = btn.getAttribute('data-name') || '';
+        document.getElementById('esRoleId').value = btn.getAttribute('data-role-id') || '0';
+        document.getElementById('esPhone').value = btn.getAttribute('data-phone') || '';
+        document.getElementById('esEmail').value = btn.getAttribute('data-email') || '';
+        document.getElementById('esSalary').value = btn.getAttribute('data-salary') || '0';
+        document.getElementById('esJoinDate').value = btn.getAttribute('data-joindate') || '';
+        document.getElementById('editStaffErr').classList.add('d-none');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('editStaffModal')).show();
+        setTimeout(() => document.getElementById('esName')?.focus(), 180);
+    }
+
+    async function saveStaffEdit() {
+        const errBox = document.getElementById('editStaffErr');
+        errBox.classList.add('d-none');
+
+        const name = document.getElementById('esName').value.trim();
+        const salary = parseFloat(document.getElementById('esSalary').value || '0');
+        const roleId = parseInt(document.getElementById('esRoleId').value || '0', 10) || 0;
+        const joinDate = document.getElementById('esJoinDate').value || null;
+
+        if (!name) {
+            errBox.textContent = 'Staff full name is required.';
+            errBox.classList.remove('d-none');
+            document.getElementById('esName').focus();
+            return;
+        }
+        if (isNaN(salary) || salary < 0) {
+            errBox.textContent = 'Please enter a valid monthly salary.';
+            errBox.classList.remove('d-none');
+            document.getElementById('esSalary').focus();
+            return;
+        }
+
+        const btn = document.getElementById('btnSaveStaffEdit');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving...';
+
+        const payload = {
+            empId: parseInt(document.getElementById('esEmpId').value || '0', 10) || 0,
+            name,
+            roleId: roleId > 0 ? roleId : null,
+            phone: document.getElementById('esPhone').value.trim() || null,
+            email: document.getElementById('esEmail').value.trim() || null,
+            salary,
+            joinDate
+        };
+
+        try {
+            const res = await fetch('/Staff/Edit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (data.success) {
+                bootstrap.Modal.getInstance(document.getElementById('editStaffModal'))?.hide();
+                if (typeof window.showPosToast === 'function') {
+                    window.showPosToast(data.message || 'Employee updated.', 'success', null, 'Saved');
+                }
+                if (typeof window.spSoftReload === 'function') window.spSoftReload();
+                else window.location.reload();
+                return;
+            } else {
+                errBox.textContent = data.message || 'Could not update employee.';
+                errBox.classList.remove('d-none');
+            }
+        } catch (e) {
+            errBox.textContent = 'Network error: ' + e.message;
+            errBox.classList.remove('d-none');
+        }
+
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Save Changes';
+    }
+</script>
+}

@@ -54,10 +54,10 @@
     var curCtrl = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
     var curAct = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
 
-    bool isFrontDeskGroup = curCtrl == "Table" || curCtrl == "OnlineOrders" || curCtrl == "QrManagement" || (curCtrl == "Billing" && curAct == "Orders");
+    bool isFrontDeskGroup = (curCtrl == "Table" && curAct != "TableMaster") || curCtrl == "OnlineOrders" || curCtrl == "QrManagement" || (curCtrl == "Billing" && curAct == "Orders");
     bool isKitchenGroup = curCtrl == "Kitchen" || curCtrl == "Menu";
-    bool isInventoryGroup = curCtrl == "Inventory" || curCtrl == "Purchase";
-    bool isBusinessGroup = curCtrl == "Customer" || curCtrl == "Staff" || curCtrl == "Reports" || curCtrl == "AI" || curCtrl == "Admin";
+    bool isInventoryGroup = curCtrl == "Inventory" || curCtrl == "Purchase" || (curCtrl == "Table" && curAct == "TableMaster") || (curCtrl == "Customer" && curAct != "Reviews");
+    bool isBusinessGroup = (curCtrl == "Customer" && curAct == "Reviews") || curCtrl == "Staff" || curCtrl == "Reports" || curCtrl == "AI" || curCtrl == "Admin";
 }
 @if (User.Identity != null && User.Identity.IsAuthenticated)
 {
@@ -77,11 +77,11 @@
                 <!-- Collapsed Icon-Rail Group Triggers (shown only when sidebar is collapsed, Sharvaya ERP hover-flyout style) -->
                 <div class="sidebar-rail-groups" id="sidebarRailGroups">
                     <button type="button" class="rail-group-btn @(curCtrl == "Dashboard" || (curCtrl == "Billing" && curAct != "Orders") ? "active" : "")"
-                            data-flyout-title="Overview & POS" data-flyout-icon="bi-speedometer2" data-flyout-source="railGroupPos" aria-label="Overview & POS">
+                            data-flyout-title="Dashboard & POS" data-flyout-icon="bi-speedometer2" data-flyout-source="railGroupPos" aria-label="Dashboard & POS">
                         <i class="bi bi-speedometer2"></i>
                     </button>
                     <button type="button" class="rail-group-btn @(isFrontDeskGroup ? "active" : "")"
-                            data-flyout-title="Front Desk & Orders" data-flyout-icon="bi-grid-3x3-gap-fill" data-flyout-source="navGroupFrontDesk" aria-label="Front Desk & Orders">
+                            data-flyout-title="Dining & Orders" data-flyout-icon="bi-grid-3x3-gap-fill" data-flyout-source="navGroupFrontDesk" aria-label="Dining & Orders">
                         <i class="bi bi-grid-3x3-gap-fill"></i>
                     </button>
                     <button type="button" class="rail-group-btn @(isKitchenGroup ? "active" : "")"
@@ -93,63 +93,63 @@
                         <i class="bi bi-boxes"></i>
                     </button>
                     <button type="button" class="rail-group-btn @(isBusinessGroup ? "active" : "")"
-                            data-flyout-title="Guests, Staff & Reports" data-flyout-icon="bi-people-fill" data-flyout-source="navGroupBusiness" aria-label="Guests, Staff & Reports">
-                        <i class="bi bi-people-fill"></i>
+                            data-flyout-title="Reports & Admin" data-flyout-icon="bi-graph-up-arrow" data-flyout-source="navGroupBusiness" aria-label="Reports & Admin">
+                        <i class="bi bi-graph-up-arrow"></i>
                     </button>
                 </div>
 
                 <div class="sidebar-full-menu">
-                <div class="sidebar-section-label">Overview &amp; POS</div>
+                <div class="sidebar-section-label">Dashboard &amp; POS</div>
                 <ul class="nav flex-column" id="railGroupPos">
                     <li class="nav-item">
                         <a class="nav-link @(curCtrl == "Dashboard" ? "active" : "")"
-                           asp-controller="Dashboard" asp-action="Index" title="Overview">
-                            <i class="bi bi-speedometer2"></i><span>Overview</span>
+                           asp-controller="Dashboard" asp-action="Index" title="Dashboard">
+                            <i class="bi bi-speedometer2"></i><span>Dashboard</span>
                         </a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link @(curCtrl == "Billing" && curAct != "Orders" && curAct != "Kot" ? "active" : "")"
-                           asp-controller="Billing" asp-action="Index" title="Counter Billing">
-                            <i class="bi bi-calculator-fill"></i><span>Counter Billing</span>
+                           asp-controller="Billing" asp-action="Index" title="POS Billing">
+                            <i class="bi bi-calculator-fill"></i><span>POS Billing</span>
                         </a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link @(curCtrl == "Billing" && curAct == "Kot" ? "active" : "")"
-                           asp-controller="Billing" asp-action="Kot" title="Running KOTs">
-                            <i class="bi bi-fire"></i><span>Running KOTs</span>
+                           asp-controller="Billing" asp-action="Kot" title="Running KOT">
+                            <i class="bi bi-fire"></i><span>Running KOT</span>
                         </a>
                     </li>
                 </ul>
 
                 <button class="sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#navGroupFrontDesk" aria-expanded="@(isFrontDeskGroup ? "true" : "false")">
-                    <span>Front Desk &amp; Orders</span>
+                    <span>Dining &amp; Orders</span>
                     <i class="bi bi-chevron-down group-chevron"></i>
                 </button>
                 <div class="collapse sidebar-group-collapse @(isFrontDeskGroup ? "show" : "")" id="navGroupFrontDesk">
                     <ul class="nav flex-column">
                         <li class="nav-item">
-                            <a class="nav-link @(curCtrl == "Table" ? "active" : "")"
-                               asp-controller="Table" asp-action="Index" title="Floor &amp; Tables">
-                                <i class="bi bi-grid-3x3-gap-fill"></i><span>Floor &amp; Tables</span>
+                            <a class="nav-link @(curCtrl == "Table" && curAct != "TableMaster" ? "active" : "")"
+                               asp-controller="Table" asp-action="Index" title="Table Management">
+                                <i class="bi bi-grid-3x3-gap-fill"></i><span>Table Management</span>
                             </a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "QrManagement" ? "active" : "")"
-                               asp-controller="QrManagement" asp-action="Index" title="Table QR &amp; Guest Orders">
-                                <i class="bi bi-qr-code-scan"></i><span>Table QR Menu</span>
+                               asp-controller="QrManagement" asp-action="Index" title="QR Table Menu">
+                                <i class="bi bi-qr-code-scan"></i><span>QR Table Menu</span>
                                 <span class="badge bg-warning text-dark rounded-pill ms-auto d-none" id="sidebarQrPendingBadge" style="font-size: 0.65rem;">0</span>
                             </a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "Billing" && curAct == "Orders" ? "active" : "")"
-                               asp-controller="Billing" asp-action="Orders" title="Orders &amp; Receipts">
-                                <i class="bi bi-receipt"></i><span>Orders &amp; Receipts</span>
+                               asp-controller="Billing" asp-action="Orders" title="Order History">
+                                <i class="bi bi-receipt"></i><span>Order History</span>
                             </a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "OnlineOrders" ? "active" : "")"
-                               asp-controller="OnlineOrders" asp-action="Index" title="Online Delivery">
-                                <i class="bi bi-bag-check-fill"></i><span>Online Delivery</span>
+                               asp-controller="OnlineOrders" asp-action="Index" title="Online Orders">
+                                <i class="bi bi-bag-check-fill"></i><span>Online Orders</span>
                             </a>
                         </li>
                     </ul>
@@ -163,15 +163,15 @@
                     <ul class="nav flex-column">
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "Kitchen" ? "active" : "")"
-                               asp-controller="Kitchen" asp-action="Index" title="Kitchen Display">
-                                <i class="bi bi-display"></i><span>Kitchen Display</span>
+                               asp-controller="Kitchen" asp-action="Index" title="Kitchen Display (KDS)">
+                                <i class="bi bi-display"></i><span>Kitchen Display (KDS)</span>
                                 <span class="kds-live-dot" title="KDS Live"></span>
                             </a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "Menu" ? "active" : "")"
-                               asp-controller="Menu" asp-action="Index" title="Food &amp; Drink Menu">
-                                <i class="bi bi-book-half"></i><span>Food &amp; Drink Menu</span>
+                               asp-controller="Menu" asp-action="Index" title="Menu Master">
+                                <i class="bi bi-book-half"></i><span>Menu Master</span>
                             </a>
                         </li>
                     </ul>
@@ -190,6 +190,24 @@
                             </a>
                         </li>
                         <li class="nav-item">
+                            <a class="nav-link @(curCtrl == "Customer" && curAct != "Reviews" ? "active" : "")"
+                               asp-controller="Customer" asp-action="Index" title="Customer Master">
+                                <i class="bi bi-people-fill"></i><span>Customer Master</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(curCtrl == "Purchase" && curAct == "VendorMaster" ? "active" : "")"
+                               asp-controller="Purchase" asp-action="VendorMaster" title="Vendor Master">
+                                <i class="bi bi-building-fill-gear"></i><span>Vendor Master</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(curCtrl == "Table" && curAct == "TableMaster" ? "active" : "")"
+                               asp-controller="Table" asp-action="TableMaster" title="Table Master">
+                                <i class="bi bi-grid-3x3-gap-fill"></i><span>Table Master</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
                             <a class="nav-link @(curCtrl == "Inventory" && curAct == "StockPosting" ? "active" : "")"
                                asp-controller="Inventory" asp-action="StockPosting" title="Stock Posting">
                                 <i class="bi bi-clipboard-check"></i><span>Stock Posting</span>
@@ -197,41 +215,35 @@
                         </li>
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "Inventory" && curAct != "ProductMaster" && curAct != "StockPosting" ? "active" : "")"
-                               asp-controller="Inventory" asp-action="Index" title="Pantry &amp; Stock">
-                                <i class="bi bi-boxes"></i><span>Pantry &amp; Stock</span>
+                               asp-controller="Inventory" asp-action="Index" title="Stock Inventory">
+                                <i class="bi bi-boxes"></i><span>Stock Inventory</span>
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link @(curCtrl == "Purchase" ? "active" : "")"
-                               asp-controller="Purchase" asp-action="Index" title="Vendor Purchases">
-                                <i class="bi bi-truck"></i><span>Vendor Purchases</span>
+                            <a class="nav-link @(curCtrl == "Purchase" && curAct != "VendorMaster" ? "active" : "")"
+                               asp-controller="Purchase" asp-action="Index" title="Purchase Bills">
+                                <i class="bi bi-truck"></i><span>Purchase Bills</span>
                             </a>
                         </li>
                     </ul>
                 </div>
 
                 <button class="sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#navGroupBusiness" aria-expanded="@(isBusinessGroup ? "true" : "false")">
-                    <span>Guests, Staff &amp; Reports</span>
+                    <span>Reports &amp; Admin</span>
                     <i class="bi bi-chevron-down group-chevron"></i>
                 </button>
                 <div class="collapse sidebar-group-collapse @(isBusinessGroup ? "show" : "")" id="navGroupBusiness">
                     <ul class="nav flex-column">
                         <li class="nav-item">
-                            <a class="nav-link @(curCtrl == "Customer" && curAct != "Reviews" ? "active" : "")"
-                               asp-controller="Customer" asp-action="Index" title="Guests &amp; Loyalty">
-                                <i class="bi bi-people-fill"></i><span>Guests &amp; Loyalty</span>
-                            </a>
-                        </li>
-                        <li class="nav-item">
                             <a class="nav-link @(curCtrl == "Customer" && curAct == "Reviews" ? "active" : "")"
-                               asp-controller="Customer" asp-action="Reviews" title="Live Customer Reviews">
-                                <i class="bi bi-star-half"></i><span>Live Reviews</span>
+                               asp-controller="Customer" asp-action="Reviews" title="Customer Reviews">
+                                <i class="bi bi-star-half"></i><span>Customer Reviews</span>
                             </a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "Staff" ? "active" : "")"
-                               asp-controller="Staff" asp-action="Index" title="Staff &amp; Shifts">
-                                <i class="bi bi-person-badge-fill"></i><span>Staff &amp; Shifts</span>
+                               asp-controller="Staff" asp-action="Index" title="Staff Directory">
+                                <i class="bi bi-person-badge-fill"></i><span>Staff Directory</span>
                             </a>
                         </li>
                         <li class="nav-item">
@@ -242,8 +254,8 @@
                         </li>
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "AI" ? "active" : "")"
-                               asp-controller="AI" asp-action="Index" title="Menu &amp; Demand Lab">
-                                <i class="bi bi-lightbulb-fill"></i><span>Menu &amp; Demand Lab</span>
+                               asp-controller="AI" asp-action="Index" title="AI Analytics">
+                                <i class="bi bi-lightbulb-fill"></i><span>AI Analytics</span>
                             </a>
                         </li>
                         <li class="nav-item">
@@ -296,7 +308,7 @@
                     <a asp-controller="Billing" asp-action="Kot" class="topbar-nav-pill @(curCtrl == "Billing" && curAct == "Kot" ? "active" : "")">
                         <i class="bi bi-receipt-cutoff"></i> Running KOT
                     </a>
-                    <a asp-controller="Table" asp-action="Index" class="topbar-nav-pill @(curCtrl == "Table" ? "active" : "")">
+                    <a asp-controller="Table" asp-action="Index" class="topbar-nav-pill @(curCtrl == "Table" && curAct != "TableMaster" ? "active" : "")">
                         <i class="bi bi-grid-3x3-gap"></i> Tables
                     </a>
                     <a asp-controller="Kitchen" asp-action="Index" class="topbar-nav-pill @(curCtrl == "Kitchen" ? "active" : "")">
@@ -433,9 +445,9 @@
                                     </span>
                                 </div>
                             </li>
-                            <li><a class="dropdown-item rounded-3 py-2 fw-medium" asp-controller="Dashboard" asp-action="Index"><i class="bi bi-bar-chart-steps me-2 text-saffron"></i>Overview</a></li>
-                            <li><a class="dropdown-item rounded-3 py-2 fw-medium" asp-controller="Menu" asp-action="Index"><i class="bi bi-book-half me-2 text-saffron"></i>Food &amp; Drink Menu</a></li>
-                            <li><a class="dropdown-item rounded-3 py-2 fw-medium" asp-controller="Staff" asp-action="Index"><i class="bi bi-people me-2 text-saffron"></i>Staff &amp; Shifts</a></li>
+                            <li><a class="dropdown-item rounded-3 py-2 fw-medium" asp-controller="Dashboard" asp-action="Index"><i class="bi bi-speedometer2 me-2 text-saffron"></i>Dashboard</a></li>
+                            <li><a class="dropdown-item rounded-3 py-2 fw-medium" asp-controller="Menu" asp-action="Index"><i class="bi bi-book-half me-2 text-saffron"></i>Menu Master</a></li>
+                            <li><a class="dropdown-item rounded-3 py-2 fw-medium" asp-controller="Staff" asp-action="Index"><i class="bi bi-people me-2 text-saffron"></i>Staff Directory</a></li>
                             <li><a class="dropdown-item rounded-3 py-2 fw-medium" asp-controller="Admin" asp-action="Index"><i class="bi bi-sliders me-2 text-saffron"></i>Outlet Settings</a></li>
                             <li><hr class="dropdown-divider my-1 opacity-10"></li>
                             <li>
@@ -1071,7 +1083,7 @@ else
                 if (typeof window.showPosToast === 'function') window.showPosToast(d.message || 'Confirmed & sent to Kitchen KOT.', 'success', null, 'Order Confirmed');
                 checkQrPending();
                 if (window.location.pathname.toLowerCase().startsWith('/qrmanagement')) {
-                    setTimeout(() => window.location.reload(), 700);
+                    setTimeout(() => window.spSoftReload ? window.spSoftReload() : window.location.reload(), 500);
                 }
             } else if (typeof window.showPosToast === 'function') {
                 window.showPosToast(d.message || 'Could not confirm order.', 'danger');
@@ -1098,7 +1110,7 @@ else
                 }
                 checkQrPending();
                 if (window.location.pathname.toLowerCase().startsWith('/qrmanagement')) {
-                    setTimeout(() => window.location.reload(), 700);
+                    setTimeout(() => window.spSoftReload ? window.spSoftReload() : window.location.reload(), 500);
                 }
             }
         };
@@ -1127,7 +1139,7 @@ else
                                 bootstrap.Dropdown.getOrCreateInstance(bellBtn).show();
                             }
                             if (window.location.pathname.toLowerCase().startsWith('/qrmanagement')) {
-                                setTimeout(() => window.location.reload(), 1200);
+                                setTimeout(() => window.spSoftReload ? window.spSoftReload() : window.location.reload(), 900);
                             }
                         }
                         if (maxId > prevId) {

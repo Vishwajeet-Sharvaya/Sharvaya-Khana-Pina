@@ -67,6 +67,13 @@ namespace SharvayaPetPooja.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit([FromBody] Employee model)
+        {
+            var result = await _staffService.UpdateStaffAsync(model, GetOutletId());
+            return Json(new { success = result.Success, message = result.Message });
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> ToggleStatus(int empId)
         {
             var result = await _staffService.ToggleStatusAsync(empId, GetOutletId());

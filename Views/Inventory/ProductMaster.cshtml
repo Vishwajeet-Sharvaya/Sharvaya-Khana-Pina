@@ -397,7 +397,12 @@ async function saveProductMaster() {
         });
         const data = await res.json();
         if (data.success) {
-            window.location.reload();
+            bootstrap.Modal.getInstance(document.getElementById('productModal'))?.hide();
+            if (typeof window.showPosToast === 'function') {
+                window.showPosToast(data.message || 'Product saved successfully.', 'success', null, 'Product Saved');
+            }
+            if (typeof window.spSoftReload === 'function') window.spSoftReload();
+            else window.location.reload();
         } else {
             errBox.textContent = data.message || 'Unable to save product.';
             errBox.classList.remove('d-none');

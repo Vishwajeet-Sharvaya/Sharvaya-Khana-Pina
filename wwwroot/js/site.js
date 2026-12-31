@@ -342,7 +342,11 @@ window.exportTableToCsv = function (tableSelector, filePrefix) {
 
         okBtn.onclick = function () {
             bootstrap.Modal.getInstance(modalEl)?.hide();
-            form.submit();
+            if (typeof window.spSubmitPjaxForm === 'function') {
+                window.spSubmitPjaxForm(form);
+            } else {
+                form.submit();
+            }
         };
 
         bootstrap.Modal.getOrCreateInstance(modalEl).show();
@@ -418,6 +422,7 @@ window.exportTableToCsv = function (tableSelector, filePrefix) {
         let pjaxSwapping = false;
         let pjaxDomReadyQueue = [];
         const pageIntervals = new Set();
+        const pageTimeouts = new Set();
         const pageListeners = [];
         const loadedExternalScripts = new Set();
         let activeAbortController = null;
@@ -429,6 +434,8 @@ window.exportTableToCsv = function (tableSelector, filePrefix) {
 
         const origSetInterval = window.setInterval.bind(window);
         const origClearInterval = window.clearInterval.bind(window);
+        const origSetTimeout = window.setTimeout.bind(window);
+        const origClearTimeout = window.clearTimeout.bind(window);
         const origDocAdd = Document.prototype.addEventListener;
         const origWinAdd = Window.prototype.addEventListener;
 
@@ -441,6 +448,17 @@ window.exportTableToCsv = function (tableSelector, filePrefix) {
         window.clearInterval = function (id) {
             pageIntervals.delete(id);
             return origClearInterval(id);
+        };
+
+        window.setTimeout = function (fn, delay) {
+            const id = origSetTimeout.apply(window, arguments);
+            if (trackDepth > 0 && (delay || 0) >= 2000) pageTimeouts.add(id);
+            return id;
+        };
+
+        window.clearTimeout = function (id) {
+            pageTimeouts.delete(id);
+            return origClearTimeout(id);
         };
 
         Document.prototype.addEventListener = function (type, listener, options) {
@@ -476,6 +494,8 @@ window.exportTableToCsv = function (tableSelector, filePrefix) {
         function cleanupPreviousPage() {
             pageIntervals.forEach(id => origClearInterval(id));
             pageIntervals.clear();
+            pageTimeouts.forEach(id => origClearTimeout(id));
+            pageTimeouts.clear();
 
             while (pageListeners.length > 0) {
                 const item = pageListeners.pop();
@@ -679,7 +699,71 @@ window.exportTableToCsv = function (tableSelector, filePrefix) {
             return true;
         }
 
-        async function navigatePjax(urlStr, pushHistory) {
+        async function applyFetchedHtml(resp, fallbackUrl, pushHistory, preserveScroll) {
+            const pageContent = document.querySelector('.page-content');
+            if (!pageContent) {
+                window.location.href = fallbackUrl;
+                return;
+            }
+
+            const contentType = (resp.headers.get('content-type') || '').toLowerCase();
+            if (!resp.ok || !contentType.includes('text/html')) {
+                window.location.href = fallbackUrl;
+                return;
+            }
+
+            const finalUrl = resp.url || fallbackUrl;
+            const finalPath = new URL(finalUrl, window.location.origin).pathname.toLowerCase();
+            if (finalPath.startsWith('/account/')) {
+                window.location.href = finalUrl;
+                return;
+            }
+
+            const html = await resp.text();
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            const newContent = doc.querySelector('.page-content');
+            if (!newContent) {
+                window.location.href = finalUrl;
+                return;
+            }
+
+            const savedScrollY = preserveScroll ? window.scrollY : 0;
+
+            // Collect scripts from inside new .page-content and #pjaxPageScripts
+            const pageScripts = [
+                ...Array.from(newContent.querySelectorAll('script')),
+                ...Array.from(doc.querySelectorAll('#pjaxPageScripts script'))
+            ];
+            newContent.querySelectorAll('script').forEach(s => s.remove());
+
+            cleanupPreviousPage();
+
+            // Atomic DOM swap (sidebar & topbar remain 100% untouched!)
+            document.title = doc.title || document.title;
+            const newTitle = doc.querySelector('.topbar-title');
+            const curTitle = document.querySelector('.topbar-title');
+            if (newTitle && curTitle) curTitle.textContent = newTitle.textContent;
+
+            syncNavigationState(doc);
+            swapHeadStyles(doc);
+
+            const newCsrf = doc.getElementById('globalCsrfForm');
+            const curCsrf = document.getElementById('globalCsrfForm');
+            if (newCsrf && curCsrf) curCsrf.innerHTML = newCsrf.innerHTML;
+
+            pageContent.innerHTML = newContent.innerHTML;
+
+            if (pushHistory) {
+                history.pushState({ spPjax: true, url: finalUrl }, '', finalUrl);
+            }
+
+            window.scrollTo(0, savedScrollY);
+
+            await executePageScripts(pageScripts);
+            reinitUniversalWidgets(pageContent);
+        }
+
+        async function navigatePjax(urlStr, pushHistory, preserveScroll) {
             const pageContent = document.querySelector('.page-content');
             if (!pageContent) {
                 window.location.href = urlStr;
@@ -701,68 +785,97 @@ window.exportTableToCsv = function (tableSelector, filePrefix) {
                 });
 
                 if (activeAbortController !== controller) return;
-
-                const contentType = (resp.headers.get('content-type') || '').toLowerCase();
-                if (!resp.ok || !contentType.includes('text/html')) {
-                    window.location.href = urlStr;
-                    return;
-                }
-
-                const finalUrl = resp.url || urlStr;
-                const finalPath = new URL(finalUrl, window.location.origin).pathname.toLowerCase();
-                if (finalPath.startsWith('/account/')) {
-                    window.location.href = finalUrl;
-                    return;
-                }
-
-                const html = await resp.text();
-                if (activeAbortController !== controller) return;
-
-                const doc = new DOMParser().parseFromString(html, 'text/html');
-                const newContent = doc.querySelector('.page-content');
-                if (!newContent) {
-                    window.location.href = finalUrl;
-                    return;
-                }
-
-                // Collect scripts from inside new .page-content and #pjaxPageScripts
-                const pageScripts = [
-                    ...Array.from(newContent.querySelectorAll('script')),
-                    ...Array.from(doc.querySelectorAll('#pjaxPageScripts script'))
-                ];
-                newContent.querySelectorAll('script').forEach(s => s.remove());
-
-                cleanupPreviousPage();
-
-                // Atomic DOM swap (sidebar & topbar remain 100% untouched!)
-                document.title = doc.title || document.title;
-                const newTitle = doc.querySelector('.topbar-title');
-                const curTitle = document.querySelector('.topbar-title');
-                if (newTitle && curTitle) curTitle.textContent = newTitle.textContent;
-
-                syncNavigationState(doc);
-                swapHeadStyles(doc);
-
-                const newCsrf = doc.getElementById('globalCsrfForm');
-                const curCsrf = document.getElementById('globalCsrfForm');
-                if (newCsrf && curCsrf) curCsrf.innerHTML = newCsrf.innerHTML;
-
-                pageContent.innerHTML = newContent.innerHTML;
-
-                if (pushHistory) {
-                    history.pushState({ spPjax: true, url: finalUrl }, '', finalUrl);
-                }
-
-                window.scrollTo(0, 0);
-
-                await executePageScripts(pageScripts);
-                reinitUniversalWidgets(pageContent);
+                await applyFetchedHtml(resp, urlStr, pushHistory, !!preserveScroll);
             } catch (err) {
                 if (err && err.name === 'AbortError') return;
                 console.error('[PJAX fallback]', err);
                 window.location.href = urlStr;
             }
         }
+
+        function shouldInterceptForm(form) {
+            if (!form || form.tagName !== 'FORM') return false;
+            if (form.id === 'globalCsrfForm') return false;
+            if (form.hasAttribute('data-no-pjax')) return false;
+            if (form.target && form.target !== '_self') return false;
+
+            const actionAttr = form.getAttribute('action') || window.location.href;
+            let url;
+            try { url = new URL(actionAttr, window.location.origin); } catch { return false; }
+            if (url.origin !== window.location.origin) return false;
+
+            const pathLower = url.pathname.toLowerCase();
+            if (pathLower.startsWith('/account/') || pathLower.startsWith('/admin/switchoutlet') || pathLower.startsWith('/qrorder/') || pathLower.includes('export') || pathLower.includes('print')) {
+                return false;
+            }
+            return true;
+        }
+
+        async function submitPjaxForm(form, submitter) {
+            if (!shouldInterceptForm(form)) {
+                form.submit();
+                return;
+            }
+
+            const method = (form.getAttribute('method') || 'GET').toUpperCase();
+            const actionUrl = new URL(form.getAttribute('action') || window.location.href, window.location.origin);
+            const fd = new FormData(form);
+            if (submitter && submitter.name) {
+                fd.append(submitter.name, submitter.value || '');
+            }
+
+            if (method === 'GET') {
+                const params = new URLSearchParams();
+                for (const [k, v] of fd.entries()) {
+                    if (typeof v === 'string') params.append(k, v);
+                }
+                actionUrl.search = params.toString();
+                await navigatePjax(actionUrl.toString(), true, false);
+                return;
+            }
+
+            if (activeAbortController) {
+                try { activeAbortController.abort(); } catch { }
+            }
+            const controller = new AbortController();
+            activeAbortController = controller;
+
+            const btn = submitter || form.querySelector('button[type="submit"], input[type="submit"]');
+            if (btn) btn.disabled = true;
+
+            try {
+                const resp = await window.fetch(actionUrl.toString(), {
+                    method: 'POST',
+                    body: fd,
+                    credentials: 'same-origin',
+                    headers: { 'X-Requested-With': 'SP-PJAX' },
+                    signal: controller.signal
+                });
+
+                if (activeAbortController !== controller) return;
+                await applyFetchedHtml(resp, resp.url || window.location.href, resp.url && resp.url !== window.location.href, true);
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;
+                console.error('[PJAX form fallback]', err);
+                form.submit();
+            } finally {
+                if (btn && btn.isConnected) btn.disabled = false;
+            }
+        }
+
+        window.spSoftReload = function () {
+            if (document.getElementById('sidebar') && document.querySelector('.page-content')) {
+                return navigatePjax(window.location.href, false, true);
+            }
+            window.location.reload();
+        };
+
+        window.spSubmitPjaxForm = function (form, submitter) {
+            if (document.getElementById('sidebar') && document.querySelector('.page-content')) {
+                return submitPjaxForm(form, submitter);
+            }
+            form.submit();
+        };
 
         // Only enable PJAX inside the authenticated app shell
         if (document.getElementById('sidebar') && document.querySelector('.page-content')) {
@@ -773,11 +886,19 @@ window.exportTableToCsv = function (tableSelector, filePrefix) {
                 const a = e.target.closest('a[href]');
                 if (!shouldInterceptLink(a)) return;
                 e.preventDefault();
-                navigatePjax(a.href, true);
+                navigatePjax(a.href, true, false);
+            });
+
+            document.addEventListener('submit', function (e) {
+                if (e.defaultPrevented) return;
+                const form = e.target;
+                if (!shouldInterceptForm(form)) return;
+                e.preventDefault();
+                submitPjaxForm(form, e.submitter || null);
             });
 
             window.addEventListener('popstate', function () {
-                navigatePjax(window.location.href, false);
+                navigatePjax(window.location.href, false, false);
             });
         }
     })();

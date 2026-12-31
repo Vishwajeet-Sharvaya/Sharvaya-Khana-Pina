@@ -97,6 +97,72 @@ namespace SharvayaPetPooja.Controllers
             return RedirectToAction("Index");
         }
 
+        [HttpGet]
+        public async Task<IActionResult> TableMaster(string? search, string? area)
+        {
+            int outletId = GetOutletId();
+            var groupedRes = await _tableService.GetTablesGroupedAsync(outletId);
+            var areas = await _tableService.GetFloorAreasAsync(outletId);
+
+            var allTables = (groupedRes.Data ?? new List<(string AreaName, List<RestaurantTable> Tables)>())
+                .SelectMany(g => g.Tables)
+                .OrderBy(t => t.AreaName)
+                .ThenBy(t => t.TableNumber)
+                .ToList();
+
+            var filtered = allTables;
+            if (!string.IsNullOrWhiteSpace(area))
+            {
+                filtered = filtered.Where(t => string.Equals(t.AreaName, area.Trim(), System.StringComparison.OrdinalIgnoreCase)).ToList();
+            }
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                string q = search.Trim();
+                filtered = filtered.Where(t =>
+                    t.TableNumber.Contains(q, System.StringComparison.OrdinalIgnoreCase) ||
+                    t.AreaName.Contains(q, System.StringComparison.OrdinalIgnoreCase) ||
+                    t.Status.Contains(q, System.StringComparison.OrdinalIgnoreCase)
+                ).ToList();
+            }
+
+            ViewBag.FloorAreas = areas;
+            ViewBag.Search = search ?? "";
+            ViewBag.SelectedArea = area ?? "";
+            ViewBag.TotalTables = allTables.Count;
+            ViewBag.TotalAreas = areas.Count;
+            ViewBag.TotalSeats = allTables.Sum(t => t.Capacity);
+            ViewBag.FreeTables = allTables.Count(t => string.Equals(t.Status, "Free", System.StringComparison.OrdinalIgnoreCase));
+
+            if (!groupedRes.Success) TempData["Error"] = groupedRes.Message;
+            return View(filtered);
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveTableMaster([FromBody] TableMasterSaveDto dto)
+        {
+            if (dto == null)
+                return Json(new { success = false, message = "Invalid table data." });
+
+            var res = await _tableService.SaveTableAsync(GetOutletId(), dto.TableId, dto.TableNumber, dto.Capacity, dto.AreaId, dto.NewAreaName);
+            return Json(new { success = res.Success, message = res.Message });
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteTableMaster(int id)
+        {
+            var res = await _tableService.DeleteTableAsync(GetOutletId(), id);
+            return Json(new { success = res.Success, message = res.Message });
+        }
+
+        public class TableMasterSaveDto
+        {
+            public int TableId { get; set; }
+            public string TableNumber { get; set; } = "";
+            public int Capacity { get; set; } = 4;
+            public int? AreaId { get; set; }
+            public string? NewAreaName { get; set; }
+        }
+
         private int GetOutletId() => SharvayaPetPooja.Helpers.OutletContextHelper.GetActiveOutletId(HttpContext);
         private int GetUserId() => int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var u) ? u : 1;
     }

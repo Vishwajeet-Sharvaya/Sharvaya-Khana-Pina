@@ -129,6 +129,48 @@ namespace SharvayaPetPooja.Services.Implementations
             }
         }
 
+        public async Task<ServiceResponse> UpdateStaffAsync(Employee model, int outletId)
+        {
+            if (model == null || model.EmpId <= 0)
+                return ServiceResponse.FailureResult("Invalid employee record.");
+
+            if (string.IsNullOrWhiteSpace(model.Name))
+                return ServiceResponse.FailureResult("Staff full name is required.");
+
+            if (model.Salary < 0)
+                return ServiceResponse.FailureResult("Salary cannot be negative.");
+
+            try
+            {
+                using var conn = _db.GetConnection();
+                await conn.OpenAsync();
+
+                var query = @"UPDATE MST_Employee
+                              SET Name = @N, Phone = @Ph, Email = @Em, RoleId = @R, Salary = @S, JoinDate = @J
+                              WHERE EmpId = @Id AND OutletId = @OId";
+                using var cmd = new SqlCommand(query, conn);
+                cmd.Parameters.AddWithValue("@Id", model.EmpId);
+                cmd.Parameters.AddWithValue("@OId", outletId);
+                cmd.Parameters.AddWithValue("@N", model.Name.Trim());
+                cmd.Parameters.AddWithValue("@Ph", string.IsNullOrWhiteSpace(model.Phone) ? DBNull.Value : model.Phone.Trim());
+                cmd.Parameters.AddWithValue("@Em", string.IsNullOrWhiteSpace(model.Email) ? DBNull.Value : model.Email.Trim());
+                cmd.Parameters.AddWithValue("@R", model.RoleId.HasValue && model.RoleId.Value > 0 ? (object)model.RoleId.Value : DBNull.Value);
+                cmd.Parameters.AddWithValue("@S", model.Salary);
+                cmd.Parameters.AddWithValue("@J", (object?)model.JoinDate ?? DBNull.Value);
+
+                var affected = await cmd.ExecuteNonQueryAsync();
+                if (affected == 0)
+                    return ServiceResponse.FailureResult("Employee record not found.");
+
+                return ServiceResponse.SuccessResult($"Employee '{model.Name.Trim()}' updated successfully.");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error updating employee {EmpId}", model.EmpId);
+                return ServiceResponse.FailureResult("Failed to update employee: " + ex.Message);
+            }
+        }
+
         public async Task<ServiceResponse> ToggleStatusAsync(int empId, int outletId)
         {
             try

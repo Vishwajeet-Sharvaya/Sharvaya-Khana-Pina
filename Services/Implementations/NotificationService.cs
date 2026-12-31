@@ -458,7 +458,10 @@ namespace SharvayaPetPooja.Services.Implementations
                     };
 
                     var fromAddr = !string.IsNullOrWhiteSpace(emailCfg.FromAddress) ? emailCfg.FromAddress.Trim() : emailCfg.Username.Trim();
-                    var fromName = !string.IsNullOrWhiteSpace(emailCfg.FromDisplayName) ? emailCfg.FromDisplayName.Trim() : "Sharvaya Khana Pina";
+                    var rawFromName = emailCfg.FromDisplayName?.Trim();
+                var fromName = (!string.IsNullOrWhiteSpace(rawFromName) && !rawFromName.Contains("PetPooja", StringComparison.OrdinalIgnoreCase))
+                    ? rawFromName
+                    : "Sharvaya Khana Pina";
 
                     using var mail = new MailMessage
                     {

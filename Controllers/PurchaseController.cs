@@ -114,6 +114,48 @@ namespace SharvayaPetPooja.Controllers
             return View(res.Data ?? new());
         }
 
+        [HttpGet]
+        public async Task<IActionResult> VendorMaster(string? search)
+        {
+            var res = await _purchaseService.GetSuppliersAsync(GetOutletId());
+            var all = res.Data ?? new List<Supplier>();
+            if (!res.Success) TempData["Error"] = res.Message;
+
+            var filtered = all;
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                string q = search.Trim();
+                filtered = all.Where(v =>
+                    (!string.IsNullOrEmpty(v.Name) && v.Name.Contains(q, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrEmpty(v.Phone) && v.Phone.Contains(q, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrEmpty(v.Email) && v.Email.Contains(q, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrEmpty(v.GSTNumber) && v.GSTNumber.Contains(q, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrEmpty(v.Address) && v.Address.Contains(q, StringComparison.OrdinalIgnoreCase))
+                ).ToList();
+            }
+
+            ViewBag.Search = search ?? "";
+            ViewBag.TotalVendors = all.Count;
+            ViewBag.WithGstCount = all.Count(v => !string.IsNullOrWhiteSpace(v.GSTNumber));
+            ViewBag.WithPhoneCount = all.Count(v => !string.IsNullOrWhiteSpace(v.Phone));
+            ViewBag.WithEmailCount = all.Count(v => !string.IsNullOrWhiteSpace(v.Email));
+            return View(filtered);
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveVendor([FromBody] Supplier supplier)
+        {
+            var res = await _purchaseService.SaveSupplierAsync(GetOutletId(), supplier);
+            return Json(new { success = res.Success, supplierId = res.Data, message = res.Message });
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteVendor(int id)
+        {
+            var res = await _purchaseService.DeleteSupplierAsync(GetOutletId(), id);
+            return Json(new { success = res.Success, message = res.Message });
+        }
+
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> QuickAddSupplier([FromBody] Supplier supplier)
         {

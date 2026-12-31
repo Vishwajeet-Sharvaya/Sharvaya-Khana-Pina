@@ -31,161 +31,131 @@
     <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <style>
+        *, *::before, *::after { box-sizing: border-box; }
         html, body {
             height: 100%;
             margin: 0;
             font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
             font-size: 16px;
+            background: var(--bg-canvas, #f4f7fa);
+            color: #0f172a;
         }
-        .login-page-bg {
+
+        .kp-login-page {
             min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 1.25rem;
-            background:
-                radial-gradient(circle at 12% 18%, rgba(var(--theme-primary-rgb), 0.14) 0%, transparent 45%),
-                radial-gradient(circle at 88% 82%, rgba(var(--theme-primary-rgb), 0.10) 0%, transparent 48%),
-                #f3f8f9;
-        }
-        .login-split-card {
             width: 100%;
-            max-width: 920px;
             display: grid;
-            grid-template-columns: 44% 56%;
-            background: var(--bg-surface, #ffffff);
-            border: 1px solid rgba(15, 23, 42, 0.08);
-            border-radius: 22px;
-            box-shadow: 0 22px 55px rgba(15, 23, 42, 0.09), 0 4px 14px rgba(15, 23, 42, 0.04);
+            grid-template-columns: 54.5% 45.5%;
+            position: relative;
+            overflow: hidden;
+            background: var(--bg-canvas, #f4f7fa);
+        }
+
+        /* Left side: Exact uploaded Khana Pina Restaurant hero image */
+        .kp-hero-side {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background: #1a120d;
             overflow: hidden;
         }
-
-        /* Left Brand Panel */
-        .login-left-panel {
-            background: linear-gradient(160deg, rgba(var(--theme-primary-rgb), 0.13) 0%, rgba(var(--theme-primary-rgb), 0.05) 55%, rgba(var(--theme-primary-rgb), 0.10) 100%);
-            border-right: 1px solid rgba(var(--theme-primary-rgb), 0.12);
-            padding: 2.25rem 2rem;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
+        .kp-hero-side img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center center;
+            display: block;
         }
-        .login-brand-badge {
-            width: 56px;
-            height: 56px;
-            background: var(--theme-primary);
-            border-radius: 15px;
-            display: inline-flex;
+
+        /* Right side: Active POS theme surface + diagonal themed ribbons */
+        .kp-form-side {
+            position: relative;
+            display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.7rem;
-            color: #ffffff;
-            margin-bottom: 1.15rem;
-            box-shadow: 0 8px 18px rgba(var(--theme-primary-rgb), 0.30);
+            padding: 1.75rem 2.25rem;
+            background: linear-gradient(155deg, rgba(var(--theme-primary-rgb), 0.06) 0%, rgba(var(--theme-primary-rgb), 0.14) 100%), var(--bg-canvas, #f4f7fa);
+            overflow: hidden;
         }
-        .login-brand-heading {
-            font-size: 1.75rem;
+        .kp-form-side::before {
+            content: '';
+            position: absolute;
+            top: -120px;
+            right: -60px;
+            width: 340px;
+            height: 240px;
+            background: linear-gradient(135deg, var(--theme-primary) 0%, color-mix(in srgb, var(--theme-primary) 78%, #0f172a) 100%);
+            transform: rotate(-28deg);
+            border-radius: 28px;
+            z-index: 0;
+        }
+        .kp-form-side::after {
+            content: '';
+            position: absolute;
+            bottom: -115px;
+            right: -55px;
+            width: 320px;
+            height: 210px;
+            background: linear-gradient(135deg, var(--theme-primary) 0%, color-mix(in srgb, var(--theme-primary) 75%, #0f172a) 100%);
+            transform: rotate(-30deg);
+            border-radius: 28px;
+            z-index: 0;
+        }
+
+        /* Floating White Login Card */
+        .kp-login-card {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            max-width: 450px;
+            background: var(--bg-surface, #ffffff);
+            border: 1px solid rgba(15, 23, 42, 0.06);
+            border-radius: 26px;
+            padding: 2.35rem 2.25rem 2rem;
+            box-shadow: 0 24px 60px rgba(15, 23, 42, 0.13), 0 4px 14px rgba(15, 23, 42, 0.05);
+            overflow: hidden;
+        }
+        .kp-card-wm {
+            position: absolute;
+            font-size: 3rem;
+            color: rgba(var(--theme-primary-rgb), 0.08);
+            pointer-events: none;
+            user-select: none;
+        }
+        .kp-card-wm.wm-tl { top: 14px; left: 16px; transform: rotate(-16deg); }
+        .kp-card-wm.wm-tr { top: 18px; right: 16px; transform: rotate(16deg); }
+
+        .kp-card-badge {
+            width: 62px;
+            height: 62px;
+            margin: 0 auto 0.9rem;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--theme-primary) 0%, color-mix(in srgb, var(--theme-primary) 78%, #0f172a) 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 10px 22px rgba(var(--theme-primary-rgb), 0.32);
+        }
+        .kp-card-badge svg {
+            width: 34px;
+            height: 28px;
+        }
+
+        .kp-card-title {
+            text-align: center;
+            font-size: 1.95rem;
             font-weight: 800;
             letter-spacing: -0.025em;
-            line-height: 1.18;
             color: #0f172a;
-            margin-bottom: 0.55rem;
+            margin: 0 0 0.25rem;
         }
-        .login-brand-heading span {
-            color: var(--theme-primary);
-        }
-        .login-brand-desc {
-            font-size: 0.96rem;
-            line-height: 1.5;
-            color: #475569;
-            margin-bottom: 1.5rem;
-        }
-        .login-feature-list {
-            display: flex;
-            flex-direction: column;
-            gap: 0.72rem;
-            margin-bottom: 1.5rem;
-        }
-        .login-feature-item {
-            display: flex;
-            align-items: center;
-            gap: 0.85rem;
-            background: rgba(255, 255, 255, 0.88);
-            border: 1px solid rgba(15, 23, 42, 0.06);
-            border-radius: 13px;
-            padding: 0.78rem 1rem;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
-        }
-        .login-feature-icon {
-            width: 36px;
-            height: 36px;
-            border-radius: 10px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.1rem;
-            flex-shrink: 0;
-        }
-        .login-feature-icon.icon-primary {
-            background: rgba(var(--theme-primary-rgb), 0.14);
-            color: var(--theme-primary);
-        }
-        .login-feature-icon.icon-green {
-            background: #dcfce7;
-            color: #15803d;
-        }
-        .login-feature-icon.icon-amber {
-            background: #fef3c7;
-            color: #b45309;
-        }
-        .login-feature-text {
-            font-size: 0.98rem;
-            font-weight: 600;
-            color: #1e293b;
-        }
-        .login-left-footer {
-            padding-top: 1rem;
-            border-top: 1px solid rgba(var(--theme-primary-rgb), 0.14);
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            font-size: 0.9rem;
-            font-weight: 500;
-            color: #475569;
-        }
-
-        /* Right Form Panel */
-        .login-right-panel {
-            padding: 2.25rem 2.5rem;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            background: #ffffff;
-        }
-        .login-portal-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.45rem;
-            width: fit-content;
-            padding: 0.38rem 0.9rem;
-            border-radius: 999px;
-            background: rgba(var(--theme-primary-rgb), 0.12);
-            color: var(--theme-primary);
-            font-size: 0.9rem;
-            font-weight: 700;
-            margin-bottom: 0.9rem;
-        }
-        .login-form-title {
-            font-size: 1.72rem;
-            font-weight: 800;
-            letter-spacing: -0.02em;
-            color: #0f172a;
-            margin-bottom: 0.3rem;
-        }
-        .login-form-sub {
+        .kp-card-sub {
+            text-align: center;
             font-size: 0.98rem;
             color: #64748b;
-            margin-bottom: 1.5rem;
+            margin: 0 0 1.55rem;
         }
+
         .login-label {
             font-size: 0.98rem;
             font-weight: 600;
@@ -195,31 +165,31 @@
         }
         .login-input-group {
             border: 1.5px solid #cbd5e1;
-            border-radius: 12px;
+            border-radius: 14px;
             overflow: hidden;
-            background: #ffffff;
-            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+            background: #f8fafc;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
         }
         .login-input-group:focus-within {
             border-color: var(--theme-primary);
-            box-shadow: 0 0 0 4px rgba(var(--theme-primary-rgb), 0.14);
+            background: #ffffff;
+            box-shadow: 0 0 0 4px rgba(var(--theme-primary-rgb), 0.15);
         }
         .login-input-group .input-group-text {
-            background: #f8fafc;
+            background: transparent;
             border: 0;
-            border-right: 1px solid #e2e8f0;
-            padding: 0 0.95rem;
+            padding: 0 0.65rem 0 1rem;
             font-size: 1.18rem;
             color: #64748b;
         }
         .login-input-group .form-control {
             border: 0;
             box-shadow: none !important;
-            background: #ffffff;
+            background: transparent;
             font-size: 1.05rem;
             font-weight: 500;
-            padding: 0.72rem 0.95rem;
-            min-height: 48px;
+            padding: 0.74rem 0.85rem 0.74rem 0.2rem;
+            min-height: 50px;
             color: #0f172a;
         }
         .login-input-group .form-control::placeholder {
@@ -228,22 +198,41 @@
         }
         .login-pwd-toggle {
             border: 0;
-            border-left: 1px solid #e2e8f0;
-            background: #f8fafc;
+            background: transparent;
             color: #64748b;
             padding: 0 1rem;
             font-size: 1.18rem;
-            transition: color 0.15s ease, background-color 0.15s ease;
+            cursor: pointer;
+            transition: color 0.15s ease;
         }
         .login-pwd-toggle:hover {
             color: var(--theme-primary);
-            background: #f1f5f9;
         }
+
         .login-remember-wrap {
             display: flex;
             align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            margin: 1rem 0 1.4rem;
+        }
+        .login-remember-left {
+            display: flex;
+            align-items: center;
             gap: 0.55rem;
-            margin: 1rem 0 1.35rem;
+        }
+        .login-forgot-link {
+            font-size: 0.94rem;
+            font-weight: 600;
+            color: var(--theme-primary);
+            text-decoration: none;
+            background: transparent;
+            border: 0;
+            padding: 0;
+            cursor: pointer;
+        }
+        .login-forgot-link:hover {
+            text-decoration: underline;
         }
         .login-remember-wrap .form-check-input {
             width: 1.18rem;
@@ -251,6 +240,11 @@
             margin-top: 0;
             cursor: pointer;
             border-radius: 5px;
+            border-color: #cbd5e1;
+        }
+        .login-remember-wrap .form-check-input:checked {
+            background-color: var(--theme-primary);
+            border-color: var(--theme-primary);
         }
         .login-remember-wrap .form-check-label {
             font-size: 0.98rem;
@@ -259,105 +253,98 @@
             cursor: pointer;
             user-select: none;
         }
+
         .login-submit-btn {
             width: 100%;
             min-height: 52px;
-            font-size: 1.1rem;
+            border: 0;
+            border-radius: 999px;
+            background: linear-gradient(90deg, var(--theme-primary) 0%, color-mix(in srgb, var(--theme-primary) 82%, #0f172a) 100%);
+            color: #ffffff;
+            font-size: 1.12rem;
             font-weight: 700;
             letter-spacing: 0.01em;
-            border-radius: 12px;
-            box-shadow: 0 8px 18px rgba(var(--theme-primary-rgb), 0.28);
-            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            box-shadow: 0 10px 22px rgba(var(--theme-primary-rgb), 0.30);
+            transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+            cursor: pointer;
         }
         .login-submit-btn:hover {
             transform: translateY(-1px);
-            box-shadow: 0 10px 22px rgba(var(--theme-primary-rgb), 0.34);
+            box-shadow: 0 12px 26px rgba(var(--theme-primary-rgb), 0.38);
+            filter: brightness(1.04);
+            color: #ffffff;
         }
         .login-submit-btn:active {
             transform: translateY(0);
         }
+
         .login-alert {
-            font-size: 0.95rem;
+            font-size: 0.94rem;
             font-weight: 500;
-            border-radius: 10px;
+            border-radius: 12px;
             padding: 0.7rem 0.9rem;
             margin-bottom: 1rem;
         }
+        .kp-card-footer {
+            margin-top: 1.35rem;
+            padding-top: 1rem;
+            border-top: 1px solid #e2e8f0;
+            text-align: center;
+            font-size: 0.88rem;
+            font-weight: 500;
+            color: #64748b;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.45rem;
+        }
+        .kp-card-footer i { color: var(--theme-primary); }
 
-        /* Fit neatly with zero scroll on standard desktop/laptop screens */
-        @@media (min-width: 768px) {
-            .login-page-bg {
+        /* Single-screen zero-scroll fit on desktop/laptop */
+        @@media (min-width: 992px) {
+            .kp-login-page {
                 height: 100vh;
                 overflow: hidden;
             }
         }
-        @@media (max-width: 767.98px) {
-            .login-split-card {
+        @@media (max-width: 991.98px) {
+            .kp-login-page {
                 grid-template-columns: 1fr;
-                max-width: 480px;
             }
-            .login-left-panel {
-                border-right: 0;
-                border-bottom: 1px solid rgba(var(--theme-primary-rgb), 0.12);
-                padding: 1.5rem 1.4rem;
+            .kp-hero-side {
+                height: 260px;
             }
-            .login-feature-list, .login-left-footer {
-                display: none;
+            .kp-form-side {
+                padding: 1.5rem 1.25rem 2rem;
             }
-            .login-brand-desc {
-                margin-bottom: 0;
-            }
-            .login-right-panel {
-                padding: 1.6rem 1.4rem;
+            .kp-login-card {
+                padding: 1.85rem 1.5rem 1.65rem;
             }
         }
     </style>
 </head>
 <body>
-<div class="login-page-bg">
-    <div class="login-split-card">
-        <!-- Left Brand & Highlights Panel -->
-        <div class="login-left-panel">
-            <div>
-                <div class="login-brand-badge">
-                    <i class="bi bi-cup-hot-fill"></i>
-                </div>
-                <h1 class="login-brand-heading">Sharvaya <span>Khana Pina</span></h1>
-                <p class="login-brand-desc">
-                    Smart Restaurant POS, Live Kitchen Display, QR Table Ordering &amp; Multi-Branch Suite.
-                </p>
+<div class="kp-login-page">
+    <!-- Left Panel: Exact Uploaded Khana Pina Hero Image -->
+    <div class="kp-hero-side">
+        <img src="~/images/login-hero-left.jpg" alt="Khana Pina Restaurant — Good Food, Great Moments" />
+    </div>
 
-                <div class="login-feature-list">
-                    <div class="login-feature-item">
-                        <span class="login-feature-icon icon-primary"><i class="bi bi-receipt-cutoff"></i></span>
-                        <span class="login-feature-text">POS Billing &amp; Running KOTs</span>
-                    </div>
-                    <div class="login-feature-item">
-                        <span class="login-feature-icon icon-green"><i class="bi bi-qr-code-scan"></i></span>
-                        <span class="login-feature-text">Live Kitchen &amp; QR Table Menu</span>
-                    </div>
-                    <div class="login-feature-item">
-                        <span class="login-feature-icon icon-amber"><i class="bi bi-grid-3x3-gap-fill"></i></span>
-                        <span class="login-feature-text">Tables, Inventory &amp; Reports</span>
-                    </div>
-                </div>
+    <!-- Right Panel: Existing Working Login Form Inside Matching Floating Card -->
+    <div class="kp-form-side">
+        <div class="kp-login-card">
+            <i class="bi bi-cup-hot kp-card-wm wm-tl" aria-hidden="true"></i>
+            <i class="bi bi-egg-fried kp-card-wm wm-tr" aria-hidden="true"></i>
+
+            <div class="kp-card-badge">
+                <svg viewBox="0 0 64 52" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M18 36V28C11.5 27.5 7 22.8 7 17C7 11.5 11.5 7 17.2 7C19.6 7 21.8 7.8 23.6 9.1C25.7 5.8 29.5 3.5 34 3.5C38.5 3.5 42.3 5.8 44.4 9.1C46.2 7.8 48.4 7 50.8 7C56.5 7 61 11.5 61 17C61 22.8 56.5 27.5 50 28V36" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <rect x="16" y="36" width="36" height="11" rx="3.5" stroke="#ffffff" stroke-width="4.5"/>
+                </svg>
             </div>
 
-            <div class="login-left-footer">
-                <i class="bi bi-shield-check text-saffron fs-5"></i>
-                <span>Secure Multi-Role Restaurant POS System</span>
-            </div>
-        </div>
-
-        <!-- Right Sign-In Form Panel -->
-        <div class="login-right-panel">
-            <div class="login-portal-pill">
-                <i class="bi bi-shop"></i>
-                <span>Restaurant POS Portal</span>
-            </div>
-
-            <h2 class="login-form-title">Sign in to your terminal</h2>
-            <p class="login-form-sub">Enter your account credentials to access your restaurant workspace</p>
+            <h2 class="kp-card-title">Welcome Back!</h2>
+            <p class="kp-card-sub">Login to your Khana Pina account</p>
 
             @if (TempData["Success"] != null)
             {
@@ -375,6 +362,11 @@
                 </div>
             }
 
+            <div id="resetSuccessBanner" class="alert alert-success d-none align-items-center gap-2 login-alert shadow-sm">
+                <i class="bi bi-check-circle-fill text-success fs-5 flex-shrink-0"></i>
+                <div id="resetSuccessBannerText"></div>
+            </div>
+
             <form asp-action="Login" method="post" id="loginForm">
                 @Html.AntiForgeryToken()
                 <input type="hidden" asp-for="ReturnUrl" />
@@ -382,7 +374,7 @@
                 <div class="mb-3">
                     <label class="login-label" for="emailInput">Email or Username</label>
                     <div class="input-group login-input-group">
-                        <span class="input-group-text"><i class="bi bi-person-fill"></i></span>
+                        <span class="input-group-text"><i class="bi bi-envelope"></i></span>
                         <input asp-for="Email" class="form-control" placeholder="Enter your email or username" id="emailInput" autocomplete="username" autofocus required />
                     </div>
                     <span asp-validation-for="Email" class="text-danger d-block mt-1" style="font-size:0.92rem;"></span>
@@ -391,7 +383,7 @@
                 <div class="mb-2">
                     <label class="login-label" for="pwdInput">Password</label>
                     <div class="input-group login-input-group">
-                        <span class="input-group-text"><i class="bi bi-lock-fill"></i></span>
+                        <span class="input-group-text"><i class="bi bi-lock"></i></span>
                         <input asp-for="Password" type="password" class="form-control" placeholder="Enter your password" id="pwdInput" autocomplete="current-password" required />
                         <button class="login-pwd-toggle" type="button" onclick="togglePwd()" title="Show/Hide Password" aria-label="Show or hide password">
                             <i class="bi bi-eye" id="eyeIco"></i>
@@ -401,14 +393,103 @@
                 </div>
 
                 <div class="login-remember-wrap">
-                    <input asp-for="RememberMe" type="checkbox" class="form-check-input" id="remember" />
-                    <label class="form-check-label" for="remember">Keep me signed in</label>
+                    <div class="login-remember-left">
+                        <input asp-for="RememberMe" type="checkbox" class="form-check-input" id="remember" />
+                        <label class="form-check-label" for="remember">Keep me signed in</label>
+                    </div>
+                    <button type="button" class="login-forgot-link" onclick="openForgotPwdModal()">Forgot Password?</button>
                 </div>
 
-                <button type="submit" class="btn btn-saffron login-submit-btn" id="loginSubmitBtn">
-                    <i class="bi bi-box-arrow-in-right me-2"></i>Sign In to POS
+                <button type="submit" class="login-submit-btn" id="loginSubmitBtn">
+                    <i class="bi bi-box-arrow-in-right me-2"></i>Login
                 </button>
             </form>
+
+            <div class="kp-card-footer">
+                <i class="bi bi-shield-lock-fill"></i>
+                <span>Secure Sharvaya Khana Pina POS Access</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Forgot Password (Email OTP) Modal -->
+<div class="modal fade" id="forgotPwdModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header py-3 border-bottom">
+                <h6 class="modal-title fw-bold d-flex align-items-center gap-2 mb-0">
+                    <i class="bi bi-key-fill" style="color: var(--theme-primary);"></i>
+                    <span>Reset Password via Email OTP</span>
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div id="fpAlert" class="alert d-none py-2 px-3 small rounded-3 mb-3"></div>
+
+                <!-- Step 1: Enter Email & Send OTP -->
+                <div id="fpStep1">
+                    <p class="text-muted small mb-3">Enter your registered account email address. We'll send a 6-digit verification OTP to your inbox.</p>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold" for="fpEmail">Registered Email Address</label>
+                        <div class="input-group login-input-group">
+                            <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                            <input type="email" id="fpEmail" class="form-control" placeholder="e.g. admin@sharvaya.com" required />
+                        </div>
+                    </div>
+                    <button type="button" id="btnSendOtp" class="login-submit-btn" onclick="sendResetOtp()">
+                        <i class="bi bi-send me-2"></i>Send OTP to Email
+                    </button>
+                </div>
+
+                <!-- Step 2: Verify OTP & Set New Password -->
+                <div id="fpStep2" class="d-none">
+                    <div class="d-flex align-items-center justify-content-between mb-3 bg-body-tertiary rounded-3 px-3 py-2 border">
+                        <div class="small">
+                            <span class="text-muted">OTP sent to:</span>
+                            <strong id="fpEmailLabel" class="d-block text-body-emphasis"></strong>
+                        </div>
+                        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold" onclick="backToFpStep1()">Change</button>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold" for="fpOtp">6-Digit OTP</label>
+                        <input type="text" id="fpOtp" class="form-control text-center fw-bold fs-5" style="letter-spacing: 0.45rem;" maxlength="6" inputmode="numeric" placeholder="••••••" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold" for="fpNewPwd">New Password</label>
+                        <div class="input-group login-input-group">
+                            <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                            <input type="password" id="fpNewPwd" class="form-control" placeholder="Minimum 6 characters" minlength="6" />
+                            <button class="login-pwd-toggle" type="button" onclick="toggleFieldPwd('fpNewPwd', 'fpEye1')" aria-label="Toggle password">
+                                <i class="bi bi-eye" id="fpEye1"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold" for="fpConfirmPwd">Confirm New Password</label>
+                        <div class="input-group login-input-group">
+                            <span class="input-group-text"><i class="bi bi-lock-fill"></i></span>
+                            <input type="password" id="fpConfirmPwd" class="form-control" placeholder="Re-enter new password" minlength="6" />
+                            <button class="login-pwd-toggle" type="button" onclick="toggleFieldPwd('fpConfirmPwd', 'fpEye2')" aria-label="Toggle password">
+                                <i class="bi bi-eye" id="fpEye2"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="button" id="btnResetPwd" class="login-submit-btn mb-2" onclick="submitResetPassword()">
+                        <i class="bi bi-check2-circle me-2"></i>Verify OTP &amp; Reset Password
+                    </button>
+
+                    <div class="text-center mt-2">
+                        <button type="button" id="btnResendOtp" class="btn btn-link btn-sm text-decoration-none fw-semibold" onclick="sendResetOtp(true)">
+                            Resend OTP
+                        </button>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -416,8 +497,13 @@
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 function togglePwd() {
-    const input = document.getElementById('pwdInput');
-    const ico = document.getElementById('eyeIco');
+    toggleFieldPwd('pwdInput', 'eyeIco');
+}
+
+function toggleFieldPwd(inputId, iconId) {
+    const input = document.getElementById(inputId);
+    const ico = document.getElementById(iconId);
+    if (!input || !ico) return;
     if (input.type === 'password') {
         input.type = 'text';
         ico.classList.replace('bi-eye', 'bi-eye-slash');
@@ -434,6 +520,172 @@ document.getElementById('loginForm')?.addEventListener('submit', function () {
         btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Signing In...';
     }
 });
+
+let fpCooldownTimer = null;
+
+function showFpAlert(msg, type) {
+    const el = document.getElementById('fpAlert');
+    if (!el) return;
+    el.className = `alert alert-${type} py-2 px-3 small rounded-3 mb-3`;
+    el.textContent = msg;
+    el.classList.remove('d-none');
+}
+
+function hideFpAlert() {
+    document.getElementById('fpAlert')?.classList.add('d-none');
+}
+
+function openForgotPwdModal() {
+    hideFpAlert();
+    const loginEmail = (document.getElementById('emailInput')?.value || '').trim();
+    const fpEmail = document.getElementById('fpEmail');
+    if (fpEmail && loginEmail.includes('@@')) fpEmail.value = loginEmail;
+    document.getElementById('fpStep1').classList.remove('d-none');
+    document.getElementById('fpStep2').classList.add('d-none');
+    document.getElementById('fpOtp').value = '';
+    document.getElementById('fpNewPwd').value = '';
+    document.getElementById('fpConfirmPwd').value = '';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('forgotPwdModal')).show();
+    setTimeout(() => fpEmail?.focus(), 180);
+}
+
+function backToFpStep1() {
+    hideFpAlert();
+    document.getElementById('fpStep2').classList.add('d-none');
+    document.getElementById('fpStep1').classList.remove('d-none');
+    document.getElementById('fpEmail')?.focus();
+}
+
+function startResendCooldown(seconds) {
+    const btn = document.getElementById('btnResendOtp');
+    if (!btn) return;
+    if (fpCooldownTimer) clearInterval(fpCooldownTimer);
+    let left = seconds;
+    btn.disabled = true;
+    btn.textContent = `Resend OTP (${left}s)`;
+    fpCooldownTimer = setInterval(() => {
+        left--;
+        if (left <= 0) {
+            clearInterval(fpCooldownTimer);
+            fpCooldownTimer = null;
+            btn.disabled = false;
+            btn.textContent = 'Resend OTP';
+        } else {
+            btn.textContent = `Resend OTP (${left}s)`;
+        }
+    }, 1000);
+}
+
+function getLoginCsrfToken() {
+    return document.querySelector('#loginForm input[name="__RequestVerificationToken"]')?.value || '';
+}
+
+async function sendResetOtp(isResend) {
+    hideFpAlert();
+    const email = (document.getElementById('fpEmail')?.value || '').trim();
+    if (!email || !email.includes('@@')) {
+        showFpAlert('Please enter a valid registered email address.', 'danger');
+        document.getElementById('fpEmail')?.focus();
+        return;
+    }
+
+    const btn = isResend ? document.getElementById('btnResendOtp') : document.getElementById('btnSendOtp');
+    const origHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Sending OTP...';
+    }
+
+    try {
+        const res = await fetch('/Account/SendResetOtp', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'RequestVerificationToken': getLoginCsrfToken()
+            },
+            body: JSON.stringify({ email })
+        });
+        const data = await res.json();
+        if (data.success) {
+            document.getElementById('fpEmailLabel').textContent = email;
+            document.getElementById('fpStep1').classList.add('d-none');
+            document.getElementById('fpStep2').classList.remove('d-none');
+            showFpAlert(data.message || 'OTP sent to your email!', 'success');
+            startResendCooldown(30);
+            setTimeout(() => document.getElementById('fpOtp')?.focus(), 120);
+        } else {
+            showFpAlert(data.message || 'Could not send OTP.', 'danger');
+        }
+    } catch {
+        showFpAlert('Network error while sending OTP. Please try again.', 'danger');
+    } finally {
+        if (btn && (!isResend || !fpCooldownTimer)) {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+        }
+    }
+}
+
+async function submitResetPassword() {
+    hideFpAlert();
+    const email = (document.getElementById('fpEmail')?.value || '').trim();
+    const otp = (document.getElementById('fpOtp')?.value || '').trim();
+    const newPassword = document.getElementById('fpNewPwd')?.value || '';
+    const confirmPassword = document.getElementById('fpConfirmPwd')?.value || '';
+
+    if (!/^\d{6}$/.test(otp)) {
+        showFpAlert('Please enter the 6-digit OTP sent to your email.', 'danger');
+        document.getElementById('fpOtp')?.focus();
+        return;
+    }
+    if (newPassword.length < 6) {
+        showFpAlert('New password must be at least 6 characters.', 'danger');
+        document.getElementById('fpNewPwd')?.focus();
+        return;
+    }
+    if (newPassword !== confirmPassword) {
+        showFpAlert('New password and confirm password do not match.', 'danger');
+        document.getElementById('fpConfirmPwd')?.focus();
+        return;
+    }
+
+    const btn = document.getElementById('btnResetPwd');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Resetting...';
+
+    try {
+        const res = await fetch('/Account/ResetPasswordWithOtp', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'RequestVerificationToken': getLoginCsrfToken()
+            },
+            body: JSON.stringify({ email, otp, newPassword, confirmPassword })
+        });
+        const data = await res.json();
+        if (data.success) {
+            bootstrap.Modal.getInstance(document.getElementById('forgotPwdModal'))?.hide();
+            const emailInp = document.getElementById('emailInput');
+            if (emailInp && data.email) emailInp.value = data.email;
+            const pwdInp = document.getElementById('pwdInput');
+            if (pwdInp) { pwdInp.value = ''; pwdInp.focus(); }
+            const banner = document.getElementById('resetSuccessBanner');
+            const bannerText = document.getElementById('resetSuccessBannerText');
+            if (banner && bannerText) {
+                bannerText.textContent = data.message || 'Password reset successfully! Please sign in.';
+                banner.classList.remove('d-none');
+                banner.classList.add('d-flex');
+            }
+        } else {
+            showFpAlert(data.message || 'Could not reset password.', 'danger');
+        }
+    } catch {
+        showFpAlert('Network error while resetting password. Please try again.', 'danger');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-check2-circle me-2"></i>Verify OTP &amp; Reset Password';
+    }
+}
 </script>
 </body>
 </html>

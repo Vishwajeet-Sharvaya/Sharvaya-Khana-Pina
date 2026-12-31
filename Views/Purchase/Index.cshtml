@@ -568,7 +568,7 @@ async function submitPurchaseBillModal() {
         if (d.success) {
             bootstrap.Modal.getInstance(document.getElementById('newPurchaseBillModal'))?.hide();
             showPosToast(d.message || 'Purchase bill saved!', 'success', null, 'Purchase Saved');
-            setTimeout(() => window.location.reload(), 650);
+            setTimeout(() => window.spSoftReload ? window.spSoftReload() : window.location.reload(), 450);
         } else {
             showPosToast(d.message || 'Failed to save purchase bill.', 'danger');
         }

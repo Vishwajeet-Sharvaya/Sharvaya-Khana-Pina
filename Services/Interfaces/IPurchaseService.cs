@@ -19,5 +19,7 @@ namespace SharvayaPetPooja.Services.Interfaces
         Task<ServiceResponse<List<StockTransaction>>> GetStockHistoryAsync(int outletId, int? materialId, int limit = 100);
         Task<ServiceResponse<List<Supplier>>> GetSuppliersAsync(int outletId);
         Task<ServiceResponse<int>> CreateSupplierAsync(int outletId, Supplier supplier);
+        Task<ServiceResponse<int>> SaveSupplierAsync(int outletId, Supplier supplier);
+        Task<ServiceResponse<bool>> DeleteSupplierAsync(int outletId, int supplierId);
     }
 }

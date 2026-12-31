@@ -50,7 +50,7 @@
                     <span class="input-group-text bg-body-tertiary border-end-0 text-muted"><i class="bi bi-search"></i></span>
                     <input type="text" id="kdsSearchInput" class="form-control border-start-0 bg-body" placeholder="Search ticket, dish, table..." />
                 </div>
-                <button class="btn btn-outline-secondary btn-sm px-3 rounded-pill" onclick="location.reload()" title="Refresh kitchen tickets">
+                <button class="btn btn-outline-secondary btn-sm px-3 rounded-pill" onclick="window.spSoftReload ? window.spSoftReload() : location.reload()" title="Refresh kitchen tickets">
                     <i class="bi bi-arrow-clockwise me-1"></i>Refresh
                 </button>
                 <a asp-controller="Billing" asp-action="Index" class="btn btn-saffron btn-sm px-3 rounded-pill">
@@ -468,7 +468,7 @@
                     if (d.maxOrderId > kdsLastMaxId && typeof showPosToast === 'function') {
                         showPosToast('New kitchen ticket arrived! Refreshing KDS...', 'info', null, 'New KOT');
                     }
-                    setTimeout(() => location.reload(), 900);
+                    setTimeout(() => window.spSoftReload ? window.spSoftReload() : location.reload(), 600);
                 }
             } catch { }
         }, 10000);

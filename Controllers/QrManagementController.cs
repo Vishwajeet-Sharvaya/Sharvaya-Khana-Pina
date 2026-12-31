@@ -107,10 +107,76 @@ namespace SharvayaPetPooja.Controllers
             return Json(new { success = true, baseUrl = clean, message = "QR Base URL updated! All QR codes now point to " + clean });
         }
 
+        private static List<string> BuildQrMatrixRows(string qrUrl)
+        {
+            using var gen = new QRCoder.QRCodeGenerator();
+            using var data = gen.CreateQrCode(qrUrl, QRCoder.QRCodeGenerator.ECCLevel.H);
+            int fullSize = data.ModuleMatrix.Count;
+
+            // Trim QRCoder's built-in 4-module blank quiet zone so (0,0) aligns exactly with the 7x7 finder eye
+            int minIdx = fullSize, maxIdx = -1;
+            for (int r = 0; r < fullSize; r++)
+            {
+                for (int c = 0; c < fullSize; c++)
+                {
+                    if (data.ModuleMatrix[r][c])
+                    {
+                        if (r < minIdx) minIdx = r;
+                        if (c < minIdx) minIdx = c;
+                        if (r > maxIdx) maxIdx = r;
+                        if (c > maxIdx) maxIdx = c;
+                    }
+                }
+            }
+            if (maxIdx < minIdx) { minIdx = 0; maxIdx = fullSize - 1; }
+            int trimmedSize = maxIdx - minIdx + 1;
+
+            var rows = new List<string>(trimmedSize);
+            for (int r = minIdx; r <= maxIdx; r++)
+            {
+                var chars = new char[trimmedSize];
+                for (int c = minIdx; c <= maxIdx; c++)
+                    chars[c - minIdx] = data.ModuleMatrix[r][c] ? '1' : '0';
+                rows.Add(new string(chars));
+            }
+            return rows;
+        }
+
+        private bool IsAjaxRequest()
+        {
+            return string.Equals(Request.Headers["X-Requested-With"], "XMLHttpRequest", StringComparison.OrdinalIgnoreCase)
+                || Request.Headers["Accept"].ToString().Contains("application/json", StringComparison.OrdinalIgnoreCase);
+        }
+
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> Generate(int tableId)
         {
-            var res = await _qrService.GenerateTableQrAsync(GetOutletId(), tableId, GetBaseUrl());
+            int outletId = GetOutletId();
+            string baseUrl = GetBaseUrl();
+            var res = await _qrService.GenerateTableQrAsync(outletId, tableId, baseUrl);
+            if (IsAjaxRequest())
+            {
+                if (!res.Success)
+                    return Json(new { success = false, message = res.Message });
+
+                var tablesRes = await _qrService.GetAdminQrTablesAsync(outletId, baseUrl);
+                var tbl = tablesRes.Data?.FirstOrDefault(t => t.TableId == tableId);
+                var rows = (tbl != null && !string.IsNullOrWhiteSpace(tbl.QrUrl))
+                    ? BuildQrMatrixRows(tbl.QrUrl)
+                    : new List<string>();
+
+                return Json(new
+                {
+                    success = true,
+                    message = res.Message,
+                    tableId,
+                    tableNumber = tbl?.TableNumber ?? "",
+                    tokenVersion = tbl?.TokenVersion ?? 1,
+                    qrUrl = tbl?.QrUrl ?? "",
+                    rows
+                });
+            }
+
             if (res.Success) TempData["Success"] = res.Message;
             else TempData["Error"] = res.Message;
             return RedirectToAction(nameof(Index));
@@ -148,6 +214,9 @@ namespace SharvayaPetPooja.Controllers
         public async Task<IActionResult> Revoke(int tableId)
         {
             var res = await _qrService.RevokeTableQrAsync(GetOutletId(), tableId);
+            if (IsAjaxRequest())
+                return Json(new { success = res.Success, message = res.Message, tableId });
+
             if (res.Success) TempData["Success"] = res.Message;
             else TempData["Error"] = res.Message;
             return RedirectToAction(nameof(Index));
@@ -180,37 +249,8 @@ namespace SharvayaPetPooja.Controllers
             if (tbl == null || string.IsNullOrWhiteSpace(tbl.QrUrl))
                 return Json(new { success = false });
 
-            using var gen = new QRCoder.QRCodeGenerator();
-            using var data = gen.CreateQrCode(tbl.QrUrl, QRCoder.QRCodeGenerator.ECCLevel.H);
-            int fullSize = data.ModuleMatrix.Count;
-
-            // Trim QRCoder's built-in 4-module blank quiet zone so (0,0) aligns exactly with the 7x7 finder eye
-            int minIdx = fullSize, maxIdx = -1;
-            for (int r = 0; r < fullSize; r++)
-            {
-                for (int c = 0; c < fullSize; c++)
-                {
-                    if (data.ModuleMatrix[r][c])
-                    {
-                        if (r < minIdx) minIdx = r;
-                        if (c < minIdx) minIdx = c;
-                        if (r > maxIdx) maxIdx = r;
-                        if (c > maxIdx) maxIdx = c;
-                    }
-                }
-            }
-            if (maxIdx < minIdx) { minIdx = 0; maxIdx = fullSize - 1; }
-            int trimmedSize = maxIdx - minIdx + 1;
-
-            var rows = new List<string>(trimmedSize);
-            for (int r = minIdx; r <= maxIdx; r++)
-            {
-                var chars = new char[trimmedSize];
-                for (int c = minIdx; c <= maxIdx; c++)
-                    chars[c - minIdx] = data.ModuleMatrix[r][c] ? '1' : '0';
-                rows.Add(new string(chars));
-            }
-            return Json(new { success = true, size = trimmedSize, rows, url = tbl.QrUrl, tableNumber = tbl.TableNumber });
+            var rows = BuildQrMatrixRows(tbl.QrUrl);
+            return Json(new { success = true, size = rows.Count, rows, url = tbl.QrUrl, tableNumber = tbl.TableNumber });
         }
 
         [HttpPost, ValidateAntiForgeryToken]

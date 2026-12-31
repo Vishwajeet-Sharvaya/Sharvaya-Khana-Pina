@@ -1,0 +1,358 @@
+@model List<SharvayaPetPooja.Models.Supplier>
+@{
+    ViewData["Title"] = "Vendor Master";
+    var search = ViewBag.Search as string ?? "";
+    int totalVendors = ViewBag.TotalVendors ?? Model.Count;
+    int withGst = ViewBag.WithGstCount ?? 0;
+    int withPhone = ViewBag.WithPhoneCount ?? 0;
+    int withEmail = ViewBag.WithEmailCount ?? 0;
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h5 class="fw-bold mb-0"><i class="bi bi-building-fill-gear text-saffron me-2"></i>Vendor Master (Suppliers)</h5>
+        <small class="text-muted">Manage restaurant raw-material suppliers, contact details, GSTIN, and billing addresses</small>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a asp-controller="Purchase" asp-action="Index" class="btn btn-outline-secondary rounded-pill px-3 fw-semibold shadow-sm">
+            <i class="bi bi-truck text-saffron me-1"></i>Vendor Purchases
+        </a>
+        <button type="button" class="btn btn-outline-secondary rounded-pill px-3 fw-semibold shadow-sm" onclick="exportTableToCsv('#vendorMasterTable', 'VendorMaster')">
+            <i class="bi bi-download me-1"></i>Export CSV
+        </button>
+        <button type="button" class="btn btn-saffron rounded-pill px-4 fw-bold shadow-sm" onclick="openCreateVendorModal()">
+            <i class="bi bi-plus-circle me-1"></i>Add New Vendor
+        </button>
+    </div>
+</div>
+
+<!-- KPI Summary Cards -->
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon saffron"><i class="bi bi-buildings"></i></div>
+            <div>
+                <div class="stat-label">Total Vendors</div>
+                <div class="stat-value">@totalVendors</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon green"><i class="bi bi-patch-check-fill"></i></div>
+            <div>
+                <div class="stat-label">GST Registered</div>
+                <div class="stat-value">@withGst</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon blue"><i class="bi bi-telephone-fill"></i></div>
+            <div>
+                <div class="stat-label">With Phone</div>
+                <div class="stat-value">@withPhone</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon gold"><i class="bi bi-envelope-fill"></i></div>
+            <div>
+                <div class="stat-label">With Email</div>
+                <div class="stat-value">@withEmail</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body p-3">
+        <form method="get" asp-action="VendorMaster" class="row g-2 align-items-center">
+            <div class="col-md-8">
+                <div class="input-group">
+                    <span class="input-group-text bg-body-tertiary border-end-0"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" name="search" value="@search" class="form-control border-start-0" placeholder="Search vendor name, phone, email, GSTIN, address..." />
+                </div>
+            </div>
+            <div class="col-md-4 d-flex gap-2 justify-content-md-end">
+                <button type="submit" class="btn btn-outline-secondary px-3 flex-grow-1 flex-md-grow-0">
+                    <i class="bi bi-funnel me-1"></i>Apply
+                </button>
+                <a asp-action="VendorMaster" class="btn btn-outline-danger px-3" title="Reset Filters">
+                    <i class="bi bi-x-lg"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Vendor Master Table -->
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        @if (Model.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="vendorMasterTable">
+                    <thead>
+                        <tr>
+                            <th>Vendor Name</th>
+                            <th>Phone</th>
+                            <th>Email</th>
+                            <th>GSTIN</th>
+                            <th>Address</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var v in Model)
+                        {
+                            <tr id="vendor-row-@v.SupplierId">
+                                <td>
+                                    <div class="fw-bold text-body-emphasis">@v.Name</div>
+                                    <div class="text-muted small">ID #@v.SupplierId</div>
+                                </td>
+                                <td>
+                                    @if (!string.IsNullOrWhiteSpace(v.Phone))
+                                    {
+                                        <span class="fw-medium"><i class="bi bi-telephone text-muted me-1"></i>@v.Phone</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (!string.IsNullOrWhiteSpace(v.Email))
+                                    {
+                                        <span>@v.Email</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (!string.IsNullOrWhiteSpace(v.GSTNumber))
+                                    {
+                                        <span class="badge bg-body-secondary text-body border fw-semibold px-2 py-1">@v.GSTNumber</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">Unregistered</span>
+                                    }
+                                </td>
+                                <td style="max-width: 260px;">
+                                    <div class="text-truncate" title="@v.Address">@(string.IsNullOrWhiteSpace(v.Address) ? "—" : v.Address)</div>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 me-1"
+                                            title="Edit Vendor"
+                                            data-id="@v.SupplierId"
+                                            data-name="@v.Name"
+                                            data-phone="@(v.Phone ?? "")"
+                                            data-email="@(v.Email ?? "")"
+                                            data-gst="@(v.GSTNumber ?? "")"
+                                            data-address="@(v.Address ?? "")"
+                                            onclick="openEditVendorModal(this)">
+                                        <i class="bi bi-pencil-square"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2"
+                                            title="Delete Vendor"
+                                            data-id="@v.SupplierId"
+                                            data-name="@v.Name"
+                                            onclick="deleteVendorMaster(this)">
+                                        <i class="bi bi-trash3"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-buildings fs-1 opacity-25 d-block mb-2"></i>
+                <div class="fw-semibold">No vendors found</div>
+                <div class="small mb-3">Add your first supplier to track purchase invoices and stock restocking.</div>
+                <button type="button" class="btn btn-saffron rounded-pill px-4 fw-bold" onclick="openCreateVendorModal()">
+                    <i class="bi bi-plus-circle me-1"></i>Add New Vendor
+                </button>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Add / Edit Vendor Modal -->
+<div class="modal fade" id="vendorModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header py-3 border-bottom">
+                <h6 class="modal-title fw-bold d-flex align-items-center gap-2 mb-0" id="vendorModalTitle">
+                    <i class="bi bi-building-fill-add text-saffron"></i><span>Add New Vendor</span>
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div id="vendorModalErr" class="alert alert-danger py-2 px-3 small d-none mb-3"></div>
+                <input type="hidden" id="vmSupplierId" value="0" />
+
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold" for="vmName">Vendor / Supplier Name <span class="text-danger">*</span></label>
+                    <input type="text" id="vmName" class="form-control" placeholder="e.g. Fresh Mart Dairy & Vegetables" required />
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold" for="vmPhone">Phone Number</label>
+                        <input type="tel" id="vmPhone" class="form-control" placeholder="e.g. 9876543210" maxlength="20" />
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold" for="vmEmail">Email</label>
+                        <input type="email" id="vmEmail" class="form-control" placeholder="vendor@example.com" />
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold" for="vmGst">GSTIN (Optional)</label>
+                    <input type="text" id="vmGst" class="form-control text-uppercase" placeholder="e.g. 24ABCDE1234F1Z5" maxlength="20" />
+                </div>
+
+                <div class="mb-1">
+                    <label class="form-label small fw-semibold" for="vmAddress">Address</label>
+                    <textarea id="vmAddress" class="form-control" rows="2" placeholder="Shop/Godown address, city..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer border-top py-2 px-4">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" id="btnSaveVendor" class="btn btn-saffron rounded-pill px-4 fw-bold" onclick="saveVendorMaster()">
+                    <i class="bi bi-check2-circle me-1"></i>Save Vendor
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    function openCreateVendorModal() {
+        document.getElementById('vmSupplierId').value = '0';
+        document.getElementById('vmName').value = '';
+        document.getElementById('vmPhone').value = '';
+        document.getElementById('vmEmail').value = '';
+        document.getElementById('vmGst').value = '';
+        document.getElementById('vmAddress').value = '';
+        document.getElementById('vendorModalTitle').innerHTML = '<i class="bi bi-building-fill-add text-saffron"></i><span>Add New Vendor</span>';
+        document.getElementById('vendorModalErr').classList.add('d-none');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('vendorModal')).show();
+        setTimeout(() => document.getElementById('vmName')?.focus(), 180);
+    }
+
+    function openEditVendorModal(btn) {
+        document.getElementById('vmSupplierId').value = btn.getAttribute('data-id') || '0';
+        document.getElementById('vmName').value = btn.getAttribute('data-name') || '';
+        document.getElementById('vmPhone').value = btn.getAttribute('data-phone') || '';
+        document.getElementById('vmEmail').value = btn.getAttribute('data-email') || '';
+        document.getElementById('vmGst').value = btn.getAttribute('data-gst') || '';
+        document.getElementById('vmAddress').value = btn.getAttribute('data-address') || '';
+        document.getElementById('vendorModalTitle').innerHTML = '<i class="bi bi-pencil-square text-saffron"></i><span>Edit Vendor</span>';
+        document.getElementById('vendorModalErr').classList.add('d-none');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('vendorModal')).show();
+        setTimeout(() => document.getElementById('vmName')?.focus(), 180);
+    }
+
+    async function saveVendorMaster() {
+        const errBox = document.getElementById('vendorModalErr');
+        errBox.classList.add('d-none');
+
+        const name = document.getElementById('vmName').value.trim();
+        if (!name) {
+            errBox.textContent = 'Please enter a vendor name.';
+            errBox.classList.remove('d-none');
+            document.getElementById('vmName').focus();
+            return;
+        }
+
+        const btn = document.getElementById('btnSaveVendor');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving...';
+
+        const payload = {
+            supplierId: parseInt(document.getElementById('vmSupplierId').value || '0', 10) || 0,
+            name,
+            phone: document.getElementById('vmPhone').value.trim() || null,
+            email: document.getElementById('vmEmail').value.trim() || null,
+            gstNumber: document.getElementById('vmGst').value.trim().toUpperCase() || null,
+            address: document.getElementById('vmAddress').value.trim() || null
+        };
+
+        try {
+            const res = await fetch('/Purchase/SaveVendor', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (data.success) {
+                bootstrap.Modal.getInstance(document.getElementById('vendorModal'))?.hide();
+                if (typeof window.showPosToast === 'function') {
+                    window.showPosToast(data.message || 'Vendor saved.', 'success', null, 'Vendor Saved');
+                }
+                if (typeof window.spSoftReload === 'function') window.spSoftReload();
+                else window.location.reload();
+                return;
+            } else {
+                errBox.textContent = data.message || 'Could not save vendor.';
+                errBox.classList.remove('d-none');
+            }
+        } catch (e) {
+            errBox.textContent = 'Network error: ' + e.message;
+            errBox.classList.remove('d-none');
+        }
+
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Save Vendor';
+    }
+
+    function deleteVendorMaster(btn) {
+        const id = btn.getAttribute('data-id');
+        const name = btn.getAttribute('data-name') || 'this vendor';
+        const modalEl = document.getElementById('posConfirmModal');
+
+        const doDelete = async () => {
+            try {
+                const res = await fetch('/Purchase/DeleteVendor?id=' + encodeURIComponent(id), { method: 'POST' });
+                const data = await res.json();
+                if (data.success) {
+                    if (typeof window.showPosToast === 'function') {
+                        window.showPosToast(data.message || 'Vendor deleted.', 'success', null, 'Deleted');
+                    }
+                    if (typeof window.spSoftReload === 'function') window.spSoftReload();
+                    else window.location.reload();
+                } else if (typeof window.showPosToast === 'function') {
+                    window.showPosToast(data.message || 'Could not delete vendor.', 'danger');
+                }
+            } catch {
+                if (typeof window.showPosToast === 'function') window.showPosToast('Network error while deleting vendor.', 'danger');
+            }
+        };
+
+        if (!modalEl || typeof bootstrap === 'undefined') {
+            if (confirm(`Delete vendor "${name}"?`)) doDelete();
+            return;
+        }
+        document.getElementById('posConfirmMessage').textContent = `Are you sure you want to delete vendor "${name}"?`;
+        const okBtn = document.getElementById('posConfirmOkBtn');
+        okBtn.className = 'btn rounded-pill px-4 fw-bold btn-danger';
+        okBtn.textContent = 'Delete';
+        okBtn.onclick = function () {
+            bootstrap.Modal.getInstance(modalEl)?.hide();
+            doDelete();
+        };
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+</script>
+}

@@ -16,7 +16,7 @@
         <small class="text-muted">Active table &amp; counter KOTs awaiting final payment when guests finish dining</small>
     </div>
     <div class="d-flex gap-2 flex-wrap">
-        <button type="button" class="btn btn-outline-secondary rounded-pill px-3 fw-semibold shadow-sm" onclick="location.reload()">
+        <button type="button" class="btn btn-outline-secondary rounded-pill px-3 fw-semibold shadow-sm" onclick="window.spSoftReload ? window.spSoftReload() : location.reload()">
             <i class="bi bi-arrow-clockwise me-1"></i>Refresh
         </button>
         <a asp-controller="Table" asp-action="Index" class="btn btn-outline-secondary rounded-pill px-3 fw-semibold shadow-sm">
@@ -563,7 +563,7 @@ async function cancelKotOrder(orderId, label) {
     const d = await res.json();
     if (d.success) {
         showPosToast(d.message, 'success', null, 'KOT Cancelled');
-        setTimeout(() => location.reload(), 650);
+        setTimeout(() => window.spSoftReload ? window.spSoftReload() : location.reload(), 450);
     } else {
         showPosToast(d.message || 'Could not cancel KOT.', 'danger');
     }
@@ -628,8 +628,8 @@ async function submitKotSettlement() {
             bootstrap.Modal.getInstance(document.getElementById('kotSettleModal'))?.hide();
             showPosToast(`KOT #${orderId} settled via ${paymentMode}! Table moved to Cleaning.`, 'success', null, 'Bill Settled');
             openReceiptModal(orderId);
-            // Reload after receipt modal closes so settled card moves to Settled Today
-            document.getElementById('receiptModal')?.addEventListener('hidden.bs.modal', () => location.reload(), { once: true });
+            // Soft-reload after receipt modal closes so settled card moves to Settled Today without flickering
+            document.getElementById('receiptModal')?.addEventListener('hidden.bs.modal', () => window.spSoftReload ? window.spSoftReload() : location.reload(), { once: true });
             return;
         } else {
             showInlineValidation('ksModalError', result.message || 'Could not settle order.');
