@@ -10,6 +10,7 @@ using SharvayaPetPooja.Services.Interfaces;
 namespace SharvayaPetPooja.Controllers
 {
     [Authorize(Roles = "SuperAdmin,Admin,Manager")]
+    [SharvayaPetPooja.Helpers.RequireModule(ModuleCodes.Inventory)]
     public class PurchaseController : Controller
     {
         private readonly IPurchaseService _purchaseService;

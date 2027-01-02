@@ -54,13 +54,29 @@ namespace SharvayaPetPooja.Controllers
             public string ConfirmPassword { get; set; } = "";
         }
 
-        [HttpGet]
-        public IActionResult Login(string? returnUrl = null)
+        private static bool HasColumn(System.Data.IDataRecord r, string name)
         {
-            if (User.Identity?.IsAuthenticated == true)
-                return RedirectToAction("Index", "Dashboard");
+            for (int i = 0; i < r.FieldCount; i++)
+                if (string.Equals(r.GetName(i), name, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            return false;
+        }
 
-            return View(new LoginViewModel { ReturnUrl = returnUrl, RememberMe = true });
+        [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> Login(string? returnUrl = null)
+        {
+            // Always show a fresh login prompt when opening the login URL or root app URL
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                HttpContext.Session.Clear();
+                // Clear current request principal so @Html.AntiForgeryToken() issues an anonymous token
+                // matching the post-signout POST request (prevents HTTP 400 on first login)
+                HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity());
+            }
+
+            return View(new LoginViewModel { ReturnUrl = returnUrl, RememberMe = false });
         }
 
         [HttpPost]
@@ -80,18 +96,38 @@ namespace SharvayaPetPooja.Controllers
                     FullName = r["FullName"].ToString()!,
                     Email = r["Email"].ToString()!,
                     RoleName = r["RoleName"].ToString()!,
-                    OutletId = r["OutletId"].ToString()!
+                    OutletId = r["OutletId"].ToString()!,
+                    CompanyId = HasColumn(r, "CompanyId") && r["CompanyId"] != DBNull.Value ? r["CompanyId"].ToString()! : "1",
+                    CompanyName = HasColumn(r, "CompanyName") && r["CompanyName"] != DBNull.Value ? r["CompanyName"].ToString()! : "Sharvaya Khana Pina",
+                    CompanyIsActive = !HasColumn(r, "CompanyIsActive") || r["CompanyIsActive"] == DBNull.Value || Convert.ToBoolean(r["CompanyIsActive"]),
+                    CompanyExpiryDate = HasColumn(r, "CompanyExpiryDate") && r["CompanyExpiryDate"] != DBNull.Value ? (DateTime?)Convert.ToDateTime(r["CompanyExpiryDate"]) : null
                 }, new { Identifier = identifier, PasswordHash = hash });
 
                 if (user != null)
                 {
+                    if (!string.Equals(user.RoleName, "SuperAdmin", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!user.CompanyIsActive)
+                        {
+                            model.ErrorMessage = "This company account is currently suspended. Please contact Sharvaya support.";
+                            return View(model);
+                        }
+                        if (user.CompanyExpiryDate.HasValue && user.CompanyExpiryDate.Value.Date < DateTime.Today)
+                        {
+                            model.ErrorMessage = $"Your subscription expired on {user.CompanyExpiryDate.Value:dd MMM yyyy}. Please renew to continue.";
+                            return View(model);
+                        }
+                    }
+
                     var claims = new List<Claim>
                     {
                         new(ClaimTypes.NameIdentifier, user.UserId),
                         new(ClaimTypes.Name, user.FullName),
                         new(ClaimTypes.Email, user.Email),
                         new(ClaimTypes.Role, user.RoleName),
-                        new("OutletId", user.OutletId)
+                        new("OutletId", user.OutletId),
+                        new("CompanyId", user.CompanyId),
+                        new("CompanyName", user.CompanyName)
                     };
 
                     var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
@@ -110,8 +146,9 @@ namespace SharvayaPetPooja.Controllers
                     if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
                         return Redirect(returnUrl);
 
-                    // Redirect based on role
+                    // Redirect based on role (SuperAdmin lands on Multi-Company Dashboard; clients land directly in their own company)
                     var role = user.RoleName;
+                    if (role == "SuperAdmin") return RedirectToAction("CompanyDashboard", "Admin");
                     if (role == "Chef") return RedirectToAction("Index", "Kitchen");
                     if (role == "Cashier") return RedirectToAction("Index", "Billing");
 

@@ -30,6 +30,7 @@ namespace SharvayaPetPooja.Extensions
             services.AddScoped<IReportsService, ReportsService>();
             services.AddScoped<IOnlineOrdersService, OnlineOrdersService>();
             services.AddScoped<IAdminService, AdminService>();
+            services.AddScoped<IModuleService, ModuleService>();
 
             return services;
         }

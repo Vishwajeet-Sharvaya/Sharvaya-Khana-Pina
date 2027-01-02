@@ -1,10 +1,15 @@
 @{
     ViewData["Title"] = "Branches & Users";
     bool isSuperAdmin = ViewBag.IsSuperAdmin == true;
+    bool canManageBranches = ViewBag.CanManageBranches == true || isSuperAdmin;
     int currentOutletId = ViewBag.CurrentOutletId ?? 1;
+    string planName = ViewBag.PlanName as string ?? "Enterprise";
+    int? maxBranches = ViewBag.MaxBranches as int?;
+    bool canAddBranch = ViewBag.CanAddBranch == null ? true : (bool)ViewBag.CanAddBranch;
     var outlets = ViewBag.Outlets as List<(int OutletId, string OutletName, string? Address, string? Phone, string? GSTNumber, bool IsActive)> ?? new();
     var users = ViewBag.Users as List<(int UserId, string FullName, string Email, int OutletId, string OutletName, string RoleName, bool IsActive)> ?? new();
     var roles = ViewBag.Roles as List<(int RoleId, string RoleName)> ?? new();
+    bool defaultCompact = outlets.Count >= 7;
 }
 
 <div class="container-fluid px-0">
@@ -12,52 +17,82 @@
         <div>
             <h4 class="fw-bold mb-1 text-body-emphasis d-flex align-items-center gap-2">
                 <i class="bi bi-diagram-3-fill text-saffron"></i>
-                @(isSuperAdmin ? "Multi-Outlet & Branch User Management" : "Branch Users Management")
+                @(canManageBranches ? "Multi-Outlet & Branch User Management" : "Branch Users Management")
             </h4>
             <div class="text-muted small">
-                @(isSuperAdmin
-                    ? "SuperAdmin control center: create branches, assign Branch Admins, and manage users across all outlets."
-                    : "Branch Admin: manage cashiers, waiters, chefs, and managers for your assigned branch.")
+                @(canManageBranches
+                    ? "Create and switch branches within your company, assign Branch Admins, and manage users across all outlets."
+                    : "Manage cashiers, waiters, chefs, and managers for your assigned branch.")
             </div>
         </div>
-        <div class="d-flex gap-2">
-            @if (isSuperAdmin)
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            @if (canManageBranches)
             {
-                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-semibold" data-bs-toggle="modal" data-bs-target="#newOutletModal">
-                    <i class="bi bi-building-add me-1 text-saffron"></i> New Branch / Outlet
-                </button>
+                <span class="badge rounded-pill @(canAddBranch ? "bg-body-tertiary text-body border" : "bg-warning bg-opacity-25 text-warning-emphasis border border-warning border-opacity-50") px-3 py-2 fw-semibold">
+                    <i class="bi bi-layers-fill text-saffron me-1"></i>
+                    @planName Plan: @outlets.Count / @(maxBranches.HasValue ? maxBranches.Value.ToString() : "Unlimited") Branches
+                </span>
+                @if (canAddBranch)
+                {
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-semibold" data-bs-toggle="modal" data-bs-target="#newOutletModal">
+                        <i class="bi bi-building-add me-1 text-saffron"></i> New Branch / Outlet
+                    </button>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-semibold" disabled
+                            title="Branch limit reached on @planName Plan. Upgrade to add more branches.">
+                        <i class="bi bi-lock-fill me-1 text-warning"></i> Branch Limit Reached
+                    </button>
+                    @if (isSuperAdmin)
+                    {
+                        <a asp-controller="Admin" asp-action="Companies" class="btn btn-outline-warning btn-sm rounded-pill px-3 fw-semibold">
+                            <i class="bi bi-arrow-up-circle me-1"></i> Upgrade Plan
+                        </a>
+                    }
+                }
             }
             <button type="button" class="btn btn-saffron btn-sm rounded-pill px-3 fw-semibold shadow-sm" data-bs-toggle="modal" data-bs-target="#newUserModal">
-                <i class="bi bi-person-plus-fill me-1"></i> @(isSuperAdmin ? "Add Branch Admin / User" : "Add Branch User")
+                <i class="bi bi-person-plus-fill me-1"></i> @(canManageBranches ? "Add Branch Admin / User" : "Add Branch User")
             </button>
         </div>
     </div>
 
-    <!-- Access Hierarchy Banner -->
-    <div class="card border-0 shadow-sm rounded-4 mb-4 bg-body">
-        <div class="card-body p-3">
-            <div class="d-flex flex-wrap align-items-center gap-2 small">
-                <span class="badge bg-dark text-white rounded-pill px-3 py-1 fw-bold">
-                    <i class="bi bi-shield-lock-fill me-1 text-warning"></i> 1. SuperAdmin (All Branches &amp; Full Access)
+    <!-- Branches Search, Status Filter & View Switcher Toolbar (scales cleanly for 10-100+ branches) -->
+    <div class="card border-0 shadow-sm rounded-4 mb-3 bg-body">
+        <div class="card-body p-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
+                <div class="input-group input-group-sm" style="max-width: 300px;">
+                    <span class="input-group-text bg-body-tertiary border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                    <input type="text" id="branchSearchInput" class="form-control border-start-0" placeholder="Search branch, city, phone, GST..." oninput="filterBranchesUI()" />
+                </div>
+                <select id="branchStatusFilter" class="form-select form-select-sm" style="width: 140px;" onchange="filterBranchesUI()">
+                    <option value="">All Statuses</option>
+                    <option value="active">Active Only</option>
+                    <option value="inactive">Inactive Only</option>
+                </select>
+                <span class="badge rounded-pill bg-body-tertiary text-muted border px-2 py-1" id="branchVisibleCount">
+                    @outlets.Count branch@(outlets.Count == 1 ? "" : "es")
                 </span>
-                <i class="bi bi-arrow-right text-muted"></i>
-                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill px-3 py-1 fw-bold">
-                    <i class="bi bi-building me-1"></i> 2. Branch Admin (Own Outlet Only)
-                </span>
-                <i class="bi bi-arrow-right text-muted"></i>
-                <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-3 py-1 fw-bold">
-                    <i class="bi bi-people-fill me-1"></i> 3. Branch Employees (Manager, Cashier, Waiter, Chef)
-                </span>
+            </div>
+            <div class="btn-group btn-group-sm" role="group" aria-label="Branch layout">
+                <button type="button" id="btnBranchCardsView" class="btn @(defaultCompact ? "btn-outline-secondary" : "btn-saffron")" onclick="setBranchViewMode('cards')" title="Card View">
+                    <i class="bi bi-grid-fill me-1"></i>Cards
+                </button>
+                <button type="button" id="btnBranchTableView" class="btn @(defaultCompact ? "btn-saffron" : "btn-outline-secondary")" onclick="setBranchViewMode('table')" title="Compact Table View (best for 10+ branches)">
+                    <i class="bi bi-table me-1"></i>Table
+                </button>
             </div>
         </div>
     </div>
 
-    <!-- Outlets / Branches Grid -->
-    <div class="row g-3 mb-4">
+    <!-- Outlets / Branches Card Grid -->
+    <div id="branchesCardsContainer" class="row g-3 mb-4 @(defaultCompact ? "d-none" : "")">
         @foreach (var o in outlets)
         {
             bool isCurrent = o.OutletId == currentOutletId;
-            <div class="col-12 col-md-6 col-xl-4">
+            var branchSearchText = $"{o.OutletId} {o.OutletName} {o.Address} {o.Phone} {o.GSTNumber}".ToLowerInvariant();
+            <div class="col-12 col-md-6 col-xl-4 branch-item-card" data-search="@branchSearchText" data-status="@(o.IsActive ? "active" : "inactive")">
                 <div class="card border-0 shadow-sm rounded-4 h-100 @(isCurrent ? "border border-2 border-success" : "")">
                     <div class="card-body p-3 d-flex flex-column justify-content-between">
                         <div>
@@ -65,12 +100,18 @@
                                 <span class="badge bg-body-tertiary text-body border rounded-pill px-2 py-1 fw-semibold">
                                     Outlet #@o.OutletId
                                 </span>
-                                @if (isCurrent)
-                                {
-                                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-2 py-1">
-                                        <i class="bi bi-check-circle-fill me-1"></i> Active Branch
-                                    </span>
-                                }
+                                <div class="d-flex align-items-center gap-1">
+                                    @if (!o.IsActive)
+                                    {
+                                        <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-2 py-1">Inactive</span>
+                                    }
+                                    @if (isCurrent)
+                                    {
+                                        <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-2 py-1">
+                                            <i class="bi bi-check-circle-fill me-1"></i> Active Branch
+                                        </span>
+                                    }
+                                </div>
                             </div>
                             <h6 class="fw-bold text-body-emphasis mb-1">@o.OutletName</h6>
                             <div class="text-muted small mb-1"><i class="bi bi-geo-alt me-1"></i>@(string.IsNullOrWhiteSpace(o.Address) ? "Address not set" : o.Address)</div>
@@ -81,15 +122,12 @@
                                     onclick="openEditOutletModal(@o.OutletId, '@o.OutletName.Replace("'", "\\'")', '@(o.Address?.Replace("'", "\\'") ?? "")', '@(o.Phone ?? "")', '@(o.GSTNumber ?? "")', '@(o.IsActive ? "true" : "false")')">
                                 <i class="bi bi-pencil-square me-1"></i> Edit Branch
                             </button>
-                            @if (isSuperAdmin && !isCurrent)
+                            @if (canManageBranches && !isCurrent)
                             {
-                                <form method="post" asp-action="SwitchOutlet" class="flex-grow-1">
-                                    <input type="hidden" name="outletId" value="@o.OutletId" />
-                                    <input type="hidden" name="returnUrl" value="/Admin/Branches" />
-                                    <button type="submit" class="btn btn-outline-secondary btn-sm rounded-pill w-100 fw-semibold">
-                                        <i class="bi bi-arrow-left-right me-1 text-saffron"></i> Switch
-                                    </button>
-                                </form>
+                                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill flex-grow-1 fw-semibold"
+                                        onclick="window.spSwitchOutletDirect ? window.spSwitchOutletDirect(@o.OutletId, '@o.OutletName.Replace("'", "\\'")') : null">
+                                    <i class="bi bi-arrow-left-right me-1 text-saffron"></i> Switch
+                                </button>
                             }
                         </div>
                     </div>
@@ -98,12 +136,95 @@
         }
     </div>
 
+    <!-- Outlets / Branches Compact Table View (ideal for 10+ branches) -->
+    <div id="branchesTableContainer" class="card border-0 shadow-sm rounded-4 overflow-hidden bg-body mb-4 @(defaultCompact ? "" : "d-none")">
+        <div class="table-responsive" style="max-height: 420px; overflow-y: auto;">
+            <table class="table table-hover align-middle mb-0 text-nowrap">
+                <thead class="bg-body-tertiary small text-muted text-uppercase sticky-top" style="font-size:0.74rem; z-index: 1;">
+                    <tr>
+                        <th class="ps-3 py-2">Branch / Outlet</th>
+                        <th>Address</th>
+                        <th>Phone &amp; GST</th>
+                        <th>Status</th>
+                        <th class="text-end pe-3">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var o in outlets)
+                    {
+                        bool isCurrent = o.OutletId == currentOutletId;
+                        var branchSearchText = $"{o.OutletId} {o.OutletName} {o.Address} {o.Phone} {o.GSTNumber}".ToLowerInvariant();
+                        <tr class="branch-item-row" data-search="@branchSearchText" data-status="@(o.IsActive ? "active" : "inactive")">
+                            <td class="ps-3">
+                                <span class="fw-bold text-body-emphasis">@o.OutletName</span>
+                                <span class="badge bg-body-tertiary text-muted border rounded-pill ms-1">#@o.OutletId</span>
+                                @if (isCurrent)
+                                {
+                                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill ms-1">Active</span>
+                                }
+                            </td>
+                            <td class="text-muted small text-truncate" style="max-width: 240px;">@(string.IsNullOrWhiteSpace(o.Address) ? "—" : o.Address)</td>
+                            <td class="text-muted small">@(string.IsNullOrWhiteSpace(o.Phone) ? "—" : o.Phone) @(!string.IsNullOrWhiteSpace(o.GSTNumber) ? $"• {o.GSTNumber}" : "")</td>
+                            <td>
+                                @if (o.IsActive)
+                                {
+                                    <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2">Active</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-2">Inactive</span>
+                                }
+                            </td>
+                            <td class="text-end pe-3">
+                                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-2 py-0 fw-semibold me-1"
+                                        onclick="openEditOutletModal(@o.OutletId, '@o.OutletName.Replace("'", "\\'")', '@(o.Address?.Replace("'", "\\'") ?? "")', '@(o.Phone ?? "")', '@(o.GSTNumber ?? "")', '@(o.IsActive ? "true" : "false")')">
+                                    <i class="bi bi-pencil"></i> Edit
+                                </button>
+                                @if (canManageBranches && !isCurrent)
+                                {
+                                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-0 fw-semibold"
+                                            onclick="window.spSwitchOutletDirect ? window.spSwitchOutletDirect(@o.OutletId, '@o.OutletName.Replace("'", "\\'")') : null">
+                                        <i class="bi bi-arrow-left-right text-saffron"></i> Switch
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
     <!-- Branch Users Table -->
     <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-body">
-        <div class="card-header bg-body border-bottom py-3 d-flex align-items-center justify-content-between">
+        <div class="card-header bg-body border-bottom py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
             <h6 class="fw-bold mb-0 text-body-emphasis">
-                <i class="bi bi-people-fill text-saffron me-2"></i>Branch Admins &amp; Users (@users.Count)
+                <i class="bi bi-people-fill text-saffron me-2"></i>Branch Admins &amp; Users
+                <span class="badge rounded-pill bg-body-tertiary text-muted border ms-1" id="userVisibleCount">@users.Count</span>
             </h6>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <div class="input-group input-group-sm" style="width: 210px;">
+                    <span class="input-group-text bg-body-tertiary border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                    <input type="text" id="userSearchInput" class="form-control border-start-0" placeholder="Search name or email..." oninput="filterUsersUI()" />
+                </div>
+                @if (outlets.Count > 1)
+                {
+                    <select id="userBranchFilter" class="form-select form-select-sm" style="width: 190px;" onchange="filterUsersUI()">
+                        <option value="">All Branches (@outlets.Count)</option>
+                        @foreach (var o in outlets)
+                        {
+                            <option value="@o.OutletId">#@o.OutletId — @o.OutletName</option>
+                        }
+                    </select>
+                }
+                <select id="userRoleFilter" class="form-select form-select-sm" style="width: 145px;" onchange="filterUsersUI()">
+                    <option value="">All Roles</option>
+                    @foreach (var r in roles)
+                    {
+                        <option value="@r.RoleName">@(r.RoleName == "Admin" ? "Branch Admin" : r.RoleName)</option>
+                    }
+                </select>
+            </div>
         </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0 text-nowrap">
@@ -120,7 +241,8 @@
                 <tbody>
                     @foreach (var u in users)
                     {
-                        <tr>
+                        var userSearchText = $"{u.FullName} {u.Email} {u.OutletName} {u.RoleName}".ToLowerInvariant();
+                        <tr class="branch-user-row" data-search="@userSearchText" data-outlet="@u.OutletId" data-role="@u.RoleName">
                             <td class="ps-3 fw-semibold text-body-emphasis">@u.FullName</td>
                             <td class="text-muted small">@u.Email</td>
                             <td>
@@ -174,7 +296,7 @@
     </div>
 </div>
 
-@if (isSuperAdmin)
+@if (canManageBranches)
 {
     <!-- Create New Outlet Modal -->
     <div class="modal fade" id="newOutletModal" tabindex="-1" aria-hidden="true">
@@ -268,7 +390,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body p-4 row g-3">
-                    @if (isSuperAdmin)
+                    @if (canManageBranches)
                     {
                         <div class="col-12">
                             <label class="form-label small fw-semibold">Branch / Outlet</label>
@@ -336,6 +458,69 @@
         }
         bootstrap.Modal.getOrCreateInstance(document.getElementById('editUserModal')).show();
     }
+
+    function setBranchViewMode(mode) {
+        const cards = document.getElementById('branchesCardsContainer');
+        const tbl = document.getElementById('branchesTableContainer');
+        const btnCards = document.getElementById('btnBranchCardsView');
+        const btnTbl = document.getElementById('btnBranchTableView');
+        const isTable = mode === 'table';
+        cards?.classList.toggle('d-none', isTable);
+        tbl?.classList.toggle('d-none', !isTable);
+        if (btnCards) {
+            btnCards.classList.toggle('btn-saffron', !isTable);
+            btnCards.classList.toggle('btn-outline-secondary', isTable);
+        }
+        if (btnTbl) {
+            btnTbl.classList.toggle('btn-saffron', isTable);
+            btnTbl.classList.toggle('btn-outline-secondary', !isTable);
+        }
+        try { localStorage.setItem('spBranchesViewMode', mode); } catch { }
+    }
+
+    function filterBranchesUI() {
+        const q = (document.getElementById('branchSearchInput')?.value || '').trim().toLowerCase();
+        const st = (document.getElementById('branchStatusFilter')?.value || '').trim().toLowerCase();
+        let visible = 0;
+        document.querySelectorAll('.branch-item-card').forEach(el => {
+            const matchQ = !q || (el.dataset.search || '').includes(q);
+            const matchS = !st || (el.dataset.status || '') === st;
+            const show = matchQ && matchS;
+            el.classList.toggle('d-none', !show);
+            if (show) visible++;
+        });
+        document.querySelectorAll('.branch-item-row').forEach(el => {
+            const matchQ = !q || (el.dataset.search || '').includes(q);
+            const matchS = !st || (el.dataset.status || '') === st;
+            el.classList.toggle('d-none', !(matchQ && matchS));
+        });
+        const badge = document.getElementById('branchVisibleCount');
+        if (badge) badge.textContent = `${visible} branch${visible === 1 ? '' : 'es'}`;
+    }
+
+    function filterUsersUI() {
+        const q = (document.getElementById('userSearchInput')?.value || '').trim().toLowerCase();
+        const out = (document.getElementById('userBranchFilter')?.value || '').trim();
+        const role = (document.getElementById('userRoleFilter')?.value || '').trim();
+        let visible = 0;
+        document.querySelectorAll('.branch-user-row').forEach(el => {
+            const matchQ = !q || (el.dataset.search || '').includes(q);
+            const matchO = !out || (el.dataset.outlet || '') === out;
+            const matchR = !role || (el.dataset.role || '') === role;
+            const show = matchQ && matchO && matchR;
+            el.classList.toggle('d-none', !show);
+            if (show) visible++;
+        });
+        const badge = document.getElementById('userVisibleCount');
+        if (badge) badge.textContent = String(visible);
+    }
+
+    (function () {
+        try {
+            const saved = localStorage.getItem('spBranchesViewMode');
+            if (saved === 'cards' || saved === 'table') setBranchViewMode(saved);
+        } catch { }
+    })();
 </script>
 }
 
@@ -346,11 +531,11 @@
             <form method="post" asp-action="CreateBranchUser">
                 @Html.AntiForgeryToken()
                 <div class="modal-header border-bottom">
-                    <h6 class="modal-title fw-bold"><i class="bi bi-person-plus-fill text-saffron me-2"></i>@(isSuperAdmin ? "Add Branch Admin / User" : "Add Branch User")</h6>
+                    <h6 class="modal-title fw-bold"><i class="bi bi-person-plus-fill text-saffron me-2"></i>@(canManageBranches ? "Add Branch Admin / User" : "Add Branch User")</h6>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body p-4 row g-3">
-                    @if (isSuperAdmin)
+                    @if (canManageBranches)
                     {
                         <div class="col-12">
                             <label class="form-label small fw-semibold">Assign to Branch / Outlet <span class="text-danger">*</span></label>

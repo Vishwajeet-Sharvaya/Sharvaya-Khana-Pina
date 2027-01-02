@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SharvayaPetPooja.Helpers;
+using SharvayaPetPooja.Models;
 using SharvayaPetPooja.Models.DTOs;
 using SharvayaPetPooja.Services.Interfaces;
 
@@ -11,11 +12,13 @@ namespace SharvayaPetPooja.Controllers
     {
         private readonly IAdminService _adminService;
         private readonly INotificationService _notificationService;
+        private readonly IModuleService _moduleService;
 
-        public AdminController(IAdminService adminService, INotificationService notificationService)
+        public AdminController(IAdminService adminService, INotificationService notificationService, IModuleService moduleService)
         {
             _adminService = adminService;
             _notificationService = notificationService;
+            _moduleService = moduleService;
         }
 
         public async Task<IActionResult> Index(string tab = "outlet")
@@ -159,11 +162,18 @@ namespace SharvayaPetPooja.Controllers
         public async Task<IActionResult> Branches()
         {
             bool isSuperAdmin = OutletContextHelper.IsSuperAdmin(User);
+            bool canManageBranches = isSuperAdmin || User.IsInRole("Admin");
             int currentOutletId = GetOutletId();
-            var data = await _adminService.GetBranchesDataAsync(isSuperAdmin, currentOutletId);
+            int companyId = OutletContextHelper.GetActiveCompanyId(HttpContext);
+            var data = await _adminService.GetBranchesDataAsync(canManageBranches, currentOutletId, companyId);
+            var company = await _moduleService.GetCompanyInfoAsync(companyId);
 
             ViewBag.IsSuperAdmin = isSuperAdmin;
+            ViewBag.CanManageBranches = canManageBranches;
             ViewBag.CurrentOutletId = currentOutletId;
+            ViewBag.PlanName = company.PlanName;
+            ViewBag.MaxBranches = company.MaxBranches;
+            ViewBag.CanAddBranch = !company.MaxBranches.HasValue || data.Outlets.Count < company.MaxBranches.Value;
             ViewBag.Outlets = data.Outlets;
             ViewBag.Users = data.Users;
             ViewBag.Roles = data.Roles;
@@ -171,7 +181,7 @@ namespace SharvayaPetPooja.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        [Authorize(Roles = "SuperAdmin")]
+        [Authorize(Roles = "SuperAdmin,Admin")]
         public async Task<IActionResult> CreateOutlet(string outletName, string? address, string? phone, string? email, string? gstNumber)
         {
             if (string.IsNullOrWhiteSpace(outletName))
@@ -182,7 +192,19 @@ namespace SharvayaPetPooja.Controllers
 
             try
             {
-                int newOutletId = await _adminService.CreateOutletAsync(outletName, address, phone, email, gstNumber);
+                int companyId = OutletContextHelper.GetActiveCompanyId(HttpContext);
+                var company = await _moduleService.GetCompanyInfoAsync(companyId);
+                if (company.MaxBranches.HasValue)
+                {
+                    var existing = await _adminService.GetBranchesDataAsync(true, GetOutletId(), companyId);
+                    if (existing.Outlets.Count >= company.MaxBranches.Value)
+                    {
+                        TempData["Error"] = $"Branch limit reached ({existing.Outlets.Count}/{company.MaxBranches.Value}) on your {company.PlanName} Plan. Upgrade to Pro (up to 5 branches) or Enterprise (Unlimited) to add more branches.";
+                        return RedirectToAction(nameof(Branches));
+                    }
+                }
+
+                int newOutletId = await _adminService.CreateOutletAsync(outletName, address, phone, email, gstNumber, companyId);
                 TempData["Success"] = $"New branch '{outletName.Trim()}' (Outlet #{newOutletId}) created with starter tables!";
             }
             catch (Exception ex)
@@ -203,9 +225,18 @@ namespace SharvayaPetPooja.Controllers
             }
 
             bool isSuperAdmin = OutletContextHelper.IsSuperAdmin(User);
-            int targetOutletId = isSuperAdmin && outletId.HasValue && outletId.Value > 0 ? outletId.Value : GetOutletId();
+            bool canManageBranches = isSuperAdmin || User.IsInRole("Admin");
+            int targetOutletId = GetOutletId();
 
-            var res = await _adminService.CreateBranchUserAsync(targetOutletId, roleId, fullName, email, PasswordHelper.Hash(password), isSuperAdmin);
+            if (canManageBranches && outletId.HasValue && outletId.Value > 0)
+            {
+                int myCompanyId = OutletContextHelper.GetActiveCompanyId(HttpContext);
+                int targetCompanyId = await _moduleService.GetCompanyIdForOutletAsync(outletId.Value);
+                if (targetCompanyId == myCompanyId)
+                    targetOutletId = outletId.Value;
+            }
+
+            var res = await _adminService.CreateBranchUserAsync(targetOutletId, roleId, fullName, email, PasswordHelper.Hash(password), canManageBranches);
             TempData[res.Success ? "Success" : "Error"] = res.Message;
             return RedirectToAction(nameof(Branches));
         }
@@ -213,8 +244,16 @@ namespace SharvayaPetPooja.Controllers
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateOutletById(int outletId, string outletName, string? address, string? phone, string? email, string? gstNumber, bool isActive = true)
         {
-            bool isSuperAdmin = OutletContextHelper.IsSuperAdmin(User);
-            int targetOutletId = isSuperAdmin && outletId > 0 ? outletId : GetOutletId();
+            bool canManageBranches = OutletContextHelper.IsSuperAdmin(User) || User.IsInRole("Admin");
+            int targetOutletId = GetOutletId();
+
+            if (canManageBranches && outletId > 0)
+            {
+                int myCompanyId = OutletContextHelper.GetActiveCompanyId(HttpContext);
+                int targetCompanyId = await _moduleService.GetCompanyIdForOutletAsync(outletId);
+                if (targetCompanyId == myCompanyId)
+                    targetOutletId = outletId;
+            }
 
             if (string.IsNullOrWhiteSpace(outletName))
             {
@@ -237,10 +276,21 @@ namespace SharvayaPetPooja.Controllers
             }
 
             bool isSuperAdmin = OutletContextHelper.IsSuperAdmin(User);
+            bool canManageBranches = isSuperAdmin || User.IsInRole("Admin");
             int currentOutletId = GetOutletId();
+            int? validatedOutletId = outletId;
+
+            if (canManageBranches && outletId.HasValue && outletId.Value > 0)
+            {
+                int myCompanyId = OutletContextHelper.GetActiveCompanyId(HttpContext);
+                int targetCompanyId = await _moduleService.GetCompanyIdForOutletAsync(outletId.Value);
+                if (targetCompanyId != myCompanyId)
+                    validatedOutletId = currentOutletId;
+            }
+
             string? pwdHash = string.IsNullOrWhiteSpace(newPassword) ? null : PasswordHelper.Hash(newPassword);
 
-            var res = await _adminService.UpdateBranchUserAsync(userId, fullName, email, roleId, outletId, currentOutletId, pwdHash, isSuperAdmin);
+            var res = await _adminService.UpdateBranchUserAsync(userId, fullName, email, roleId, validatedOutletId, currentOutletId, pwdHash, canManageBranches);
             TempData[res.Success ? "Success" : "Error"] = res.Message;
             return RedirectToAction(nameof(Branches));
         }
@@ -248,32 +298,113 @@ namespace SharvayaPetPooja.Controllers
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> ToggleUserStatus(int userId)
         {
-            bool isSuperAdmin = OutletContextHelper.IsSuperAdmin(User);
-            await _adminService.ToggleUserStatusAsync(userId, GetOutletId(), isSuperAdmin);
+            bool canManageBranches = OutletContextHelper.IsSuperAdmin(User) || User.IsInRole("Admin");
+            await _adminService.ToggleUserStatusAsync(userId, GetOutletId(), canManageBranches);
             TempData["Success"] = "User status updated.";
             return RedirectToAction(nameof(Branches));
         }
 
         [HttpPost, ValidateAntiForgeryToken]
-        [Authorize(Roles = "SuperAdmin")]
-        public IActionResult SwitchOutlet(int outletId, string? returnUrl = null)
+        [Authorize(Roles = "SuperAdmin,Admin")]
+        public async Task<IActionResult> SwitchOutlet(int outletId, string? returnUrl = null)
         {
+            bool switched = false;
             if (outletId > 0)
             {
-                HttpContext.Session.SetInt32(OutletContextHelper.SessionKey, outletId);
+                int myCompanyId = OutletContextHelper.GetActiveCompanyId(HttpContext);
+                int targetCompanyId = await _moduleService.GetCompanyIdForOutletAsync(outletId);
+                // Strictly allow switching only within the user's own company
+                if (targetCompanyId == myCompanyId)
+                {
+                    HttpContext.Session.SetInt32(OutletContextHelper.SessionKey, outletId);
+                    switched = true;
+                }
+            }
+            if (string.Equals(Request.Headers["X-Requested-With"], "SP-AJAX", StringComparison.OrdinalIgnoreCase))
+            {
+                return Json(new { success = switched, outletId });
             }
             if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
                 return Redirect(returnUrl);
             return RedirectToAction("Index", "Dashboard");
         }
 
+        // ================= MULTI-COMPANY & PLUG-IN / PLUG-OUT MODULES (SuperAdmin) =================
+
         [HttpGet]
         [Authorize(Roles = "SuperAdmin")]
-        public async Task<IActionResult> GetOutletsJson()
+        public async Task<IActionResult> CompanyDashboard(int? companyId = null, int? outletId = null, string? range = null, DateTime? fromDate = null, DateTime? toDate = null)
         {
-            var rows = await _adminService.GetActiveOutletsAsync();
-            var outlets = rows.Select(o => new { outletId = o.OutletId, outletName = o.OutletName });
-            return Json(new { activeOutletId = GetOutletId(), outlets });
+            var vm = await _moduleService.GetCompanyDashboardAsync(companyId, outletId, range, fromDate, toDate);
+            return View(vm);
+        }
+
+        [HttpGet]
+        [Authorize(Roles = "SuperAdmin")]
+        public async Task<IActionResult> CompanyDashboardDrilldown(string metric, int? companyId = null, int? outletId = null, string? range = null, DateTime? fromDate = null, DateTime? toDate = null)
+        {
+            var data = await _moduleService.GetCompanyDashboardDrilldownAsync(metric, companyId, outletId, range, fromDate, toDate);
+            return Json(new { success = true, data });
+        }
+
+        [HttpGet]
+        [Authorize(Roles = "SuperAdmin")]
+        public async Task<IActionResult> Companies()
+        {
+            var companies = await _moduleService.GetAllCompaniesAsync();
+            ViewBag.ModuleCatalog = ModuleCodes.Catalog;
+            ViewBag.ActiveCompanyId = OutletContextHelper.GetActiveCompanyId(HttpContext);
+            return View(companies);
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        [Authorize(Roles = "SuperAdmin")]
+        public async Task<IActionResult> CreateCompany([FromBody] CreateCompanyRequest req)
+        {
+            var res = await _moduleService.CreateCompanyAsync(req);
+            return Json(new { success = res.Success, companyId = res.Data, message = res.Message });
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        [Authorize(Roles = "SuperAdmin")]
+        public async Task<IActionResult> UpdateCompany([FromBody] UpdateCompanyRequest req)
+        {
+            var res = await _moduleService.UpdateCompanyAsync(req);
+            return Json(new { success = res.Success, message = res.Message });
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        [Authorize(Roles = "SuperAdmin")]
+        public async Task<IActionResult> ToggleModule([FromBody] ToggleModuleRequest req)
+        {
+            if (req == null) return Json(new { success = false, message = "Invalid request." });
+            var res = await _moduleService.SetCompanyModuleAsync(req.CompanyId, req.ModuleCode, req.IsEnabled);
+            return Json(new { success = res.Success, message = res.Message });
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        [Authorize(Roles = "SuperAdmin")]
+        public async Task<IActionResult> ApplyPlanPreset(int companyId, string planName)
+        {
+            var res = await _moduleService.ApplyPlanPresetAsync(companyId, planName);
+            return Json(new { success = res.Success, message = res.Message });
+        }
+
+        [HttpGet]
+        [Authorize(Roles = "SuperAdmin,Admin")]
+        public async Task<IActionResult> GetOutletsJson(string? q = null)
+        {
+            int myCompanyId = OutletContextHelper.GetActiveCompanyId(HttpContext);
+            var companyInfo = await _moduleService.GetCompanyInfoAsync(myCompanyId);
+            var outlets = await _moduleService.SearchCompanyOutletsAsync(myCompanyId, q);
+            return Json(new
+            {
+                activeOutletId = GetOutletId(),
+                companyId = myCompanyId,
+                companyName = companyInfo.CompanyName,
+                planName = companyInfo.PlanName,
+                outlets
+            });
         }
 
         private int GetOutletId() => OutletContextHelper.GetActiveOutletId(HttpContext);

@@ -242,7 +242,8 @@
 <script>
 function filterStatus(status) {
     document.getElementById('statusFilter').value = status;
-    document.getElementById('filterForm').submit();
+    const f = document.getElementById('filterForm');
+    if (f) { f.requestSubmit ? f.requestSubmit() : f.submit(); }
 }
 // Highlight status pills
 document.querySelectorAll('.resv-stat-pill').forEach(p => {

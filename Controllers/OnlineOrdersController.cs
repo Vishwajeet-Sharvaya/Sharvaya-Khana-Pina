@@ -20,6 +20,7 @@ namespace SharvayaPetPooja.Controllers
     }
 
     [Authorize]
+    [RequireModule(SharvayaPetPooja.Models.ModuleCodes.OnlineOrders)]
     public class OnlineOrdersController : Controller
     {
         private readonly IOnlineOrdersService _onlineOrdersService;

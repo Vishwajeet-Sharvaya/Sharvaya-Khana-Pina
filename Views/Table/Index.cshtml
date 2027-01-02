@@ -717,7 +717,7 @@
         if (typeof window.confirmPosAction === 'function') {
             window.confirmPosAction(delForm, `Delete table "${tblName}" from this outlet?`, 'Delete Table', 'danger');
         } else if (confirm(`Delete table "${tblName}"?`)) {
-            delForm.submit();
+            delForm.requestSubmit ? delForm.requestSubmit() : delForm.submit();
         }
     }
 </script>

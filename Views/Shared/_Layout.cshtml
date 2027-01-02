@@ -1,3 +1,4 @@
+@inject SharvayaPetPooja.Services.Interfaces.IModuleService ModuleSvc
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="light" data-food-theme="nordic" class="sp-no-transitions">
 <head>
@@ -54,10 +55,25 @@
     var curCtrl = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
     var curAct = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
 
+    var activeCompanyId = SharvayaPetPooja.Helpers.OutletContextHelper.GetActiveCompanyId(Context);
+    var activeCompany = (User.Identity != null && User.Identity.IsAuthenticated)
+        ? await ModuleSvc.GetCompanyInfoAsync(activeCompanyId)
+        : new SharvayaPetPooja.Models.CompanyInfo();
+
+    bool hasQr = activeCompany.EnabledModules.Contains(SharvayaPetPooja.Models.ModuleCodes.QrMenu);
+    bool hasKds = activeCompany.EnabledModules.Contains(SharvayaPetPooja.Models.ModuleCodes.Kds);
+    bool hasOnline = activeCompany.EnabledModules.Contains(SharvayaPetPooja.Models.ModuleCodes.OnlineOrders);
+    bool hasInv = activeCompany.EnabledModules.Contains(SharvayaPetPooja.Models.ModuleCodes.Inventory);
+    bool hasCrm = activeCompany.EnabledModules.Contains(SharvayaPetPooja.Models.ModuleCodes.CrmLoyalty);
+    bool hasStaff = activeCompany.EnabledModules.Contains(SharvayaPetPooja.Models.ModuleCodes.Staff);
+    bool hasReports = activeCompany.EnabledModules.Contains(SharvayaPetPooja.Models.ModuleCodes.Reports);
+    bool hasAi = activeCompany.EnabledModules.Contains(SharvayaPetPooja.Models.ModuleCodes.AiSuite);
+    bool hasMultiBranch = activeCompany.EnabledModules.Contains(SharvayaPetPooja.Models.ModuleCodes.MultiBranch);
+
     bool isFrontDeskGroup = (curCtrl == "Table" && curAct != "TableMaster") || curCtrl == "OnlineOrders" || curCtrl == "QrManagement" || (curCtrl == "Billing" && curAct == "Orders");
     bool isKitchenGroup = curCtrl == "Kitchen" || curCtrl == "Menu";
     bool isInventoryGroup = curCtrl == "Inventory" || curCtrl == "Purchase" || (curCtrl == "Table" && curAct == "TableMaster") || (curCtrl == "Customer" && curAct != "Reviews");
-    bool isBusinessGroup = (curCtrl == "Customer" && curAct == "Reviews") || curCtrl == "Staff" || curCtrl == "Reports" || curCtrl == "AI" || curCtrl == "Admin";
+    bool isBusinessGroup = (curCtrl == "Customer" && curAct == "Reviews") || curCtrl == "Staff" || curCtrl == "Reports" || curCtrl == "AI" || (curCtrl == "Admin" && curAct != "CompanyDashboard");
 }
 @if (User.Identity != null && User.Identity.IsAuthenticated)
 {
@@ -68,15 +84,15 @@
                 <a class="sidebar-logo" asp-controller="Dashboard" asp-action="Index">
                     <span class="brand-mark"><i class="bi bi-cup-hot-fill"></i></span>
                     <span class="brand-text-wrap">
-                        <div class="brand-title" style="font-size: 0.98rem; line-height: 1.15;">Sharvaya Khana Pina</div>
-                        <div class="brand-sub">Enjoy Every Bite</div>
+                        <div class="brand-title text-truncate" style="font-size: 0.98rem; line-height: 1.15; max-width: 175px;">@activeCompany.CompanyName</div>
+                        <div class="brand-sub text-truncate" style="max-width: 175px;">@(string.IsNullOrWhiteSpace(activeCompany.Tagline) ? "Enjoy Every Bite" : activeCompany.Tagline)</div>
                     </span>
                 </a>
             </div>
             <nav class="sidebar-nav">
                 <!-- Collapsed Icon-Rail Group Triggers (shown only when sidebar is collapsed, Sharvaya ERP hover-flyout style) -->
                 <div class="sidebar-rail-groups" id="sidebarRailGroups">
-                    <button type="button" class="rail-group-btn @(curCtrl == "Dashboard" || (curCtrl == "Billing" && curAct != "Orders") ? "active" : "")"
+                    <button type="button" class="rail-group-btn @(curCtrl == "Dashboard" || (curCtrl == "Billing" && curAct != "Orders") || (curCtrl == "Admin" && curAct == "CompanyDashboard") ? "active" : "")"
                             data-flyout-title="Dashboard & POS" data-flyout-icon="bi-speedometer2" data-flyout-source="railGroupPos" aria-label="Dashboard & POS">
                         <i class="bi bi-speedometer2"></i>
                     </button>
@@ -107,6 +123,15 @@
                             <i class="bi bi-speedometer2"></i><span>Dashboard</span>
                         </a>
                     </li>
+                    @if (User.IsInRole("SuperAdmin"))
+                    {
+                    <li class="nav-item">
+                        <a class="nav-link @(curCtrl == "Admin" && curAct == "CompanyDashboard" ? "active" : "")"
+                           asp-controller="Admin" asp-action="CompanyDashboard" title="Company Dashboard">
+                            <i class="bi bi-buildings-fill"></i><span>Company Dashboard</span>
+                        </a>
+                    </li>
+                    }
                     <li class="nav-item">
                         <a class="nav-link @(curCtrl == "Billing" && curAct != "Orders" && curAct != "Kot" ? "active" : "")"
                            asp-controller="Billing" asp-action="Index" title="POS Billing">
@@ -133,6 +158,8 @@
                                 <i class="bi bi-grid-3x3-gap-fill"></i><span>Table Management</span>
                             </a>
                         </li>
+                        @if (hasQr)
+                        {
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "QrManagement" ? "active" : "")"
                                asp-controller="QrManagement" asp-action="Index" title="QR Table Menu">
@@ -140,18 +167,22 @@
                                 <span class="badge bg-warning text-dark rounded-pill ms-auto d-none" id="sidebarQrPendingBadge" style="font-size: 0.65rem;">0</span>
                             </a>
                         </li>
+                        }
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "Billing" && curAct == "Orders" ? "active" : "")"
                                asp-controller="Billing" asp-action="Orders" title="Order History">
                                 <i class="bi bi-receipt"></i><span>Order History</span>
                             </a>
                         </li>
+                        @if (hasOnline)
+                        {
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "OnlineOrders" ? "active" : "")"
                                asp-controller="OnlineOrders" asp-action="Index" title="Online Orders">
                                 <i class="bi bi-bag-check-fill"></i><span>Online Orders</span>
                             </a>
                         </li>
+                        }
                     </ul>
                 </div>
 
@@ -161,6 +192,8 @@
                 </button>
                 <div class="collapse sidebar-group-collapse @(isKitchenGroup ? "show" : "")" id="navGroupKitchen">
                     <ul class="nav flex-column">
+                        @if (hasKds)
+                        {
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "Kitchen" ? "active" : "")"
                                asp-controller="Kitchen" asp-action="Index" title="Kitchen Display (KDS)">
@@ -168,6 +201,7 @@
                                 <span class="kds-live-dot" title="KDS Live"></span>
                             </a>
                         </li>
+                        }
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "Menu" ? "active" : "")"
                                asp-controller="Menu" asp-action="Index" title="Menu Master">
@@ -183,30 +217,41 @@
                 </button>
                 <div class="collapse sidebar-group-collapse @(isInventoryGroup ? "show" : "")" id="navGroupInventory">
                     <ul class="nav flex-column">
+                        @if (hasInv)
+                        {
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "Inventory" && curAct == "ProductMaster" ? "active" : "")"
                                asp-controller="Inventory" asp-action="ProductMaster" title="Product Master">
                                 <i class="bi bi-box-seam"></i><span>Product Master</span>
                             </a>
                         </li>
+                        }
+                        @if (hasCrm)
+                        {
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "Customer" && curAct != "Reviews" ? "active" : "")"
                                asp-controller="Customer" asp-action="Index" title="Customer Master">
                                 <i class="bi bi-people-fill"></i><span>Customer Master</span>
                             </a>
                         </li>
+                        }
+                        @if (hasInv)
+                        {
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "Purchase" && curAct == "VendorMaster" ? "active" : "")"
                                asp-controller="Purchase" asp-action="VendorMaster" title="Vendor Master">
                                 <i class="bi bi-building-fill-gear"></i><span>Vendor Master</span>
                             </a>
                         </li>
+                        }
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "Table" && curAct == "TableMaster" ? "active" : "")"
                                asp-controller="Table" asp-action="TableMaster" title="Table Master">
                                 <i class="bi bi-grid-3x3-gap-fill"></i><span>Table Master</span>
                             </a>
                         </li>
+                        @if (hasInv)
+                        {
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "Inventory" && curAct == "StockPosting" ? "active" : "")"
                                asp-controller="Inventory" asp-action="StockPosting" title="Stock Posting">
@@ -225,6 +270,7 @@
                                 <i class="bi bi-truck"></i><span>Purchase Bills</span>
                             </a>
                         </li>
+                        }
                     </ul>
                 </div>
 
@@ -234,42 +280,63 @@
                 </button>
                 <div class="collapse sidebar-group-collapse @(isBusinessGroup ? "show" : "")" id="navGroupBusiness">
                     <ul class="nav flex-column">
+                        @if (hasCrm)
+                        {
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "Customer" && curAct == "Reviews" ? "active" : "")"
                                asp-controller="Customer" asp-action="Reviews" title="Customer Reviews">
                                 <i class="bi bi-star-half"></i><span>Customer Reviews</span>
                             </a>
                         </li>
+                        }
+                        @if (hasStaff)
+                        {
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "Staff" ? "active" : "")"
                                asp-controller="Staff" asp-action="Index" title="Staff Directory">
                                 <i class="bi bi-person-badge-fill"></i><span>Staff Directory</span>
                             </a>
                         </li>
+                        }
+                        @if (hasReports)
+                        {
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "Reports" ? "active" : "")"
                                asp-controller="Reports" asp-action="Index" title="Sales Reports">
                                 <i class="bi bi-graph-up-arrow"></i><span>Sales Reports</span>
                             </a>
                         </li>
+                        }
+                        @if (hasAi)
+                        {
                         <li class="nav-item">
                             <a class="nav-link @(curCtrl == "AI" ? "active" : "")"
                                asp-controller="AI" asp-action="Index" title="AI Analytics">
                                 <i class="bi bi-lightbulb-fill"></i><span>AI Analytics</span>
                             </a>
                         </li>
+                        }
                         <li class="nav-item">
-                            <a class="nav-link @(curCtrl == "Admin" && curAct != "Branches" ? "active" : "")"
+                            <a class="nav-link @(curCtrl == "Admin" && curAct != "Branches" && curAct != "Companies" && curAct != "CompanyDashboard" ? "active" : "")"
                                asp-controller="Admin" asp-action="Index" title="Outlet Settings">
                                 <i class="bi bi-sliders"></i><span>Outlet Settings</span>
                             </a>
                         </li>
-                        @if (User.IsInRole("SuperAdmin") || User.IsInRole("Admin"))
+                        @if ((User.IsInRole("SuperAdmin") || User.IsInRole("Admin")) && hasMultiBranch)
                         {
                             <li class="nav-item">
                                 <a class="nav-link @(curCtrl == "Admin" && curAct == "Branches" ? "active" : "")"
                                    asp-controller="Admin" asp-action="Branches" title="Branches &amp; Users">
                                     <i class="bi bi-diagram-3-fill"></i><span>Branches &amp; Users</span>
+                                </a>
+                            </li>
+                        }
+                        @if (User.IsInRole("SuperAdmin"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link @(curCtrl == "Admin" && curAct == "Companies" ? "active" : "")"
+                                   asp-controller="Admin" asp-action="Companies" title="Companies &amp; Plug-In Modules">
+                                    <i class="bi bi-puzzle-fill"></i><span>Companies &amp; Modules</span>
                                 </a>
                             </li>
                         }
@@ -291,6 +358,9 @@
             </div>
         </div>
 
+        <!-- Mobile Sidebar Backdrop -->
+        <div id="sidebarMobileBackdrop" class="sidebar-mobile-backdrop" aria-hidden="true"></div>
+
         <!-- ===== MAIN CONTENT ===== -->
         <div class="main-content" id="mainContent">
             <!-- Top Bar -->
@@ -311,22 +381,25 @@
                     <a asp-controller="Table" asp-action="Index" class="topbar-nav-pill @(curCtrl == "Table" && curAct != "TableMaster" ? "active" : "")">
                         <i class="bi bi-grid-3x3-gap"></i> Tables
                     </a>
+                    @if (hasKds)
+                    {
                     <a asp-controller="Kitchen" asp-action="Index" class="topbar-nav-pill @(curCtrl == "Kitchen" ? "active" : "")">
                         <i class="bi bi-fire"></i> Kitchen
                     </a>
+                    }
                     <a asp-controller="Billing" asp-action="Orders" class="topbar-nav-pill @(curCtrl == "Billing" && curAct == "Orders" ? "active" : "")">
                         <i class="bi bi-receipt"></i> Orders
                     </a>
                 </div>
 
                 <div class="topbar-actions">
-                    @if (User.IsInRole("SuperAdmin"))
+                    @if (User.IsInRole("SuperAdmin") || (User.IsInRole("Admin") && hasMultiBranch))
                     {
                         var activeOutId = SharvayaPetPooja.Helpers.OutletContextHelper.GetActiveOutletId(Context);
-                        <div class="dropdown d-none d-md-block" data-no-i18n="true">
-                            <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-lg-3 py-1 d-flex align-items-center gap-1 fw-semibold" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Switch Active Branch / Outlet">
+                        <div class="dropdown" id="outletSwitcherDropdown" data-no-i18n="true">
+                            <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-lg-3 py-1 d-flex align-items-center gap-1 fw-semibold" type="button" id="outletSwitcherBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="Switch Branch (@activeCompany.CompanyName)">
                                 <i class="bi bi-building text-saffron"></i>
-                                <span id="activeOutletLabel" class="text-truncate d-inline-block text-start" style="width: 118px;">Outlet #@activeOutId</span>
+                                <span id="activeOutletLabel" class="text-truncate d-none d-sm-inline-block text-start" style="max-width: 132px;">Outlet #@activeOutId</span>
                                 <i class="bi bi-chevron-down text-muted" style="font-size: 0.68rem;"></i>
                             </button>
                             <script>
@@ -340,9 +413,37 @@
                                     } catch { }
                                 })();
                             </script>
-                            <ul class="dropdown-menu dropdown-menu-end shadow-lg border rounded-4 p-2" id="outletSwitcherMenu" style="min-width: 220px; z-index: 1055;">
-                                <li class="px-2 py-1 small fw-bold text-muted text-uppercase" style="font-size: 0.68rem;">Switch Branch</li>
-                            </ul>
+                            <div class="dropdown-menu dropdown-menu-end shadow-lg border rounded-4 p-0 overflow-hidden" id="outletSwitcherMenu" style="width: 300px; max-width: 92vw; z-index: 1055;">
+                                <div class="p-2 border-bottom bg-body-tertiary">
+                                    <div class="d-flex align-items-center justify-content-between px-1 mb-2">
+                                        <span class="small fw-bold text-uppercase text-muted text-truncate" style="font-size: 0.68rem; letter-spacing: 0.05em;">
+                                            <i class="bi bi-shop text-saffron me-1"></i>@activeCompany.CompanyName Branches
+                                        </span>
+                                        <span class="badge rounded-pill bg-body border text-muted" id="switcherCountBadge" style="font-size: 0.65rem;">—</span>
+                                    </div>
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text bg-body border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                                        <input type="text" id="outletSwitcherSearch" class="form-control border-start-0 bg-body" placeholder="Search branch..." autocomplete="off" />
+                                    </div>
+                                    <div id="outletRecentWrap" class="d-none mt-2 pt-1 border-top">
+                                        <div class="d-flex align-items-center flex-wrap gap-1" id="outletRecentPills"></div>
+                                    </div>
+                                </div>
+                                <div id="outletSwitcherList" class="p-2" style="max-height: 280px; overflow-y: auto;">
+                                    <div class="text-center text-muted small py-3">Loading branches...</div>
+                                </div>
+                                @if (User.IsInRole("SuperAdmin"))
+                                {
+                                    <div class="border-top bg-body-tertiary px-3 py-2 d-flex align-items-center justify-content-between small">
+                                        <a asp-controller="Admin" asp-action="CompanyDashboard" class="text-decoration-none fw-semibold text-saffron">
+                                            <i class="bi bi-buildings-fill me-1"></i>Company Dashboard
+                                        </a>
+                                        <a asp-controller="Admin" asp-action="Companies" class="text-decoration-none fw-semibold text-muted">
+                                            <i class="bi bi-puzzle-fill me-1"></i>Plug-Ins
+                                        </a>
+                                    </div>
+                                }
+                            </div>
                         </div>
                     }
                     <!-- Language Switcher (English / Hindi / Gujarati / French) -->
@@ -710,17 +811,40 @@ else
     const sidebar = document.getElementById('sidebar');
     const mainContent = document.getElementById('mainContent');
 
+    const sidebarBackdrop = document.getElementById('sidebarMobileBackdrop');
+
+    function closeMobileSidebar() {
+        sidebar?.classList.remove('mobile-open');
+        sidebarBackdrop?.classList.remove('show');
+        document.body.classList.remove('sidebar-mobile-locked');
+    }
+
+    function toggleMobileSidebar() {
+        if (!sidebar) return;
+        const willOpen = !sidebar.classList.contains('mobile-open');
+        if (willOpen) {
+            sidebar.classList.remove('collapsed');
+            sidebar.classList.add('mobile-open');
+            sidebarBackdrop?.classList.add('show');
+            document.body.classList.add('sidebar-mobile-locked');
+        } else {
+            closeMobileSidebar();
+        }
+    }
+
     function collapseSidebarForModule() {
         // On mobile only, close the slide-out drawer when navigating.
         // On desktop, keep the user's current sidebar width so switching modules never jumps/flickers.
         if (window.innerWidth < 992) {
-            sidebar?.classList.remove('mobile-open');
+            closeMobileSidebar();
         }
     }
 
-    document.getElementById('sidebarToggle')?.addEventListener('click', () => {
+    document.getElementById('sidebarToggle')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
         if (window.innerWidth < 992) {
-            sidebar?.classList.toggle('mobile-open');
+            toggleMobileSidebar();
         } else {
             sidebar?.classList.toggle('collapsed');
             mainContent?.classList.toggle('expanded');
@@ -728,15 +852,28 @@ else
         }
     });
 
+    sidebarBackdrop?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        closeMobileSidebar();
+    });
+
     // Auto-close sidebar whenever any module link is opened
     document.querySelectorAll('#sidebar .nav-link, .topbar-quick-nav a').forEach(link => {
         link.addEventListener('click', () => collapseSidebarForModule());
     });
 
-    // Close mobile sidebar when tapping outside on main content
-    mainContent?.addEventListener('click', () => {
+    // Close mobile sidebar when tapping outside on main content (ignoring toggle button)
+    mainContent?.addEventListener('click', (e) => {
+        if (e.target && e.target.closest && e.target.closest('#sidebarToggle')) return;
         if (window.innerWidth < 992 && sidebar?.classList.contains('mobile-open')) {
-            sidebar.classList.remove('mobile-open');
+            closeMobileSidebar();
+        }
+    });
+
+    window.addEventListener('resize', () => {
+        if (window.innerWidth >= 992) {
+            closeMobileSidebar();
         }
     });
 
@@ -831,36 +968,174 @@ else
         });
     })();
 
-    // SuperAdmin Topbar Outlet Switcher
+    // Company-Scoped Topbar Branch Switcher (strictly shows only active company's branches)
     (function () {
-        const menu = document.getElementById('outletSwitcherMenu');
+        const dropWrap = document.getElementById('outletSwitcherDropdown');
+        const listEl = document.getElementById('outletSwitcherList');
+        const searchInp = document.getElementById('outletSwitcherSearch');
+        const countBadge = document.getElementById('switcherCountBadge');
         const lbl = document.getElementById('activeOutletLabel');
-        if (!menu || !lbl) return;
-        fetch('/Admin/GetOutletsJson')
-            .then(r => r.ok ? r.json() : null)
-            .then(data => {
-                if (!data || !data.outlets) return;
-                data.outlets.forEach(o => {
-                    if (o.outletId === data.activeOutletId) {
+        if (!dropWrap || !listEl || !lbl) return;
+
+        let loadedOnce = false;
+        let searchTimer = null;
+
+        function escHtml(s) {
+            const d = document.createElement('div');
+            d.textContent = s ?? '';
+            return d.innerHTML;
+        }
+
+        const RECENT_KEY = 'spRecentBranches_co_@activeCompany.CompanyId';
+        const recentWrap = document.getElementById('outletRecentWrap');
+        const recentPills = document.getElementById('outletRecentPills');
+
+        function saveRecentBranch(outletId, outletName) {
+            try {
+                let list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+                if (!Array.isArray(list)) list = [];
+                list = list.filter(x => x && x.id !== outletId);
+                list.unshift({ id: outletId, name: outletName });
+                localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 3)));
+            } catch { }
+        }
+
+        function renderRecentBranches(outlets, activeId) {
+            if (!recentWrap || !recentPills) return;
+            if (!outlets || outlets.length < 4) {
+                recentWrap.classList.add('d-none');
+                return;
+            }
+            try {
+                const validIds = new Set(outlets.map(o => o.outletId));
+                let list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+                if (!Array.isArray(list)) list = [];
+                list = list.filter(x => x && validIds.has(x.id) && x.id !== activeId).slice(0, 3);
+                if (!list.length) {
+                    recentWrap.classList.add('d-none');
+                    return;
+                }
+                recentPills.innerHTML = '<span class="text-muted" style="font-size:0.66rem;">Recent:</span>' + list.map(r => {
+                    const safeName = escHtml(r.name).replace(/'/g, "\\'");
+                    return `<button type="button" class="btn btn-sm py-0 px-2 rounded-pill border bg-body text-body text-truncate" style="font-size:0.68rem;max-width:110px;" onclick="spSwitchOutletDirect(${r.id}, '${safeName}')" title="${escHtml(r.name)}">${escHtml(r.name)}</button>`;
+                }).join('');
+                recentWrap.classList.remove('d-none');
+            } catch {
+                recentWrap.classList.add('d-none');
+            }
+        }
+
+        window.spSwitchOutletDirect = async function (outletId, outletName) {
+            saveRecentBranch(outletId, outletName);
+            try {
+                const btn = document.getElementById('outletSwitcherBtn');
+                if (btn && typeof bootstrap !== 'undefined') {
+                    bootstrap.Dropdown.getInstance(btn)?.hide();
+                }
+            } catch { }
+
+            const csrfVal = document.querySelector('#globalCsrfForm input[name="__RequestVerificationToken"]')?.value || '';
+            const fd = new FormData();
+            fd.append('__RequestVerificationToken', csrfVal);
+            fd.append('outletId', String(outletId));
+            fd.append('returnUrl', window.location.pathname + window.location.search);
+
+            try {
+                const resp = await fetch('/Admin/SwitchOutlet', {
+                    method: 'POST',
+                    body: fd,
+                    credentials: 'same-origin',
+                    headers: { 'X-Requested-With': 'SP-AJAX' }
+                });
+                const res = await resp.json().catch(() => null);
+                if (resp.ok && res && res.success) {
+                    try { sessionStorage.setItem('spOutletName_' + outletId, outletName); } catch { }
+                    if (lbl) lbl.textContent = outletName;
+                    fetchBranchesAndRender(searchInp?.value?.trim() || '');
+                    if (typeof window.spSoftReload === 'function') {
+                        await window.spSoftReload();
+                    }
+                    if (typeof window.showPosToast === 'function') {
+                        window.showPosToast(`Switched to ${outletName}`, 'success', null, 'Branch Switched');
+                    }
+                    return;
+                }
+            } catch { }
+
+            // Fallback if AJAX fails
+            try { sessionStorage.setItem('spOutletName_' + outletId, outletName); } catch { }
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '/Admin/SwitchOutlet';
+            form.setAttribute('data-no-pjax', 'true');
+            form.innerHTML =
+                `<input type="hidden" name="__RequestVerificationToken" value="${escHtml(csrfVal)}" />` +
+                `<input type="hidden" name="outletId" value="${outletId}" />` +
+                `<input type="hidden" name="returnUrl" value="${escHtml(window.location.pathname + window.location.search)}" />`;
+            document.body.appendChild(form);
+            form.submit();
+        };
+
+        async function fetchBranchesAndRender(q) {
+            try {
+                const url = '/Admin/GetOutletsJson' + (q ? ('?q=' + encodeURIComponent(q)) : '');
+                const r = await fetch(url);
+                if (!r.ok) return;
+                const data = await r.json();
+                const outlets = data.outlets || [];
+                const activeId = data.activeOutletId;
+
+                outlets.forEach(o => {
+                    if (o.outletId === activeId) {
                         lbl.textContent = o.outletName;
                         try { sessionStorage.setItem('spOutletName_' + o.outletId, o.outletName); } catch { }
                     }
-                    const csrfVal = document.querySelector('#globalCsrfForm input[name="__RequestVerificationToken"]')?.value || '';
-                    const li = document.createElement('li');
-                    li.innerHTML = `
-                        <form method="post" action="/Admin/SwitchOutlet" class="m-0">
-                            <input type="hidden" name="__RequestVerificationToken" value="${csrfVal}" />
-                            <input type="hidden" name="outletId" value="${o.outletId}" />
-                            <input type="hidden" name="returnUrl" value="${window.location.pathname + window.location.search}" />
-                            <button type="submit" class="dropdown-item rounded-3 py-2 d-flex align-items-center justify-content-between ${o.outletId === data.activeOutletId ? 'active fw-bold' : ''}">
-                                <span>#${o.outletId} ${o.outletName}</span>
-                                ${o.outletId === data.activeOutletId ? '<i class="bi bi-check2 text-saffron"></i>' : ''}
-                            </button>
-                        </form>`;
-                    menu.appendChild(li);
                 });
-            })
-            .catch(() => { });
+
+                if (countBadge) countBadge.textContent = `${outlets.length} branch${outlets.length === 1 ? '' : 'es'}`;
+                if (!q) renderRecentBranches(outlets, activeId);
+
+                if (!outlets.length) {
+                    listEl.innerHTML = '<div class="text-center text-muted small py-3"><i class="bi bi-search me-1"></i>No matching branch.</div>';
+                    return;
+                }
+
+                listEl.innerHTML = outlets.map(o => {
+                    const isAct = o.outletId === activeId;
+                    const safeName = escHtml(o.outletName).replace(/'/g, "\\'");
+                    return `<button type="button" class="w-100 border-0 text-start rounded-3 px-2 py-2 d-flex align-items-center justify-content-between mb-1"
+                            style="${isAct
+                                ? 'background:rgba(var(--theme-primary-rgb),0.13);color:var(--theme-primary);font-weight:700;'
+                                : 'background:transparent;color:var(--bs-body-color);font-weight:500;'}"
+                            onmouseover="if(!${isAct})this.style.background='var(--bs-tertiary-bg)'"
+                            onmouseout="if(!${isAct})this.style.background='transparent'"
+                            onclick="spSwitchOutletDirect(${o.outletId}, '${safeName}')">
+                            <span class="text-truncate small"><i class="bi bi-shop me-2 opacity-75"></i>${escHtml(o.outletName)} <span class="opacity-50">#${o.outletId}</span></span>
+                            ${isAct ? '<i class="bi bi-check-circle-fill flex-shrink-0 ms-2"></i>' : ''}
+                        </button>`;
+                }).join('');
+            } catch {
+                listEl.innerHTML = '<div class="text-center text-danger small py-3">Could not load branches.</div>';
+            }
+        }
+
+        dropWrap.addEventListener('shown.bs.dropdown', () => {
+            if (!loadedOnce) {
+                loadedOnce = true;
+                fetchBranchesAndRender('');
+            }
+            setTimeout(() => searchInp?.focus(), 60);
+        });
+
+        if (/^Outlet #\d+$/.test((lbl.textContent || '').trim())) {
+            fetchBranchesAndRender('');
+            loadedOnce = true;
+        }
+
+        searchInp?.addEventListener('input', () => {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => fetchBranchesAndRender(searchInp.value.trim()), 180);
+        });
     })();
 
     // Clean Food Theme Customizer Logic
@@ -1197,6 +1472,9 @@ else
 @await RenderSectionAsync("Scripts", required: false)
 </div>
 <script>window.__spStopPageTrack && window.__spStopPageTrack();</script>
-<partial name="_AIChatbot" />
+@if (hasAi)
+{
+    <partial name="_AIChatbot" />
+}
 </body>
 </html>

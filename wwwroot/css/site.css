@@ -1885,18 +1885,78 @@ html, body {
 }
 
 /* Tablet Portrait & Mobile Landscape (<= 991px) */
+.sidebar-mobile-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(2px);
+    z-index: 1045;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+.sidebar-mobile-backdrop.show {
+    display: block;
+    opacity: 1;
+}
+body.sidebar-mobile-locked {
+    overflow: hidden;
+}
+
 @media (max-width: 991.98px) {
-    html { font-size: 15.5px; }
-    .sidebar { transform: translateX(-100%); z-index: 1050; width: 256px !important; }
-    .sidebar.mobile-open { transform: translateX(0); box-shadow: 0 0 30px rgba(0, 0, 0, 0.28); }
+    html, body {
+        overflow-x: hidden !important;
+        max-width: 100vw !important;
+    }
+    html { font-size: 15px; }
+    .sidebar,
+    .sidebar.collapsed {
+        transform: translateX(-100%);
+        z-index: 1060 !important;
+        width: 264px !important;
+        transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    }
+    .sidebar.mobile-open {
+        transform: translateX(0) !important;
+        box-shadow: 0 0 36px rgba(0, 0, 0, 0.35);
+    }
+    /* Ensure full labels and expanded groups are always visible inside mobile drawer */
+    .sidebar.mobile-open .brand-text,
+    .sidebar.mobile-open .nav-link span,
+    .sidebar.mobile-open .sidebar-group-toggle span,
+    .sidebar.mobile-open .sidebar-group-toggle .group-chevron,
+    .sidebar.mobile-open .user-info > div:last-child {
+        display: initial !important;
+        opacity: 1 !important;
+        width: auto !important;
+    }
+    .sidebar.mobile-open .sidebar-nav {
+        overflow-y: auto !important;
+    }
     .main-content,
     .main-content.expanded {
         margin-left: 0 !important;
         width: 100% !important;
-        max-width: 100% !important;
+        max-width: 100vw !important;
+        min-width: 0 !important;
+        overflow-x: hidden;
     }
     .page-content {
-        padding: 0.9rem 0.85rem 5rem 0.85rem;
+        padding: 0.85rem 0.8rem 5rem 0.8rem;
+        max-width: 100%;
+        overflow-x: hidden;
+    }
+    .topbar {
+        max-width: 100vw;
+        padding: 0 0.65rem;
+        gap: 0.35rem;
+    }
+    .topbar .dropdown-menu {
+        max-width: calc(100vw - 16px) !important;
+    }
+    .card, .stat-card, .kpi-card {
+        min-width: 0;
+        max-width: 100%;
     }
     .card-header.d-flex {
         flex-wrap: wrap;
@@ -1904,6 +1964,7 @@ html, body {
     }
     .table-responsive {
         -webkit-overflow-scrolling: touch;
+        max-width: 100%;
     }
     .nav-pills {
         flex-wrap: nowrap;
@@ -1915,11 +1976,12 @@ html, body {
     .nav-pills::-webkit-scrollbar { display: none; }
     .nav-pills .nav-link { white-space: nowrap; }
     .stat-card, .kpi-card {
-        padding: 0.85rem 0.9rem;
-        gap: 0.65rem;
+        padding: 0.82rem 0.85rem;
+        gap: 0.6rem;
     }
     .stat-value, .kpi-value {
-        font-size: 1.45rem;
+        font-size: 1.38rem;
+        word-break: break-word;
     }
     .kds-card-grid {
         grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
@@ -1984,15 +2046,29 @@ html, body {
         font-size: 0.78rem;
     }
     .stat-card, .kpi-card {
-        padding: 0.72rem 0.75rem;
+        padding: 0.7rem 0.72rem;
+        gap: 0.5rem;
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    .stat-card > div, .kpi-card > div {
+        min-width: 0;
+        width: 100%;
     }
     .stat-icon, .kpi-icon {
-        width: 36px;
-        height: 36px;
-        font-size: 1.1rem;
+        width: 34px;
+        height: 34px;
+        font-size: 1.05rem;
     }
     .stat-value, .kpi-value {
-        font-size: 1.24rem;
+        font-size: 1.18rem;
+    }
+    .input-group {
+        max-width: 100% !important;
+    }
+    .input-group > .form-control,
+    .input-group > .form-select {
+        min-width: 0 !important;
     }
     .pos-toast-container {
         left: 0.65rem;
@@ -2080,6 +2156,37 @@ html, body {
 .pulse-link,
 .theme-swatch-card {
     border-radius: calc(var(--theme-radius, 12px) * 0.78) !important;
+}
+
+/* Restore seamless, breathable input-groups across all modules */
+.input-group > :not(:first-child):not(.dropdown-menu):not(.valid-tooltip):not(.valid-feedback):not(.invalid-tooltip):not(.invalid-feedback) {
+    border-top-left-radius: 0 !important;
+    border-bottom-left-radius: 0 !important;
+    margin-left: -1px;
+}
+.input-group > :not(:last-child):not(.dropdown-toggle):not(.dropdown-menu):not(.form-floating) {
+    border-top-right-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
+}
+.input-group .input-group-text {
+    padding: 0.45rem 0.78rem;
+    gap: 0.35rem;
+}
+.input-group-sm > .input-group-text {
+    padding: 0.38rem 0.72rem;
+    font-size: 0.82rem;
+}
+.input-group-sm > .form-control {
+    padding: 0.38rem 0.75rem;
+    font-size: 0.85rem;
+}
+.input-group-sm > .form-select {
+    padding: 0.38rem 2.1rem 0.38rem 0.75rem;
+    font-size: 0.85rem;
+}
+.input-group > .form-control.border-start-0,
+.input-group > .form-select.border-start-0 {
+    padding-left: 0.55rem;
 }
 .btn:not(.rounded-circle),
 .badge:not(.rounded-circle) {

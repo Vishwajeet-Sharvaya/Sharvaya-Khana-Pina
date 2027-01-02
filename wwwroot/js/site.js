@@ -1,11 +1,12 @@
 window.exportTableToCsv = function (tableSelector, filePrefix) {
-    const table = document.querySelector(tableSelector);
+    const table = typeof tableSelector === 'string' ? document.querySelector(tableSelector) : tableSelector;
     if (!table) return;
-    const rows = Array.from(table.querySelectorAll('tr'));
+    const rows = Array.from(table.querySelectorAll('tr')).filter(r => !r.classList.contains('d-none') && r.dataset.filterHidden !== '1');
+    const lastHeader = (table.querySelector('thead tr th:last-child')?.textContent || '').trim();
+    const skipLast = /^(actions?|slip)$/i.test(lastHeader);
     const csv = rows.map(row => {
         const cols = Array.from(row.querySelectorAll('th, td'));
-        // Skip last Actions column if header says Actions/Action
-        const limit = cols.length > 1 && /action/i.test(table.querySelector('thead tr th:last-child')?.textContent || '') ? cols.length - 1 : cols.length;
+        const limit = (cols.length > 1 && skipLast) ? cols.length - 1 : cols.length;
         return cols.slice(0, limit).map(c => {
             const text = (c.innerText || c.textContent || '').replace(/\s+/g, ' ').trim();
             return '"' + text.replace(/"/g, '""') + '"';
@@ -25,6 +26,119 @@ window.exportTableToCsv = function (tableSelector, filePrefix) {
     if (typeof window.showPosToast === 'function') {
         window.showPosToast(`Exported ${filePrefix}_${today}.csv`, 'success', null, 'Export Complete');
     }
+};
+
+// ================= UNIVERSAL EXPORT TO EXCEL (.xls) ACROSS ALL MODULES =================
+window.exportTableToExcel = function (tableSelectorOrEl, filePrefix) {
+    const table = typeof tableSelectorOrEl === 'string'
+        ? document.querySelector(tableSelectorOrEl)
+        : tableSelectorOrEl;
+    if (!table) return;
+
+    const cleanName = (filePrefix
+        || document.querySelector('.topbar-title')?.textContent
+        || document.title.split('-')[0]
+        || 'Export')
+        .trim()
+        .replace(/[^A-Za-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '') || 'Export';
+
+    const esc = s => String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const lastHeader = (table.querySelector('thead tr th:last-child')?.textContent || '').trim();
+    const skipLast = /^(actions?|slip)$/i.test(lastHeader);
+
+    const headRows = Array.from(table.querySelectorAll('thead tr'));
+    const bodyRows = Array.from(table.querySelectorAll('tbody tr'))
+        .filter(r => !r.classList.contains('d-none') && r.dataset.filterHidden !== '1');
+
+    if (bodyRows.length === 0) {
+        if (typeof window.showPosToast === 'function') {
+            window.showPosToast('No rows available to export.', 'warning', null, 'Nothing to Export');
+        }
+        return;
+    }
+
+    const renderRow = (row, isHeader) => {
+        const cols = Array.from(row.querySelectorAll('th, td'));
+        const limit = (cols.length > 1 && skipLast) ? cols.length - 1 : cols.length;
+        const tag = isHeader ? 'th' : 'td';
+        const style = isHeader
+            ? 'background:#0369A1;color:#FFFFFF;font-weight:bold;border:1px solid #CBD5E1;padding:6px 10px;text-align:left;'
+            : 'border:1px solid #E2E8F0;padding:5px 10px;vertical-align:middle;';
+        const cells = cols.slice(0, limit).map(c => {
+            const text = (c.innerText || c.textContent || '').replace(/\s+/g, ' ').trim();
+            return `<${tag} style="${style}">${esc(text)}</${tag}>`;
+        }).join('');
+        return `<tr>${cells}</tr>`;
+    };
+
+    const today = new Date().toISOString().slice(0, 10);
+    const sheetTitle = esc(cleanName.replace(/_/g, ' '));
+    const excelHtml =
+        `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">` +
+        `<head><meta charset="utf-8" /><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>` +
+        `<x:Name>${sheetTitle.slice(0, 31)}</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>` +
+        `</x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head>` +
+        `<body style="font-family:Segoe UI,Arial,sans-serif;font-size:11pt;">` +
+        `<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;">` +
+        `<thead>${headRows.map(r => renderRow(r, true)).join('')}</thead>` +
+        `<tbody>${bodyRows.map(r => renderRow(r, false)).join('')}</tbody>` +
+        `</table></body></html>`;
+
+    const blob = new Blob(['\uFEFF' + excelHtml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${cleanName}_${today}.xls`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    if (typeof window.showPosToast === 'function') {
+        window.showPosToast(`Exported ${bodyRows.length} row(s) to ${cleanName}_${today}.xls`, 'success', null, 'Excel Exported');
+    }
+};
+
+window.initUniversalExcelExport = function (root) {
+    const scope = root || document.querySelector('.page-content') || document;
+    scope.querySelectorAll('table.table').forEach((tbl, idx) => {
+        if (tbl.dataset.excelBound === '1' || tbl.dataset.noExport === 'true') return;
+        if (tbl.id === 'itemsTable' || tbl.closest('.modal') || tbl.classList.contains('table-borderless')) return;
+        const tbody = tbl.querySelector('tbody');
+        if (!tbody || tbody.querySelectorAll(':scope > tr').length === 0) return;
+
+        tbl.dataset.excelBound = '1';
+        const container = tbl.closest('.table-responsive') || tbl;
+        const nextEl = container.nextElementSibling;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-outline-success btn-sm rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-1 sp-excel-export-btn';
+        btn.title = 'Export all filtered rows to Microsoft Excel (.xls)';
+        btn.innerHTML = '<i class="bi bi-file-earmark-excel-fill"></i><span>Export Excel</span>';
+        btn.addEventListener('click', () => {
+            const prefix = tbl.getAttribute('data-export-name')
+                || (document.querySelector('.topbar-title')?.textContent || 'Report') + (idx > 0 ? '_' + (idx + 1) : '');
+            window.exportTableToExcel(tbl, prefix);
+        });
+
+        if (nextEl && nextEl.classList.contains('sp-pagination-bar')) {
+            const controls = nextEl.querySelector('.sp-page-controls');
+            if (controls) controls.appendChild(btn);
+            else nextEl.appendChild(btn);
+        } else {
+            const bar = document.createElement('div');
+            bar.className = 'sp-excel-bar d-flex align-items-center justify-content-end px-3 py-2 border-top bg-body-tertiary rounded-bottom-4';
+            bar.appendChild(btn);
+            container.insertAdjacentElement('afterend', bar);
+        }
+    });
 };
 
 // ================= UNIVERSAL CLIENT-SIDE PAGINATION (TABLES & CARD GRIDS) =================
@@ -226,6 +340,8 @@ window.exportTableToCsv = function (tableSelector, filePrefix) {
             const sz = parseInt(grid.getAttribute('data-paginate-grid'), 10) || 6;
             window.initGridPagination(grid, sz);
         });
+
+        window.initUniversalExcelExport && window.initUniversalExcelExport(document);
     });
 })();
 
@@ -671,6 +787,7 @@ window.exportTableToCsv = function (tableSelector, filePrefix) {
                 const sz = parseInt(grid.getAttribute('data-paginate-grid'), 10) || 6;
                 window.initGridPagination && window.initGridPagination(grid, sz);
             });
+            window.initUniversalExcelExport && window.initUniversalExcelExport(container);
             container.querySelectorAll('.alert.alert-dismissible.show').forEach(al => {
                 setTimeout(() => {
                     if (!al.isConnected) return;
@@ -868,6 +985,14 @@ window.exportTableToCsv = function (tableSelector, filePrefix) {
                 return navigatePjax(window.location.href, false, true);
             }
             window.location.reload();
+        };
+
+        window.spNavigate = function (urlStr, pushHistory) {
+            if (!urlStr) return;
+            if (document.getElementById('sidebar') && document.querySelector('.page-content')) {
+                return navigatePjax(urlStr, pushHistory !== false, false);
+            }
+            window.location.href = urlStr;
         };
 
         window.spSubmitPjaxForm = function (form, submitter) {

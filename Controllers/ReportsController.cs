@@ -6,6 +6,7 @@ using SharvayaPetPooja.Services.Interfaces;
 namespace SharvayaPetPooja.Controllers
 {
     [Authorize(Roles = "SuperAdmin,Admin,Manager")]
+    [RequireModule(SharvayaPetPooja.Models.ModuleCodes.Reports)]
     public class ReportsController : Controller
     {
         private readonly IReportsService _reportsService;

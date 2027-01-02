@@ -194,7 +194,8 @@ function setPreset(daysBack, daysForward) {
     const to = new Date(today); to.setDate(today.getDate() + daysForward);
     document.querySelector('[name="from"]').value = from.toISOString().split('T')[0];
     document.querySelector('[name="to"]').value = to.toISOString().split('T')[0];
-    document.querySelector('form').submit();
+    const f = document.querySelector('form');
+    if (f) { f.requestSubmit ? f.requestSubmit() : f.submit(); }
 }
 </script>
 }

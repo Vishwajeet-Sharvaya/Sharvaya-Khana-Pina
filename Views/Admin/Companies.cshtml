@@ -1,0 +1,776 @@
+@model List<SharvayaPetPooja.Models.CompanyInfo>
+@using SharvayaPetPooja.Models
+@{
+    ViewData["Title"] = "Companies & Plug-In Modules";
+    var catalog = ViewBag.ModuleCatalog as List<ModuleDefinition> ?? ModuleCodes.Catalog;
+    int activeCompanyId = ViewBag.ActiveCompanyId ?? 1;
+    int totalCompanies = Model.Count;
+    int activeCompanies = Model.Count(c => c.IsActive);
+    int totalBranches = Model.Sum(c => c.OutletCount);
+    int totalUsers = Model.Sum(c => c.UserCount);
+}
+
+@section Styles {
+<style>
+    .co-card {
+        border: 1px solid var(--border-subtle, #e2e8f0) !important;
+        transition: box-shadow 0.2s ease;
+    }
+    .co-card:hover {
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.07) !important;
+    }
+    .co-card-header {
+        background: linear-gradient(135deg, rgba(var(--theme-primary-rgb), 0.05) 0%, rgba(var(--theme-primary-rgb), 0.01) 100%), var(--bg-surface, #ffffff);
+    }
+    .co-avatar {
+        width: 48px;
+        height: 48px;
+        border-radius: 14px;
+        background: linear-gradient(135deg, var(--theme-primary) 0%, color-mix(in srgb, var(--theme-primary) 78%, #0f172a) 100%);
+        color: #ffffff;
+        font-size: 1.25rem;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 6px 14px rgba(var(--theme-primary-rgb), 0.26);
+        flex-shrink: 0;
+    }
+    .co-plan-pills {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        padding: 3px;
+        border-radius: 999px;
+        background: var(--bg-canvas, #f1f5f9);
+        border: 1px solid var(--border-subtle, #e2e8f0);
+    }
+    .co-plan-pill {
+        border: 0;
+        background: transparent;
+        color: #64748b;
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding: 0.3rem 0.85rem;
+        border-radius: 999px;
+        transition: all 0.16s ease;
+        cursor: pointer;
+    }
+    .co-plan-pill:hover {
+        color: #0f172a;
+    }
+    .co-plan-pill.active {
+        background: var(--theme-primary);
+        color: #ffffff;
+        box-shadow: 0 3px 8px rgba(var(--theme-primary-rgb), 0.30);
+    }
+    .mod-tile {
+        border-radius: 14px;
+        padding: 0.85rem 1rem;
+        background: var(--bg-surface, #ffffff);
+        border: 1.5px solid var(--border-subtle, #e2e8f0);
+        transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 0.55rem;
+        height: 100%;
+    }
+    .mod-tile:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 18px rgba(15, 23, 42, 0.06);
+    }
+    .mod-tile.mod-on {
+        border-color: rgba(var(--theme-primary-rgb), 0.35);
+        background: linear-gradient(180deg, rgba(var(--theme-primary-rgb), 0.03) 0%, var(--bg-surface, #ffffff) 100%);
+    }
+    .mod-tile.mod-off {
+        border-style: dashed;
+        background: var(--bg-canvas, #f8fafc);
+        opacity: 0.74;
+    }
+    .mod-tile-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 11px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.1rem;
+        background: rgba(var(--theme-primary-rgb), 0.12);
+        color: var(--theme-primary);
+        flex-shrink: 0;
+    }
+    .mod-tile.mod-off .mod-tile-icon {
+        background: #e2e8f0;
+        color: #64748b;
+    }
+    .mod-tile-desc {
+        font-size: 0.74rem;
+        line-height: 1.38;
+        color: #64748b;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+    .mod-switch {
+        width: 2.45rem !important;
+        height: 1.3rem !important;
+        cursor: pointer;
+    }
+    .mod-switch:checked {
+        background-color: var(--theme-primary) !important;
+        border-color: var(--theme-primary) !important;
+    }
+    .mod-switch:focus {
+        box-shadow: 0 0 0 0.22rem rgba(var(--theme-primary-rgb), 0.22) !important;
+    }
+    .mod-state-pill {
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        padding: 0.15rem 0.5rem;
+        border-radius: 999px;
+    }
+</style>
+}
+
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+        <h5 class="fw-bold mb-0"><i class="bi bi-puzzle-fill text-saffron me-2"></i>Companies &amp; Plug-In / Plug-Out Modules</h5>
+        <small class="text-muted">Onboard restaurant companies and toggle individual software modules ON or OFF per client in real time</small>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a asp-action="CompanyDashboard" class="btn btn-outline-secondary rounded-pill px-3 fw-semibold shadow-sm">
+            <i class="bi bi-buildings-fill text-saffron me-1"></i>Company Dashboard
+        </a>
+        <a asp-action="Branches" class="btn btn-outline-secondary rounded-pill px-3 fw-semibold shadow-sm">
+            <i class="bi bi-diagram-3 me-1"></i>Branches &amp; Users
+        </a>
+        <button type="button" class="btn btn-saffron rounded-pill px-4 fw-bold shadow-sm" onclick="openCreateCompanyModal()">
+            <i class="bi bi-building-add me-1"></i>Onboard New Company
+        </button>
+    </div>
+</div>
+
+<!-- KPI Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon saffron"><i class="bi bi-buildings"></i></div>
+            <div>
+                <div class="stat-label">Total Companies</div>
+                <div class="stat-value">@totalCompanies</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon green"><i class="bi bi-check-circle-fill"></i></div>
+            <div>
+                <div class="stat-label">Active Subscriptions</div>
+                <div class="stat-value">@activeCompanies</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon blue"><i class="bi bi-shop"></i></div>
+            <div>
+                <div class="stat-label">Total Branches</div>
+                <div class="stat-value">@totalBranches</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon gold"><i class="bi bi-people-fill"></i></div>
+            <div>
+                <div class="stat-label">Total Users</div>
+                <div class="stat-value">@totalUsers</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Search & Plan Filter Bar (scales cleanly to 100+ companies) -->
+<div class="card border-0 shadow-sm rounded-4 mb-3 bg-body">
+    <div class="card-body p-3">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-6">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-body-tertiary border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                    <input type="text" id="coSearchInput" class="form-control border-start-0 bg-body" placeholder="Search company name, GSTIN, ID..." oninput="filterCompanyCards()" />
+                </div>
+            </div>
+            <div class="col-md-3">
+                <select id="coPlanFilter" class="form-select form-select-sm bg-body" onchange="filterCompanyCards()">
+                    <option value="">All Plans</option>
+                    <option value="basic">Basic Plan</option>
+                    <option value="pro">Pro Plan</option>
+                    <option value="enterprise">Enterprise Plan</option>
+                </select>
+            </div>
+            <div class="col-md-3 text-md-end small text-muted fw-semibold" id="coFilterCount">
+                Showing @Model.Count of @Model.Count companies
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Company Cards with Live Plug-In / Plug-Out Module Matrix -->
+<div class="d-flex flex-column gap-3" id="companiesCardList">
+    @foreach (var co in Model)
+    {
+        bool autoExpand = Model.Count <= 3 || co.CompanyId == activeCompanyId;
+        var isExpired = co.ExpiryDate.HasValue && co.ExpiryDate.Value.Date < DateTime.Today;
+        var planBadge = co.PlanName?.ToLowerInvariant() switch
+        {
+            "basic" => "bg-secondary bg-opacity-15 text-secondary-emphasis border",
+            "pro" => "bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25",
+            _ => "bg-success bg-opacity-10 text-success border border-success border-opacity-25"
+        };
+
+        int enabledCount = co.EnabledModules.Count;
+        int pct = catalog.Count > 0 ? (int)Math.Round(enabledCount * 100.0 / catalog.Count) : 100;
+
+        var safePlan = string.IsNullOrWhiteSpace(co.PlanName) ? "Enterprise" : co.PlanName;
+        var planLimitText = co.MaxBranches.HasValue
+            ? (co.MaxBranches.Value == 1 ? "Up to 1 branch" : $"Up to {co.MaxBranches.Value} branches")
+            : "Unlimited branches";
+
+        <div class="card co-card shadow-sm rounded-4 overflow-hidden @(!co.IsActive ? "opacity-75" : "")"
+             id="company-card-@co.CompanyId"
+             data-co-search="@($"{co.CompanyName} {co.GSTNumber} {co.CompanyId}".ToLowerInvariant())"
+             data-co-plan="@safePlan.ToLowerInvariant()">
+            <div class="card-header co-card-header border-bottom py-3 px-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="co-avatar">
+                        @(co.CompanyName.Length > 0 ? co.CompanyName.Substring(0, 1).ToUpper() : "C")
+                    </div>
+                    <div>
+                        <div class="d-flex align-items-center flex-wrap gap-2">
+                            <h6 class="fw-bold mb-0 text-body-emphasis fs-6">@co.CompanyName</h6>
+                            <span class="badge rounded-pill px-2 py-1 @planBadge">@co.PlanName Plan</span>
+                            @if (co.CompanyId == activeCompanyId)
+                            {
+                                <span class="badge rounded-pill bg-info bg-opacity-15 text-info-emphasis border border-info border-opacity-25 px-2 py-1">Current Context</span>
+                            }
+                            @if (!co.IsActive)
+                            {
+                                <span class="badge rounded-pill bg-danger text-white px-2 py-1">Suspended</span>
+                            }
+                            else if (isExpired)
+                            {
+                                <span class="badge rounded-pill bg-warning text-dark px-2 py-1">Expired</span>
+                            }
+                            else
+                            {
+                                <span class="badge rounded-pill bg-success bg-opacity-10 text-success px-2 py-1"><i class="bi bi-circle-fill me-1" style="font-size:0.45rem;vertical-align:middle;"></i>Active</span>
+                            }
+                        </div>
+                        <div class="text-muted small mt-1">
+                            Company #@co.CompanyId
+                            &bull; <strong>@co.OutletCount</strong> branch(es)
+                            &bull; <strong>@co.UserCount</strong> user(s)
+                            @if (!string.IsNullOrWhiteSpace(co.GSTNumber)) { <span> &bull; GST: @co.GSTNumber</span> }
+                            @if (co.ExpiryDate.HasValue) { <span> &bull; Valid till: <strong>@co.ExpiryDate.Value.ToString("dd MMM yyyy")</strong></span> }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center flex-wrap gap-2">
+                    <!-- Read-only Plan Offer Pill (change plan safely inside Edit) -->
+                    <span class="badge rounded-pill bg-body-tertiary text-body border px-3 py-2 fw-semibold" title="Click Edit to change subscription plan">
+                        <i class="bi bi-layers-fill text-saffron me-1"></i>@safePlan &bull; @planLimitText
+                    </span>
+
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold"
+                            data-id="@co.CompanyId"
+                            data-name="@co.CompanyName"
+                            data-tagline="@(co.Tagline ?? "")"
+                            data-gst="@(co.GSTNumber ?? "")"
+                            data-phone="@(co.Phone ?? "")"
+                            data-email="@(co.Email ?? "")"
+                            data-plan="@safePlan"
+                            data-expiry="@(co.ExpiryDate?.ToString("yyyy-MM-dd") ?? "")"
+                            data-active="@(co.IsActive ? "true" : "false")"
+                            onclick="openEditCompanyModal(this)">
+                        <i class="bi bi-pencil-square me-1"></i>Edit
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold"
+                            data-bs-toggle="collapse" data-bs-target="#co-mods-body-@co.CompanyId" aria-expanded="@(autoExpand ? "true" : "false")" title="Expand or collapse Plug-In Modules">
+                        <i class="bi bi-plug-fill text-saffron me-1"></i>Plug-Ins
+                    </button>
+                </div>
+            </div>
+
+            <!-- Plug-In / Plug-Out Module Matrix (Collapsible for 100+ company scale) -->
+            <div class="collapse @(autoExpand ? "show" : "")" id="co-mods-body-@co.CompanyId">
+            <div class="card-body p-3 p-md-4 bg-body-tertiary">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div class="small fw-bold text-uppercase text-muted" style="letter-spacing:0.04em;">
+                        <i class="bi bi-plug-fill text-saffron me-1"></i>Module Plug-Ins <span class="fw-normal text-lowercase">(toggle ON to plug in, OFF to plug out)</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="progress" style="width: 110px; height: 7px; border-radius: 999px;">
+                            <div class="progress-bar" id="mod-bar-@co.CompanyId" style="width: @(pct)%; background: var(--theme-primary);"></div>
+                        </div>
+                        <span class="small fw-bold text-body-emphasis" id="mod-count-@co.CompanyId">@enabledCount / @catalog.Count Enabled</span>
+                    </div>
+                </div>
+                <div class="row g-3">
+                    @foreach (var mod in catalog)
+                    {
+                        bool isOn = mod.IsCore || co.EnabledModules.Contains(mod.Code);
+                        <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+                            <div class="mod-tile @(isOn ? "mod-on" : "mod-off")" id="mod-tile-@co.CompanyId-@mod.Code">
+                                <div class="d-flex align-items-start justify-content-between gap-2">
+                                    <div class="d-flex align-items-center gap-2 min-w-0">
+                                        <span class="mod-tile-icon"><i class="bi @mod.Icon"></i></span>
+                                        <div class="min-w-0">
+                                            <div class="fw-bold small text-body-emphasis text-truncate" title="@mod.Name">@mod.Name</div>
+                                            <span class="mod-state-pill @(mod.IsCore ? "bg-secondary bg-opacity-15 text-secondary-emphasis" : isOn ? "bg-success bg-opacity-10 text-success" : "bg-secondary bg-opacity-10 text-muted")"
+                                                  id="mod-pill-@co.CompanyId-@mod.Code">
+                                                @(mod.IsCore ? "CORE • ALWAYS ON" : isOn ? "PLUGGED IN" : "PLUGGED OUT")
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="form-check form-switch mb-0 flex-shrink-0">
+                                        <input class="form-check-input m-0 mod-switch" type="checkbox" role="switch"
+                                               id="sw-@co.CompanyId-@mod.Code"
+                                               @(isOn ? "checked" : "")
+                                               @(mod.IsCore ? "disabled" : "")
+                                               onchange="toggleCompanyModule(@co.CompanyId, '@mod.Code', this)" />
+                                    </div>
+                                </div>
+                                <div class="mod-tile-desc" title="@mod.Description">@mod.Description</div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Onboard New Company Modal -->
+<div class="modal fade" id="createCompanyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header py-3 border-bottom">
+                <h6 class="modal-title fw-bold d-flex align-items-center gap-2 mb-0">
+                    <i class="bi bi-building-add text-saffron"></i><span>Onboard New Restaurant Company</span>
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div id="createCoErr" class="alert alert-danger py-2 px-3 small d-none mb-3"></div>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Company / Restaurant Name <span class="text-danger">*</span></label>
+                        <input type="text" id="ccName" class="form-control" placeholder="e.g. Spice Garden Hospitality" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">First Branch / Outlet Name</label>
+                        <input type="text" id="ccOutletName" class="form-control" placeholder="e.g. Spice Garden - Main Branch" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Starter Plan (Plug-In Bundle)</label>
+                        <select id="ccPlan" class="form-select">
+                            <option value="Basic">Basic (Core POS + Reports)</option>
+                            <option value="Pro" selected>Pro (+ QR, KDS, Inventory, CRM, Staff)</option>
+                            <option value="Enterprise">Enterprise (All Modules Plugged In)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Subscription Expiry (Optional)</label>
+                        <input type="date" id="ccExpiry" class="form-control" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">GSTIN (Optional)</label>
+                        <input type="text" id="ccGst" class="form-control text-uppercase" placeholder="24ABCDE1234F1Z5" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Phone</label>
+                        <input type="tel" id="ccPhone" class="form-control" placeholder="9876543210" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Branch Address</label>
+                        <input type="text" id="ccAddress" class="form-control" placeholder="City, State" />
+                    </div>
+                    <div class="col-12"><hr class="my-1" /><div class="small fw-bold text-muted text-uppercase">Company Admin Login Credentials</div></div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Admin Full Name <span class="text-danger">*</span></label>
+                        <input type="text" id="ccAdminName" class="form-control" placeholder="Owner / Admin Name" required />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Admin Email (Login ID) <span class="text-danger">*</span></label>
+                        <input type="email" id="ccAdminEmail" class="form-control" placeholder="owner@restaurant.com" required />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Admin Password <span class="text-danger">*</span></label>
+                        <input type="password" id="ccAdminPwd" class="form-control" placeholder="Min 6 characters" minlength="6" required />
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-top py-2 px-4">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" id="btnCreateCompany" class="btn btn-saffron rounded-pill px-4 fw-bold" onclick="submitCreateCompany()">
+                    <i class="bi bi-check2-circle me-1"></i>Create Company &amp; Admin
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Company Modal -->
+<div class="modal fade" id="editCompanyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header py-3 border-bottom">
+                <h6 class="modal-title fw-bold d-flex align-items-center gap-2 mb-0">
+                    <i class="bi bi-pencil-square text-saffron"></i><span>Edit Company</span>
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div id="editCoErr" class="alert alert-danger py-2 px-3 small d-none mb-3"></div>
+                <input type="hidden" id="ecId" value="0" />
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Company Name <span class="text-danger">*</span></label>
+                    <input type="text" id="ecName" class="form-control" required />
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">Tagline</label>
+                        <input type="text" id="ecTagline" class="form-control" />
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">Subscription Plan</label>
+                        <select id="ecPlan" class="form-select" onchange="onEditPlanChanged()">
+                            <option value="Basic">Basic (1 Branch)</option>
+                            <option value="Pro">Pro (Up to 5 Branches)</option>
+                            <option value="Enterprise">Enterprise (Unlimited)</option>
+                        </select>
+                    </div>
+                </div>
+                <!-- Live Plan Offer Preview -->
+                <div class="rounded-3 border bg-body-tertiary p-2 px-3 mb-3 small">
+                    <div class="fw-bold text-body-emphasis mb-1">
+                        <i class="bi bi-stars text-saffron me-1"></i><span id="ecPlanOfferTitle">Plan Includes</span>
+                    </div>
+                    <div class="text-muted mb-2" id="ecPlanOfferDesc"></div>
+                    <div class="form-check mb-0">
+                        <input class="form-check-input" type="checkbox" id="ecApplyPlanModules" />
+                        <label class="form-check-label fw-semibold" for="ecApplyPlanModules">
+                            Apply this plan's default plug-in modules on save
+                        </label>
+                    </div>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">GSTIN</label>
+                        <input type="text" id="ecGst" class="form-control text-uppercase" />
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">Subscription Expiry</label>
+                        <input type="date" id="ecExpiry" class="form-control" />
+                    </div>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">Phone</label>
+                        <input type="tel" id="ecPhone" class="form-control" />
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">Contact Email</label>
+                        <input type="email" id="ecEmail" class="form-control" />
+                    </div>
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="ecActive" checked />
+                    <label class="form-check-label small fw-semibold" for="ecActive">Company Active (Uncheck to suspend logins)</label>
+                </div>
+            </div>
+            <div class="modal-footer border-top py-2 px-4">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" id="btnEditCompany" class="btn btn-saffron rounded-pill px-4 fw-bold" onclick="submitEditCompany()">
+                    <i class="bi bi-check2-circle me-1"></i>Save Changes
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const activeCompanyId = @activeCompanyId;
+
+    function filterCompanyCards() {
+        const q = (document.getElementById('coSearchInput')?.value || '').trim().toLowerCase();
+        const plan = (document.getElementById('coPlanFilter')?.value || '').trim().toLowerCase();
+        const cards = Array.from(document.querySelectorAll('#companiesCardList .co-card'));
+        let visible = 0;
+        cards.forEach(c => {
+            const okQ = !q || (c.getAttribute('data-co-search') || '').includes(q);
+            const okP = !plan || c.getAttribute('data-co-plan') === plan;
+            const show = okQ && okP;
+            c.classList.toggle('d-none', !show);
+            if (show) visible++;
+        });
+        const cnt = document.getElementById('coFilterCount');
+        if (cnt) cnt.textContent = `Showing ${visible} of ${cards.length} companies`;
+    }
+
+    function openCreateCompanyModal() {
+        document.getElementById('createCoErr').classList.add('d-none');
+        ['ccName','ccOutletName','ccExpiry','ccGst','ccPhone','ccAddress','ccAdminName','ccAdminEmail','ccAdminPwd']
+            .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+        document.getElementById('ccPlan').value = 'Pro';
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('createCompanyModal')).show();
+        setTimeout(() => document.getElementById('ccName')?.focus(), 180);
+    }
+
+    let ecOriginalPlan = 'Enterprise';
+    const PLAN_OFFERS = {
+        Basic: {
+            title: 'Basic Plan — Up to 1 Branch (2 Modules)',
+            desc: 'Includes Core POS & Billing and Sales Reports.'
+        },
+        Pro: {
+            title: 'Pro Plan — Up to 5 Branches (8 Modules)',
+            desc: 'Includes Core POS, QR Table Menu, KDS, Inventory & Purchases, CRM & Loyalty, Staff Directory, Sales Reports, and Branches & Users.'
+        },
+        Enterprise: {
+            title: 'Enterprise Plan — Unlimited Branches (All 10 Modules)',
+            desc: 'Includes everything in Pro plus Online Delivery Orders and AI Analytics & 4-Language Chatbot.'
+        }
+    };
+
+    function renderEditPlanOffer(planName) {
+        const info = PLAN_OFFERS[planName] || PLAN_OFFERS.Enterprise;
+        const t = document.getElementById('ecPlanOfferTitle');
+        const d = document.getElementById('ecPlanOfferDesc');
+        if (t) t.textContent = info.title;
+        if (d) d.textContent = info.desc;
+    }
+
+    function onEditPlanChanged() {
+        const newPlan = document.getElementById('ecPlan').value;
+        renderEditPlanOffer(newPlan);
+        const chk = document.getElementById('ecApplyPlanModules');
+        if (chk) chk.checked = (newPlan !== ecOriginalPlan);
+    }
+
+    function openEditCompanyModal(btn) {
+        document.getElementById('editCoErr').classList.add('d-none');
+        document.getElementById('ecId').value = btn.getAttribute('data-id') || '0';
+        document.getElementById('ecName').value = btn.getAttribute('data-name') || '';
+        document.getElementById('ecTagline').value = btn.getAttribute('data-tagline') || '';
+        document.getElementById('ecGst').value = btn.getAttribute('data-gst') || '';
+        document.getElementById('ecPhone').value = btn.getAttribute('data-phone') || '';
+        document.getElementById('ecEmail').value = btn.getAttribute('data-email') || '';
+        ecOriginalPlan = btn.getAttribute('data-plan') || 'Enterprise';
+        document.getElementById('ecPlan').value = ecOriginalPlan;
+        renderEditPlanOffer(ecOriginalPlan);
+        const chk = document.getElementById('ecApplyPlanModules');
+        if (chk) chk.checked = false;
+        document.getElementById('ecExpiry').value = btn.getAttribute('data-expiry') || '';
+        document.getElementById('ecActive').checked = btn.getAttribute('data-active') === 'true';
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('editCompanyModal')).show();
+    }
+
+    async function syncShellAfterModuleChange() {
+        try {
+            const resp = await fetch(window.location.href, {
+                method: 'GET',
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'SP-PJAX' }
+            });
+            if (!resp.ok) return;
+            const html = await resp.text();
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+
+            // Update sidebar menu & topbar pills in-place without reloading the document
+            const newSideMenu = doc.querySelector('#sidebar .sidebar-full-menu');
+            const curSideMenu = document.querySelector('#sidebar .sidebar-full-menu');
+            if (newSideMenu && curSideMenu) curSideMenu.innerHTML = newSideMenu.innerHTML;
+
+            const newQuickNav = doc.querySelector('.topbar-quick-nav');
+            const curQuickNav = document.querySelector('.topbar-quick-nav');
+            if (newQuickNav && curQuickNav) curQuickNav.innerHTML = newQuickNav.innerHTML;
+
+            const newBot = doc.getElementById('sharvayaChatbotWrapper');
+            const curBot = document.getElementById('sharvayaChatbotWrapper');
+            if (curBot && !newBot) curBot.style.display = 'none';
+            else if (curBot && newBot) curBot.style.display = '';
+        } catch { }
+    }
+
+    async function toggleCompanyModule(companyId, moduleCode, checkboxEl) {
+        const isEnabled = checkboxEl.checked;
+        checkboxEl.disabled = true;
+        try {
+            const res = await fetch('/Admin/ToggleModule', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ companyId, moduleCode, isEnabled })
+            });
+            const data = await res.json();
+            if (data.success) {
+                const tile = document.getElementById(`mod-tile-${companyId}-${moduleCode}`);
+                if (tile) {
+                    tile.classList.toggle('mod-on', isEnabled);
+                    tile.classList.toggle('mod-off', !isEnabled);
+                }
+                const pill = document.getElementById(`mod-pill-${companyId}-${moduleCode}`);
+                if (pill) {
+                    pill.className = `mod-state-pill ${isEnabled ? 'bg-success bg-opacity-10 text-success' : 'bg-secondary bg-opacity-10 text-muted'}`;
+                    pill.textContent = isEnabled ? 'PLUGGED IN' : 'PLUGGED OUT';
+                }
+                const checkedCount = document.querySelectorAll(`#company-card-${companyId} input[type="checkbox"]:checked`).length;
+                const totalCount = document.querySelectorAll(`#company-card-${companyId} input[type="checkbox"]`).length;
+                const cntEl = document.getElementById(`mod-count-${companyId}`);
+                if (cntEl) cntEl.textContent = `${checkedCount} / ${totalCount} Enabled`;
+                const barEl = document.getElementById(`mod-bar-${companyId}`);
+                if (barEl && totalCount > 0) barEl.style.width = `${Math.round(checkedCount * 100 / totalCount)}%`;
+
+                if (typeof window.showPosToast === 'function') {
+                    window.showPosToast(data.message, isEnabled ? 'success' : 'info', null, isEnabled ? 'Plugged IN' : 'Plugged OUT');
+                }
+                if (companyId === activeCompanyId) {
+                    syncShellAfterModuleChange();
+                }
+            } else {
+                checkboxEl.checked = !isEnabled;
+                if (typeof window.showPosToast === 'function') window.showPosToast(data.message || 'Could not update module.', 'danger');
+            }
+        } catch {
+            checkboxEl.checked = !isEnabled;
+            if (typeof window.showPosToast === 'function') window.showPosToast('Network error while toggling module.', 'danger');
+        } finally {
+            checkboxEl.disabled = false;
+        }
+    }
+
+    async function applyPlanPreset(companyId, planName) {
+        try {
+            const res = await fetch(`/Admin/ApplyPlanPreset?companyId=${companyId}&planName=${encodeURIComponent(planName)}`, { method: 'POST' });
+            const data = await res.json();
+            if (data.success) {
+                if (typeof window.showPosToast === 'function') window.showPosToast(data.message, 'success', null, 'Plan Applied');
+                if (typeof window.spSoftReload === 'function') await window.spSoftReload();
+                if (companyId === activeCompanyId) await syncShellAfterModuleChange();
+            } else if (typeof window.showPosToast === 'function') {
+                window.showPosToast(data.message || 'Could not apply plan.', 'danger');
+            }
+        } catch {
+            if (typeof window.showPosToast === 'function') window.showPosToast('Network error.', 'danger');
+        }
+    }
+
+    async function submitCreateCompany() {
+        const err = document.getElementById('createCoErr');
+        err.classList.add('d-none');
+
+        const payload = {
+            companyName: document.getElementById('ccName').value.trim(),
+            firstOutletName: document.getElementById('ccOutletName').value.trim(),
+            planName: document.getElementById('ccPlan').value,
+            expiryDate: document.getElementById('ccExpiry').value || null,
+            gstNumber: document.getElementById('ccGst').value.trim() || null,
+            phone: document.getElementById('ccPhone').value.trim() || null,
+            outletAddress: document.getElementById('ccAddress').value.trim() || null,
+            adminFullName: document.getElementById('ccAdminName').value.trim(),
+            adminEmail: document.getElementById('ccAdminEmail').value.trim(),
+            adminPassword: document.getElementById('ccAdminPwd').value
+        };
+
+        if (!payload.companyName || !payload.adminEmail || payload.adminPassword.length < 6) {
+            err.textContent = 'Company Name, valid Admin Email, and Password (min 6 chars) are required.';
+            err.classList.remove('d-none');
+            return;
+        }
+
+        const btn = document.getElementById('btnCreateCompany');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Creating...';
+
+        try {
+            const res = await fetch('/Admin/CreateCompany', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (data.success) {
+                bootstrap.Modal.getInstance(document.getElementById('createCompanyModal'))?.hide();
+                if (typeof window.showPosToast === 'function') window.showPosToast(data.message, 'success', null, 'Company Onboarded');
+                if (typeof window.spSoftReload === 'function') window.spSoftReload();
+                else window.location.reload();
+                return;
+            } else {
+                err.textContent = data.message || 'Could not create company.';
+                err.classList.remove('d-none');
+            }
+        } catch (e) {
+            err.textContent = 'Network error: ' + e.message;
+            err.classList.remove('d-none');
+        }
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Create Company &amp; Admin';
+    }
+
+    async function submitEditCompany() {
+        const err = document.getElementById('editCoErr');
+        err.classList.add('d-none');
+
+        const payload = {
+            companyId: parseInt(document.getElementById('ecId').value || '0', 10) || 0,
+            companyName: document.getElementById('ecName').value.trim(),
+            tagline: document.getElementById('ecTagline').value.trim(),
+            planName: document.getElementById('ecPlan').value,
+            gstNumber: document.getElementById('ecGst').value.trim() || null,
+            expiryDate: document.getElementById('ecExpiry').value || null,
+            phone: document.getElementById('ecPhone').value.trim() || null,
+            email: document.getElementById('ecEmail').value.trim() || null,
+            isActive: document.getElementById('ecActive').checked,
+            applyPlanModules: document.getElementById('ecApplyPlanModules')?.checked === true
+        };
+
+        const btn = document.getElementById('btnEditCompany');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving...';
+
+        try {
+            const res = await fetch('/Admin/UpdateCompany', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (data.success) {
+                bootstrap.Modal.getInstance(document.getElementById('editCompanyModal'))?.hide();
+                if (typeof window.showPosToast === 'function') window.showPosToast(data.message, 'success', null, 'Saved');
+                if (typeof window.spSoftReload === 'function') await window.spSoftReload();
+                else window.location.reload();
+                if (payload.applyPlanModules && payload.companyId === activeCompanyId) {
+                    await syncShellAfterModuleChange();
+                }
+                return;
+            } else {
+                err.textContent = data.message || 'Could not update company.';
+                err.classList.remove('d-none');
+            }
+        } catch (e) {
+            err.textContent = 'Network error: ' + e.message;
+            err.classList.remove('d-none');
+        }
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Save Changes';
+    }
+</script>
+}

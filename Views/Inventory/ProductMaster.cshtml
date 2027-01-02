@@ -89,7 +89,7 @@
             </div>
             <div class="col-md-2">
                 <div class="form-check form-switch ms-1">
-                    <input class="form-check-input" type="checkbox" name="showInactive" value="true" id="showInactiveChk" @(Model.ShowInactive ? "checked" : "") onchange="this.form.submit()">
+                    <input class="form-check-input" type="checkbox" name="showInactive" value="true" id="showInactiveChk" @(Model.ShowInactive ? "checked" : "") onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">
                     <label class="form-check-label fw-semibold" for="showInactiveChk">Show Inactive</label>
                 </div>
             </div>

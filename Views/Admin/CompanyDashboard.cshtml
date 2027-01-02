@@ -1,0 +1,723 @@
+@model SharvayaPetPooja.Models.CompanyDashboardViewModel
+@using System.Text.Json
+@using SharvayaPetPooja.Models
+@{
+    ViewData["Title"] = "Company Dashboard";
+    int totalCatalogMods = ModuleCodes.Catalog.Count;
+    var companyLabelsJson = JsonSerializer.Serialize(Model.Companies.Take(10).Select(c => c.CompanyName));
+    var companyRevJson = JsonSerializer.Serialize(Model.Companies.Take(10).Select(c => c.TotalRevenue));
+    var companyTodayRevJson = JsonSerializer.Serialize(Model.Companies.Take(10).Select(c => c.TodayRevenue));
+    var planLabelsJson = JsonSerializer.Serialize(Model.PlanDistribution.Select(p => p.PlanName));
+    var planCountsJson = JsonSerializer.Serialize(Model.PlanDistribution.Select(p => p.Count));
+}
+
+<!-- Header Row: Title + Quick Actions -->
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div style="min-width: 0;">
+        <div class="d-flex align-items-center flex-wrap gap-2">
+            <h5 class="fw-bold mb-0">
+                <i class="bi bi-buildings-fill text-saffron me-2"></i>@(Model.SelectedOutletId.HasValue
+                    ? $"{Model.SelectedOutletName} — Outlet Dashboard"
+                    : Model.SelectedCompanyId.HasValue
+                        ? $"{Model.SelectedCompanyName} — Company Dashboard"
+                        : "Multi-Company Platform Dashboard")
+            </h5>
+            @if (Model.SelectedCompanyId.HasValue || Model.SelectedOutletId.HasValue)
+            {
+                <a asp-action="CompanyDashboard" class="badge rounded-pill text-decoration-none bg-body-secondary text-body border px-2 py-1">
+                    <i class="bi bi-arrow-left me-1"></i>All Companies
+                </a>
+            }
+        </div>
+        <small class="text-muted d-block">
+            @(Model.SelectedOutletId.HasValue
+                ? $"Filtered live metrics, users, orders, and revenue for {Model.SelectedOutletName} ({Model.SelectedCompanyName})"
+                : Model.SelectedCompanyId.HasValue
+                    ? $"Filtered live metrics, branches, users, plug-in modules, orders, and revenue for {Model.SelectedCompanyName}"
+                    : "Live cross-company overview of subscriptions, branches, users, plug-in modules, orders, and revenue")
+        </small>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-semibold" onclick="window.spSoftReload ? window.spSoftReload() : location.reload()">
+            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+        </button>
+        <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-3 fw-semibold" onclick="exportTableToExcel('#companyDashboardTable', 'CompanyDashboard')">
+            <i class="bi bi-file-earmark-excel-fill me-1"></i>Export Excel
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-semibold" onclick="exportTableToCsv('#companyDashboardTable', 'CompanyDashboard')">
+            <i class="bi bi-download me-1"></i>CSV
+        </button>
+        <a asp-action="Companies" class="btn btn-saffron btn-sm rounded-pill px-3 fw-bold shadow-sm">
+            <i class="bi bi-puzzle-fill me-1"></i>Manage Plug-Ins
+        </a>
+    </div>
+</div>
+
+<!-- Responsive Filter Card: Company, Outlet, Period/FinYear, From Date, To Date -->
+<div class="card border-0 shadow-sm rounded-4 mb-3 bg-body">
+    <div class="card-body py-2 px-3">
+        <form method="get" asp-action="CompanyDashboard" id="cdCompanyFilterForm" class="row g-2 align-items-center">
+            <div class="col-12 col-sm-6 col-lg-3 col-xl">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-body-tertiary border-end-0 text-saffron fw-semibold"><i class="bi bi-building"></i></span>
+                    <select name="companyId" id="cdCompanySelect" class="form-select form-select-sm bg-body border-start-0 fw-semibold"
+                            onchange="var oSel=document.getElementById('cdOutletSelect'); if(oSel) oSel.value=''; this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">
+                        <option value="">All Companies (@Model.CompanyOptions.Count)</option>
+                        @foreach (var opt in Model.CompanyOptions)
+                        {
+                            <option value="@opt.CompanyId" selected="@(Model.SelectedCompanyId == opt.CompanyId)">@opt.CompanyName (Co #@opt.CompanyId)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="col-12 col-sm-6 col-lg-3 col-xl">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-body-tertiary border-end-0 text-saffron fw-semibold"><i class="bi bi-shop"></i></span>
+                    <select name="outletId" id="cdOutletSelect" class="form-select form-select-sm bg-body border-start-0 fw-semibold"
+                            onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">
+                        <option value="">All Outlets (@Model.OutletOptions.Count)</option>
+                        @foreach (var o in Model.OutletOptions)
+                        {
+                            var label = Model.SelectedCompanyId.HasValue
+                                ? $"{o.OutletName} (#{o.OutletId})"
+                                : $"{o.OutletName} — {o.CompanyName}";
+                            <option value="@o.OutletId" selected="@(Model.SelectedOutletId == o.OutletId)">@label</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="col-12 col-sm-4 col-lg-2 col-xl-auto">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-body-tertiary border-end-0 text-saffron fw-semibold"><i class="bi bi-calendar-range"></i></span>
+                    <select name="range" id="cdRangeSelect" class="form-select form-select-sm bg-body border-start-0 fw-semibold"
+                            style="min-width: 145px;"
+                            onchange="cdOnRangePresetChange(this)">
+                        <option value="all" selected="@(Model.SelectedRange == "all")">All Time</option>
+                        <option value="today" selected="@(Model.SelectedRange == "today")">Today</option>
+                        <option value="7d" selected="@(Model.SelectedRange == "7d")">Last 7 Days</option>
+                        <option value="month" selected="@(Model.SelectedRange == "month")">This Month</option>
+                        <option value="30d" selected="@(Model.SelectedRange == "30d")">Last 30 Days</option>
+                        <optgroup label="Financial Year (Apr–Mar)">
+                            @foreach (var fy in Model.FinYearOptions)
+                            {
+                                <option value="@fy.Code" data-from="@fy.Start.ToString("yyyy-MM-dd")" data-to="@fy.End.ToString("yyyy-MM-dd")" selected="@(Model.SelectedRange == fy.Code)">@fy.Label</option>
+                            }
+                        </optgroup>
+                        <option value="custom" selected="@(Model.SelectedRange == "custom")">Custom Dates</option>
+                    </select>
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-lg-2 col-xl-auto">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-body-tertiary border-end-0 text-muted fw-semibold">From</span>
+                    <input type="date" name="fromDate" id="cdFromDate" value="@(Model.FromDate?.ToString("yyyy-MM-dd") ?? "")"
+                           class="form-control form-control-sm bg-body border-start-0"
+                           onchange="cdOnCustomDateChange()" />
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-lg-2 col-xl-auto">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-body-tertiary border-end-0 text-muted fw-semibold">To</span>
+                    <input type="date" name="toDate" id="cdToDate" value="@(Model.ToDate?.ToString("yyyy-MM-dd") ?? "")"
+                           class="form-control form-control-sm bg-body border-start-0"
+                           onchange="cdOnCustomDateChange()" />
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+@if (Model.ExpiredCount > 0 || Model.ExpiringSoonCount > 0)
+{
+    <div class="alert alert-warning border-0 shadow-sm rounded-4 d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 px-3 mb-3">
+        <div class="d-flex align-items-center gap-2 small fw-semibold">
+            <i class="bi bi-exclamation-triangle-fill text-warning fs-5"></i>
+            <span>
+                Subscription Alerts:
+                @if (Model.ExpiredCount > 0) { <span class="text-danger me-2">@Model.ExpiredCount expired</span> }
+                @if (Model.ExpiringSoonCount > 0) { <span>@Model.ExpiringSoonCount expiring within 30 days</span> }
+            </span>
+        </div>
+        <a asp-action="Companies" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold">Review Subscriptions</a>
+    </div>
+}
+
+<style>
+    .cd-kpi-card {
+        cursor: pointer;
+        transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+        position: relative;
+    }
+    .cd-kpi-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08) !important;
+        border-color: rgba(var(--theme-primary-rgb), 0.45) !important;
+    }
+    .cd-kpi-hint {
+        position: absolute;
+        top: 10px;
+        right: 12px;
+        font-size: 0.72rem;
+        color: var(--theme-primary);
+        opacity: 0.75;
+    }
+</style>
+
+<!-- Primary Platform KPIs (Click any card to open list popup) -->
+<div class="row g-3 mb-3">
+    <div class="col-6 col-xl-3">
+        <div class="stat-card cd-kpi-card h-100" onclick="openCdDrilldown('companies', 'Companies List')" title="Click to view companies list">
+            <span class="cd-kpi-hint"><i class="bi bi-box-arrow-up-right"></i></span>
+            <div class="stat-icon saffron"><i class="bi bi-buildings"></i></div>
+            <div>
+                <div class="stat-label">Companies</div>
+                <div class="stat-value">@Model.TotalCompanies</div>
+                <div class="small text-muted">
+                    <span class="text-success fw-semibold">@Model.ActiveCompanies Active</span>
+                    @if (Model.SuspendedCompanies > 0)
+                    {
+                        <span> &bull; <span class="text-danger">@Model.SuspendedCompanies Suspended</span></span>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="stat-card cd-kpi-card h-100" onclick="openCdDrilldown('branches', 'Branches & Active Users')" title="Click to view branches & users list">
+            <span class="cd-kpi-hint"><i class="bi bi-box-arrow-up-right"></i></span>
+            <div class="stat-icon blue"><i class="bi bi-shop"></i></div>
+            <div>
+                <div class="stat-label">Branches &amp; Users</div>
+                <div class="stat-value">@Model.TotalOutlets <span class="fs-6 fw-normal text-muted">branches</span></div>
+                <div class="small text-muted"><strong>@Model.TotalUsers</strong> active users &bull; <strong>@Model.TotalCustomers</strong> guests</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="stat-card cd-kpi-card h-100" onclick="openCdDrilldown('revenue', 'Platform Revenue & Orders')" title="Click to view orders & revenue list">
+            <span class="cd-kpi-hint"><i class="bi bi-box-arrow-up-right"></i></span>
+            <div class="stat-icon green"><i class="bi bi-currency-rupee"></i></div>
+            <div>
+                <div class="stat-label">@(Model.SelectedRange == "all" ? "Total Platform Revenue" : $"Revenue ({Model.SelectedRangeLabel})")</div>
+                <div class="stat-value">₹@Model.TotalRevenue.ToString("N0")</div>
+                <div class="small text-muted"><strong>@Model.TotalOrders</strong> orders (@Model.SelectedRangeLabel)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="stat-card cd-kpi-card h-100" onclick="openCdDrilldown('today', 'Today\'s Orders & Open KOTs')" title="Click to view today's live orders & KOTs">
+            <span class="cd-kpi-hint"><i class="bi bi-box-arrow-up-right"></i></span>
+            <div class="stat-icon gold"><i class="bi bi-fire"></i></div>
+            <div>
+                <div class="stat-label">Today's Live Activity</div>
+                <div class="stat-value">₹@Model.TodayRevenue.ToString("N0")</div>
+                <div class="small text-muted"><strong>@Model.TodayOrders</strong> orders today &bull; <strong class="text-warning-emphasis">@Model.OpenKots</strong> open KOTs</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Analytics Charts Row -->
+<div class="row g-3 mb-3">
+    <div class="col-12 col-lg-8">
+        <div class="card border-0 shadow-sm rounded-4 h-100 bg-body">
+            <div class="card-header bg-body border-bottom py-3 px-4 d-flex align-items-center justify-content-between">
+                <h6 class="fw-bold mb-0"><i class="bi bi-bar-chart-fill text-saffron me-2"></i>Revenue by Company (@Model.SelectedRangeLabel vs. Today)</h6>
+                <span class="badge bg-body-tertiary text-muted border rounded-pill px-2 py-1">Top @Math.Min(10, Model.Companies.Count) Companies</span>
+            </div>
+            <div class="card-body p-3" style="height: 270px;">
+                <canvas id="companyRevenueChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4 h-100 bg-body">
+            <div class="card-header bg-body border-bottom py-3 px-4 d-flex align-items-center justify-content-between">
+                <h6 class="fw-bold mb-0"><i class="bi bi-pie-chart-fill text-saffron me-2"></i>Subscription Plan Mix</h6>
+                <span class="small text-muted">@Model.TotalCompanies total</span>
+            </div>
+            <div class="card-body p-3 d-flex flex-column align-items-center justify-content-center" style="height: 270px;">
+                <div style="width: 190px; height: 190px;">
+                    <canvas id="planMixChart"></canvas>
+                </div>
+                <div class="d-flex flex-wrap justify-content-center gap-3 mt-2 small">
+                    @foreach (var p in Model.PlanDistribution)
+                    {
+                        <span class="fw-semibold text-body-emphasis">@p.PlanName: <span class="text-saffron">@p.Count</span></span>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filter Bar for Company Table -->
+<div class="card border-0 shadow-sm rounded-4 mb-3 bg-body">
+    <div class="card-body p-3">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-body-tertiary border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                    <input type="text" id="cdSearchInput" class="form-control border-start-0 bg-body" placeholder="Search company name, GSTIN, email, phone..." oninput="filterCompanyDashboard()" />
+                </div>
+            </div>
+            <div class="col-md-3">
+                <select id="cdPlanFilter" class="form-select form-select-sm bg-body" onchange="filterCompanyDashboard()">
+                    <option value="">All Plans</option>
+                    <option value="basic">Basic Plan</option>
+                    <option value="pro">Pro Plan</option>
+                    <option value="enterprise">Enterprise Plan</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select id="cdStatusFilter" class="form-select form-select-sm bg-body" onchange="filterCompanyDashboard()">
+                    <option value="">All Statuses</option>
+                    <option value="active">Active</option>
+                    <option value="expired">Expired</option>
+                    <option value="suspended">Suspended</option>
+                </select>
+            </div>
+            <div class="col-md-1 text-end">
+                <button type="button" class="btn btn-sm btn-outline-danger w-100" onclick="resetCompanyDashboardFilters()" title="Reset Filters">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Multi-Company Performance Table -->
+<div class="card border-0 shadow-sm rounded-4 bg-body overflow-hidden">
+    <div class="card-body p-0">
+        @if (Model.Companies.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="companyDashboardTable">
+                    <thead class="bg-body-tertiary">
+                        <tr>
+                            <th>Company</th>
+                            <th>Plan &amp; Plug-Ins</th>
+                            <th>Status &amp; Validity</th>
+                            <th class="text-center">Branches / Users</th>
+                            <th class="text-center">Orders (Today / Total)</th>
+                            <th class="text-end">Today Revenue</th>
+                            <th class="text-end">Total Revenue</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in Model.Companies)
+                        {
+                            bool isExpired = c.ExpiryDate.HasValue && c.ExpiryDate.Value.Date < DateTime.Today;
+                            string statusKey = !c.IsActive ? "suspended" : (isExpired ? "expired" : "active");
+                            string planBadge = c.PlanName.ToLowerInvariant() switch
+                            {
+                                "basic" => "bg-secondary bg-opacity-15 text-secondary-emphasis border",
+                                "pro" => "bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25",
+                                _ => "bg-success bg-opacity-10 text-success border border-success border-opacity-25"
+                            };
+                            <tr data-search="@($"{c.CompanyName} {c.GSTNumber} {c.Email} {c.Phone}".ToLowerInvariant())"
+                                data-plan="@c.PlanName.ToLowerInvariant()"
+                                data-status="@statusKey">
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="rounded-3 d-flex align-items-center justify-content-center fw-bold text-white flex-shrink-0"
+                                             style="width:36px;height:36px;background:var(--theme-primary);font-size:0.9rem;">
+                                            @(c.CompanyName.Length > 0 ? c.CompanyName.Substring(0, 1).ToUpper() : "C")
+                                        </div>
+                                        <div>
+                                            <a asp-action="CompanyDashboard" asp-route-companyId="@c.CompanyId" class="fw-bold text-body-emphasis text-decoration-none">@c.CompanyName</a>
+                                            <div class="text-muted small">
+                                                Co #@c.CompanyId
+                                                @if (!string.IsNullOrWhiteSpace(c.GSTNumber)) { <span> &bull; @c.GSTNumber</span> }
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge rounded-pill px-2 py-1 @planBadge">@c.PlanName</span>
+                                    <div class="small text-muted mt-1">
+                                        <i class="bi bi-plug-fill text-saffron me-1"></i><strong>@c.EnabledModuleCount / @totalCatalogMods</strong> modules
+                                    </div>
+                                </td>
+                                <td>
+                                    @if (!c.IsActive)
+                                    {
+                                        <span class="badge rounded-pill bg-danger text-white px-2 py-1">Suspended</span>
+                                    }
+                                    else if (isExpired)
+                                    {
+                                        <span class="badge rounded-pill bg-warning text-dark px-2 py-1">Expired</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge rounded-pill bg-success bg-opacity-10 text-success px-2 py-1">Active</span>
+                                    }
+                                    <div class="small text-muted mt-1">
+                                        @(c.ExpiryDate.HasValue ? $"Till {c.ExpiryDate.Value:dd MMM yyyy}" : "No expiry set")
+                                    </div>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-body-secondary text-body border rounded-pill px-2 py-1">@c.ActiveOutletCount/@c.OutletCount branch</span>
+                                    <div class="small text-muted mt-1">@c.UserCount user(s) &bull; @c.CustomerCount guest(s)</div>
+                                </td>
+                                <td class="text-center">
+                                    <div class="fw-bold text-body-emphasis">@c.TodayOrders <span class="text-muted fw-normal">/ @c.TotalOrders</span></div>
+                                    @if (c.OpenOrders > 0)
+                                    {
+                                        <span class="badge rounded-pill bg-warning bg-opacity-20 text-warning-emphasis" style="font-size:0.7rem;">@c.OpenOrders open KOT</span>
+                                    }
+                                </td>
+                                <td class="text-end fw-semibold text-success">₹@c.TodayRevenue.ToString("N0")</td>
+                                <td class="text-end fw-bold text-saffron">₹@c.TotalRevenue.ToString("N0")</td>
+                                <td class="text-end text-nowrap">
+                                    <a asp-action="Companies" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                                        <i class="bi bi-sliders me-1"></i>Plug-Ins
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-buildings fs-1 opacity-25 d-block mb-2"></i>
+                <div class="fw-semibold">No companies onboarded yet</div>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- KPI Card Drill-Down List Modal -->
+<div class="modal fade" id="cdDrilldownModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header py-3 px-4 border-bottom">
+                <div>
+                    <h6 class="modal-title fw-bold mb-0 d-flex align-items-center gap-2" id="cdDrilldownTitle">
+                        <i class="bi bi-list-ul text-saffron"></i><span>Details</span>
+                    </h6>
+                    <div class="small text-muted" id="cdDrilldownSub">@(Model.SelectedCompanyId.HasValue ? $"Scope: {Model.SelectedCompanyName}" : "Scope: All Companies")</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3 p-md-4">
+                <div class="mb-3">
+                    <div class="input-group input-group-sm" style="max-width: 340px;">
+                        <span class="input-group-text bg-body-tertiary border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                        <input type="text" id="cdModalSearch" class="form-control border-start-0" placeholder="Filter this list..." oninput="filterCdModalRows()" />
+                    </div>
+                </div>
+                <div id="cdDrilldownBody">
+                    <div class="text-center py-5 text-muted">
+                        <span class="spinner-border spinner-border-sm me-2"></span>Loading...
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-top py-2 px-4 d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-3 fw-semibold" onclick="exportActiveCdModalExcel()">
+                    <i class="bi bi-file-earmark-excel-fill me-1"></i>Export Excel
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-4" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script src="~/lib/chartjs/chart.umd.min.js"></script>
+<script>
+    const cdSelectedCompanyId = @(Model.SelectedCompanyId.HasValue ? Model.SelectedCompanyId.Value.ToString() : "null");
+    const cdSelectedOutletId = @(Model.SelectedOutletId.HasValue ? Model.SelectedOutletId.Value.ToString() : "null");
+    const cdSelectedRange = '@Model.SelectedRange';
+    const cdFromDate = '@(Model.FromDate?.ToString("yyyy-MM-dd") ?? "")';
+    const cdToDate = '@(Model.ToDate?.ToString("yyyy-MM-dd") ?? "")';
+    const cdTotalMods = @totalCatalogMods;
+
+    function cdSubmitFilters() {
+        const f = document.getElementById('cdCompanyFilterForm');
+        if (f) { f.requestSubmit ? f.requestSubmit() : f.submit(); }
+    }
+
+    function cdOnRangePresetChange(sel) {
+        const opt = sel.options[sel.selectedIndex];
+        const fInp = document.getElementById('cdFromDate');
+        const tInp = document.getElementById('cdToDate');
+        if (sel.value === 'custom') {
+            fInp?.focus();
+            return;
+        }
+        if (opt && opt.dataset.from && opt.dataset.to) {
+            if (fInp) fInp.value = opt.dataset.from;
+            if (tInp) tInp.value = opt.dataset.to;
+        } else {
+            if (fInp) fInp.value = '';
+            if (tInp) tInp.value = '';
+        }
+        cdSubmitFilters();
+    }
+
+    function cdOnCustomDateChange() {
+        const rSel = document.getElementById('cdRangeSelect');
+        if (rSel) rSel.value = 'custom';
+        cdSubmitFilters();
+    }
+
+    function cdEsc(str) {
+        const d = document.createElement('div');
+        d.textContent = str ?? '';
+        return d.innerHTML;
+    }
+
+    function filterCdModalRows() {
+        const q = (document.getElementById('cdModalSearch')?.value || '').trim().toLowerCase();
+        document.querySelectorAll('#cdDrilldownBody tbody tr').forEach(tr => {
+            const txt = (tr.textContent || '').toLowerCase();
+            tr.style.display = (!q || txt.includes(q)) ? '' : 'none';
+        });
+    }
+
+    function exportActiveCdModalExcel() {
+        const activePane = document.querySelector('#cdDrilldownBody .tab-pane.active table')
+            || document.querySelector('#cdDrilldownBody table');
+        const title = document.querySelector('#cdDrilldownTitle span')?.textContent || 'CompanyDashboard_Details';
+        if (activePane && typeof window.exportTableToExcel === 'function') {
+            window.exportTableToExcel(activePane, title);
+        }
+    }
+
+    async function openCdDrilldown(metric, title) {
+        const modalEl = document.getElementById('cdDrilldownModal');
+        const titleEl = document.getElementById('cdDrilldownTitle');
+        const bodyEl = document.getElementById('cdDrilldownBody');
+        const searchEl = document.getElementById('cdModalSearch');
+        if (searchEl) searchEl.value = '';
+        if (titleEl) titleEl.innerHTML = `<i class="bi bi-list-ul text-saffron"></i><span>${cdEsc(title)}</span>`;
+        if (bodyEl) bodyEl.innerHTML = '<div class="text-center py-5 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Loading list...</div>';
+
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+
+        try {
+            const qs = new URLSearchParams({ metric });
+            if (cdSelectedCompanyId) qs.set('companyId', cdSelectedCompanyId);
+            if (cdSelectedOutletId) qs.set('outletId', cdSelectedOutletId);
+            if (cdSelectedRange && cdSelectedRange !== 'all') qs.set('range', cdSelectedRange);
+            if (cdFromDate) qs.set('fromDate', cdFromDate);
+            if (cdToDate) qs.set('toDate', cdToDate);
+            const res = await fetch('/Admin/CompanyDashboardDrilldown?' + qs.toString());
+            const json = await res.json();
+            if (!json.success || !json.data) {
+                bodyEl.innerHTML = '<div class="alert alert-danger small mb-0">Could not load details.</div>';
+                return;
+            }
+            renderCdDrilldown(json.data, bodyEl);
+        } catch {
+            bodyEl.innerHTML = '<div class="alert alert-danger small mb-0">Network error while loading details.</div>';
+        }
+    }
+
+    function renderCdDrilldown(d, container) {
+        if (d.metric === 'companies') {
+            const rows = d.rows || [];
+            if (!rows.length) { container.innerHTML = '<div class="text-center py-4 text-muted">No companies found.</div>'; return; }
+            container.innerHTML = `
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small" data-no-pagination="true">
+                        <thead class="bg-body-tertiary">
+                            <tr>
+                                <th>Company</th><th>Plan</th><th>Status</th><th>Validity</th>
+                                <th class="text-center">Branches</th><th class="text-center">Users</th><th class="text-center">Plug-Ins</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rows.map(r => `
+                                <tr>
+                                    <td class="fw-bold">${cdEsc(r.companyName)} <span class="text-muted fw-normal">(#${r.companyId})</span></td>
+                                    <td><span class="badge rounded-pill bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-2">${cdEsc(r.planName)}</span></td>
+                                    <td><span class="badge rounded-pill ${r.status === 'Active' ? 'bg-success bg-opacity-10 text-success' : 'bg-danger text-white'} px-2">${cdEsc(r.status)}</span></td>
+                                    <td class="text-muted">${cdEsc(r.expiry)}</td>
+                                    <td class="text-center fw-semibold">${r.branches}</td>
+                                    <td class="text-center fw-semibold">${r.users}</td>
+                                    <td class="text-center fw-semibold text-saffron">${r.modules} / ${cdTotalMods}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>`;
+            return;
+        }
+
+        if (d.metric === 'branches') {
+            const branches = d.branches || [];
+            const users = d.users || [];
+            container.innerHTML = `
+                <ul class="nav nav-pills nav-fill gap-2 mb-3 p-1 bg-body-tertiary rounded-pill border" role="tablist" style="max-width:360px;">
+                    <li class="nav-item"><button class="nav-link active rounded-pill py-1 small fw-bold" data-bs-toggle="pill" data-bs-target="#cdTabBranches" type="button">Branches (${branches.length})</button></li>
+                    <li class="nav-item"><button class="nav-link rounded-pill py-1 small fw-bold" data-bs-toggle="pill" data-bs-target="#cdTabUsers" type="button">Active Users (${users.length})</button></li>
+                </ul>
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="cdTabBranches">
+                        ${branches.length ? `
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0 small" data-no-pagination="true">
+                                <thead class="bg-body-tertiary"><tr><th>Branch / Outlet</th><th>Company</th><th>Phone</th><th>Address</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    ${branches.map(b => `
+                                        <tr>
+                                            <td class="fw-bold">${cdEsc(b.outletName)} <span class="text-muted fw-normal">(#${b.outletId})</span></td>
+                                            <td>${cdEsc(b.companyName)}</td>
+                                            <td>${cdEsc(b.phone)}</td>
+                                            <td class="text-muted">${cdEsc(b.address)}</td>
+                                            <td><span class="badge rounded-pill ${b.status === 'Active' ? 'bg-success bg-opacity-10 text-success' : 'bg-secondary bg-opacity-15 text-muted'} px-2">${cdEsc(b.status)}</span></td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>` : '<div class="text-center py-4 text-muted">No branches found.</div>'}
+                    </div>
+                    <div class="tab-pane fade" id="cdTabUsers">
+                        ${users.length ? `
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0 small" data-no-pagination="true">
+                                <thead class="bg-body-tertiary"><tr><th>User</th><th>Email</th><th>Role</th><th>Branch</th><th>Company</th></tr></thead>
+                                <tbody>
+                                    ${users.map(u => `
+                                        <tr>
+                                            <td class="fw-bold">${cdEsc(u.fullName)}</td>
+                                            <td>${cdEsc(u.email)}</td>
+                                            <td><span class="badge rounded-pill bg-body-secondary text-body border px-2">${cdEsc(u.roleName)}</span></td>
+                                            <td>${cdEsc(u.outletName)}</td>
+                                            <td>${cdEsc(u.companyName)}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>` : '<div class="text-center py-4 text-muted">No active users found.</div>'}
+                    </div>
+                </div>`;
+            return;
+        }
+
+        // revenue or today
+        const orders = d.rows || [];
+        if (!orders.length) {
+            container.innerHTML = `<div class="text-center py-5 text-muted"><i class="bi bi-receipt fs-2 opacity-25 d-block mb-2"></i>No ${d.metric === 'today' ? "orders or open KOTs today" : "orders recorded yet"}.</div>`;
+            return;
+        }
+        container.innerHTML = `
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small" data-no-pagination="true">
+                    <thead class="bg-body-tertiary">
+                        <tr>
+                            <th>Order #</th><th>Company</th><th>Branch</th><th>Guest / Type</th>
+                            <th>Status</th><th class="text-end">Amount</th><th>Date &amp; Time</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${orders.map(o => `
+                            <tr>
+                                <td class="fw-bold text-saffron">${cdEsc(o.orderNo)}</td>
+                                <td>${cdEsc(o.companyName)}</td>
+                                <td>${cdEsc(o.outletName)}</td>
+                                <td><div class="fw-semibold">${cdEsc(o.customerName)}</div><div class="text-muted" style="font-size:0.72rem;">${cdEsc(o.orderType)}</div></td>
+                                <td><span class="badge rounded-pill ${o.status === 'Closed' ? 'bg-success bg-opacity-10 text-success' : 'bg-warning bg-opacity-20 text-warning-emphasis'} px-2">${cdEsc(o.status)}</span></td>
+                                <td class="text-end fw-bold">₹${Number(o.totalAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                <td class="text-muted">${cdEsc(o.createdAt)}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>`;
+    }
+    function filterCompanyDashboard() {
+        const q = (document.getElementById('cdSearchInput')?.value || '').trim().toLowerCase();
+        const plan = (document.getElementById('cdPlanFilter')?.value || '').trim().toLowerCase();
+        const status = (document.getElementById('cdStatusFilter')?.value || '').trim().toLowerCase();
+        const table = document.getElementById('companyDashboardTable');
+        if (!table) return;
+
+        table.querySelectorAll('tbody tr').forEach(tr => {
+            const matchQ = !q || (tr.getAttribute('data-search') || '').includes(q);
+            const matchP = !plan || tr.getAttribute('data-plan') === plan;
+            const matchS = !status || tr.getAttribute('data-status') === status;
+            const show = matchQ && matchP && matchS;
+            tr.dataset.filterHidden = show ? '0' : '1';
+            tr.style.display = show ? '' : 'none';
+        });
+        if (typeof table._spPaginateRefresh === 'function') table._spPaginateRefresh(true);
+    }
+
+    function resetCompanyDashboardFilters() {
+        const s = document.getElementById('cdSearchInput');
+        const p = document.getElementById('cdPlanFilter');
+        const st = document.getElementById('cdStatusFilter');
+        if (s) s.value = '';
+        if (p) p.value = '';
+        if (st) st.value = '';
+        filterCompanyDashboard();
+    }
+
+    (function () {
+        if (typeof Chart === 'undefined') return;
+
+        const primaryColor = getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim() || '#0369A1';
+        const revCtx = document.getElementById('companyRevenueChart');
+        if (revCtx) {
+            new Chart(revCtx, {
+                type: 'bar',
+                data: {
+                    labels: @Html.Raw(companyLabelsJson),
+                    datasets: [
+                        {
+                            label: 'Total Revenue (₹)',
+                            data: @Html.Raw(companyRevJson),
+                            backgroundColor: primaryColor,
+                            borderRadius: 8,
+                            maxBarThickness: 42
+                        },
+                        {
+                            label: "Today's Revenue (₹)",
+                            data: @Html.Raw(companyTodayRevJson),
+                            backgroundColor: '#10b981',
+                            borderRadius: 8,
+                            maxBarThickness: 42
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top' } },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { callback: v => '₹' + Number(v).toLocaleString('en-IN') } }
+                    }
+                }
+            });
+        }
+
+        const planCtx = document.getElementById('planMixChart');
+        if (planCtx) {
+            new Chart(planCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: @Html.Raw(planLabelsJson),
+                    datasets: [{
+                        data: @Html.Raw(planCountsJson),
+                        backgroundColor: [primaryColor, '#10b981', '#f59e0b', '#6366f1'],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '66%',
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+    })();
+</script>
+}

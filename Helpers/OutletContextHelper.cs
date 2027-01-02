@@ -26,7 +26,7 @@ namespace SharvayaPetPooja.Helpers
             var user = httpContext.User;
             int claimOutletId = int.TryParse(user.FindFirst("OutletId")?.Value, out var cid) ? cid : 1;
 
-            if (IsSuperAdmin(user))
+            if (IsSuperAdmin(user) || user.IsInRole("Admin"))
             {
                 var sessionVal = httpContext.Session.GetInt32(SessionKey);
                 if (sessionVal.HasValue && sessionVal.Value > 0)

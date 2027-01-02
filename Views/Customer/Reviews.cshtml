@@ -85,7 +85,7 @@
                 }
             </div>
             <div class="col-6 col-md-3">
-                <select name="rating" class="form-select form-select-sm rounded-pill" onchange="this.form.submit()">
+                <select name="rating" class="form-select form-select-sm rounded-pill" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">
                     <option value="">All Ratings</option>
                     <option value="5" selected="@(Model.RatingFilter == 5)">⭐⭐⭐⭐⭐ 5 Stars</option>
                     <option value="4" selected="@(Model.RatingFilter == 4)">⭐⭐⭐⭐ 4 Stars</option>

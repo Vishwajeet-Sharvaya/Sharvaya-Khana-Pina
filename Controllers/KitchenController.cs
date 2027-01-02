@@ -8,6 +8,7 @@ using SharvayaPetPooja.Services.Interfaces;
 namespace SharvayaPetPooja.Controllers
 {
     [Authorize]
+    [SharvayaPetPooja.Helpers.RequireModule(ModuleCodes.Kds)]
     public class KitchenController : Controller
     {
         private readonly IKitchenService _kitchenService;

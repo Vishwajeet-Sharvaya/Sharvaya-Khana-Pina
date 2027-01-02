@@ -10,6 +10,7 @@ using SharvayaPetPooja.Services.Interfaces;
 namespace SharvayaPetPooja.Controllers
 {
     [Authorize(Roles = "SuperAdmin,Admin,Manager")]
+    [RequireModule(ModuleCodes.Inventory)]
     public class InventoryController : Controller
     {
         private readonly IInventoryService _inventoryService;

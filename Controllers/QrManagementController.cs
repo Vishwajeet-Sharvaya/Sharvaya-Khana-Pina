@@ -12,6 +12,7 @@ using SharvayaPetPooja.Services.Interfaces;
 namespace SharvayaPetPooja.Controllers
 {
     [Authorize]
+    [RequireModule(SharvayaPetPooja.Models.ModuleCodes.QrMenu)]
     public class QrManagementController : Controller
     {
         private static readonly string[] AllowedLogoExtensions = { ".png", ".jpg", ".jpeg", ".webp", ".svg" };

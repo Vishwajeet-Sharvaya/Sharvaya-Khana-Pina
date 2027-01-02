@@ -6,6 +6,7 @@ using SharvayaPetPooja.Services.Interfaces;
 namespace SharvayaPetPooja.Controllers
 {
     [Authorize(Roles = "SuperAdmin,Admin,Manager")]
+    [SharvayaPetPooja.Helpers.RequireModule(ModuleCodes.Staff)]
     public class StaffController : Controller
     {
         private readonly IStaffService _staffService;

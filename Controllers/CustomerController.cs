@@ -7,6 +7,7 @@ using SharvayaPetPooja.Services.Interfaces;
 namespace SharvayaPetPooja.Controllers
 {
     [Authorize]
+    [RequireModule(ModuleCodes.CrmLoyalty)]
     public class CustomerController : Controller
     {
         private readonly ICustomerService _customerService;

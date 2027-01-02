@@ -790,7 +790,8 @@ function updateSelectedCustomerBadge() {
 
 function clearOrderAndRefresh() {
     clearOrder();
-    window.location.href = '/Billing';
+    if (window.spNavigate) window.spNavigate('/Billing');
+    else window.location.href = '/Billing';
 }
 
 function updateCardBadges() {

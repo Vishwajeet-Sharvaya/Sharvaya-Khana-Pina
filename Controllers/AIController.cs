@@ -8,6 +8,7 @@ using SharvayaPetPooja.Services.Interfaces;
 namespace SharvayaPetPooja.Controllers
 {
     [Authorize]
+    [SharvayaPetPooja.Helpers.RequireModule(SharvayaPetPooja.Models.ModuleCodes.AiSuite)]
     public class AIController : Controller
     {
         private readonly IAIService _aiService;

@@ -14,7 +14,7 @@ namespace SharvayaPetPooja.Services.Implementations
         private readonly DatabaseHelper _db;
         public AdminService(DatabaseHelper db) => _db = db;
 
-        public async Task<BranchesDataResult> GetBranchesDataAsync(bool isSuperAdmin, int currentOutletId)
+        public async Task<BranchesDataResult> GetBranchesDataAsync(bool isSuperAdmin, int currentOutletId, int companyId = 1)
         {
             var res = new BranchesDataResult();
             using var conn = _db.GetConnection();
@@ -22,7 +22,8 @@ namespace SharvayaPetPooja.Services.Implementations
             using var cmd = DatabaseHelper.CreateSpCommand(conn, "dbo.sp_Admin_GetBranchesData", new
             {
                 IsSuperAdmin = isSuperAdmin,
-                CurrentOutletId = currentOutletId
+                CurrentOutletId = currentOutletId,
+                CompanyId = companyId
             });
             using var r = await cmd.ExecuteReaderAsync();
 
@@ -65,7 +66,7 @@ namespace SharvayaPetPooja.Services.Implementations
             return res;
         }
 
-        public Task<int> CreateOutletAsync(string outletName, string? address, string? phone, string? email, string? gstNumber)
+        public Task<int> CreateOutletAsync(string outletName, string? address, string? phone, string? email, string? gstNumber, int companyId = 1)
         {
             return _db.ExecuteSpScalarAsync<int>("dbo.sp_Admin_CreateOutlet", new
             {
@@ -73,7 +74,8 @@ namespace SharvayaPetPooja.Services.Implementations
                 Address = address?.Trim(),
                 Phone = phone?.Trim(),
                 Email = email?.Trim(),
-                GSTNumber = gstNumber?.Trim()
+                GSTNumber = gstNumber?.Trim(),
+                CompanyId = companyId
             });
         }
 
